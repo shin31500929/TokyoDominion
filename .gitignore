@@ -1,0 +1,13 @@
+# Godot editor and imported resources
+.godot/
+.import/
+
+# Exported builds
+/build/
+/export.cfg
+/export_presets.cfg
+
+# Local editor and OS files
+.DS_Store
+*.swp
+*.swo

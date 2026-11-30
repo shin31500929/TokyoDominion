@@ -1,0 +1,4 @@
+[
+  {"id": "duplicate_id", "name": "サンプル区", "category": "ward"},
+  {"id": "duplicate_id", "name": "サンプル市", "category": "city"}
+]
