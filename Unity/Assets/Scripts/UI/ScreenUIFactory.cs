@@ -1,0 +1,100 @@
+using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.UI;
+
+namespace TokyoDominion.UI
+{
+    internal static class ScreenUIFactory
+    {
+        private static readonly Color BackgroundColor = new Color(0.055f, 0.075f, 0.12f);
+        private static readonly Color PanelColor = new Color(0.09f, 0.13f, 0.20f);
+        private static readonly Color AccentColor = new Color(0.20f, 0.68f, 0.78f);
+
+        public static Canvas CreateCanvas(string name)
+        {
+            var canvasObject = new GameObject(name, typeof(RectTransform), typeof(Canvas),
+                typeof(CanvasScaler), typeof(GraphicRaycaster));
+            Canvas canvas = canvasObject.GetComponent<Canvas>();
+            canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+
+            CanvasScaler scaler = canvasObject.GetComponent<CanvasScaler>();
+            scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+            scaler.referenceResolution = new Vector2(1920.0f, 1080.0f);
+            scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.MatchWidthOrHeight;
+            scaler.matchWidthOrHeight = 0.5f;
+
+            Image background = canvasObject.AddComponent<Image>();
+            background.color = BackgroundColor;
+            background.raycastTarget = false;
+            EnsureEventSystem();
+            return canvas;
+        }
+
+        public static Text CreateText(Transform parent, string name, string value, Vector2 position,
+            Vector2 size, int fontSize, TextAnchor alignment, bool bold = false)
+        {
+            GameObject textObject = CreateRectObject(name, parent, position, size);
+            Text text = textObject.AddComponent<Text>();
+            text.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+            text.text = value;
+            text.fontSize = fontSize;
+            text.alignment = alignment;
+            text.color = Color.white;
+            text.fontStyle = bold ? FontStyle.Bold : FontStyle.Normal;
+            text.horizontalOverflow = HorizontalWrapMode.Wrap;
+            text.verticalOverflow = VerticalWrapMode.Overflow;
+            return text;
+        }
+
+        public static Button CreateButton(Transform parent, string label, Vector2 position,
+            Vector2 size, UnityEngine.Events.UnityAction onClick)
+        {
+            GameObject buttonObject = CreateRectObject(label + "Button", parent, position, size);
+            Image image = buttonObject.AddComponent<Image>();
+            image.color = AccentColor;
+
+            Button button = buttonObject.AddComponent<Button>();
+            button.targetGraphic = image;
+            button.onClick.AddListener(onClick);
+
+            Text text = CreateText(buttonObject.transform, label + "Label", label, Vector2.zero,
+                size, 30, TextAnchor.MiddleCenter, true);
+            text.raycastTarget = false;
+            return button;
+        }
+
+        public static Image CreatePanel(Transform parent, string name, Vector2 position, Vector2 size)
+        {
+            GameObject panelObject = CreateRectObject(name, parent, position, size);
+            Image image = panelObject.AddComponent<Image>();
+            image.color = PanelColor;
+            image.raycastTarget = false;
+            return image;
+        }
+
+        private static GameObject CreateRectObject(string name, Transform parent, Vector2 position, Vector2 size)
+        {
+            var child = new GameObject(name, typeof(RectTransform));
+            child.transform.SetParent(parent, false);
+
+            RectTransform rectTransform = child.GetComponent<RectTransform>();
+            rectTransform.anchorMin = new Vector2(0.5f, 0.5f);
+            rectTransform.anchorMax = new Vector2(0.5f, 0.5f);
+            rectTransform.pivot = new Vector2(0.5f, 0.5f);
+            rectTransform.anchoredPosition = position;
+            rectTransform.sizeDelta = size;
+            return child;
+        }
+
+        private static void EnsureEventSystem()
+        {
+            if (Object.FindFirstObjectByType<EventSystem>() != null)
+            {
+                return;
+            }
+
+            var eventSystem = new GameObject("EventSystem", typeof(EventSystem), typeof(StandaloneInputModule));
+            Object.DontDestroyOnLoad(eventSystem);
+        }
+    }
+}

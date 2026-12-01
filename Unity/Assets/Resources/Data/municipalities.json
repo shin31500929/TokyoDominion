@@ -1,0 +1,79 @@
+{
+  "municipalities": [
+    {
+      "id": "tokyo_chiyoda",
+      "name": "千代田区",
+      "type": "ward",
+      "population": 68000,
+      "economy": 72.0,
+      "industry": 54.0,
+      "finance": 1250.0,
+      "infrastructure": 78.0,
+      "security": 65.0,
+      "military": 48.0,
+      "diplomacy": 55.0,
+      "stability": 70.0,
+      "ownerId": "tokyo_chiyoda"
+    },
+    {
+      "id": "tokyo_hachioji",
+      "name": "八王子市",
+      "type": "city",
+      "population": 580000,
+      "economy": 58.0,
+      "industry": 62.0,
+      "finance": 820.0,
+      "infrastructure": 64.0,
+      "security": 61.0,
+      "military": 52.0,
+      "diplomacy": 49.0,
+      "stability": 63.0,
+      "ownerId": "tokyo_hachioji"
+    },
+    {
+      "id": "tokyo_ome",
+      "name": "青梅市",
+      "type": "city",
+      "population": 130000,
+      "economy": 42.0,
+      "industry": 48.0,
+      "finance": 510.0,
+      "infrastructure": 50.0,
+      "security": 67.0,
+      "military": 44.0,
+      "diplomacy": 52.0,
+      "stability": 68.0,
+      "ownerId": "tokyo_ome"
+    },
+    {
+      "id": "tokyo_mizuho",
+      "name": "瑞穂町",
+      "type": "town",
+      "population": 33000,
+      "economy": 36.0,
+      "industry": 46.0,
+      "finance": 320.0,
+      "infrastructure": 43.0,
+      "security": 62.0,
+      "military": 39.0,
+      "diplomacy": 45.0,
+      "stability": 66.0,
+      "ownerId": "tokyo_mizuho"
+    },
+    {
+      "id": "tokyo_ogasawara",
+      "name": "小笠原村",
+      "type": "village",
+      "population": 3000,
+      "economy": 30.0,
+      "industry": 25.0,
+      "finance": 180.0,
+      "infrastructure": 28.0,
+      "security": 58.0,
+      "military": 32.0,
+      "diplomacy": 60.0,
+      "stability": 74.0,
+      "ownerId": "tokyo_ogasawara"
+    }
+  ]
+}
