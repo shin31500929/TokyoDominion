@@ -13,7 +13,7 @@
 
 Unity Hubで`Unity/`フォルダをプロジェクトとして開き、Unity 6で読み込みます。Build Settingsの最初のシーンは`Assets/Scenes/TitleScene.unity`です。Unity EditorでTitleSceneを開いてPlayを押すとタイトル画面を確認できます。Android / iOSのビルドには各プラットフォームのUnity Build Supportが必要です。
 
-既存のGodotプロトタイプもリポジトリルートに保持しています。Godot 4で開く場合はルートの`project.godot`を使用してください。Unity側とは別のプロジェクトです。
+既存のGodotプロトタイプもリポジトリルートに保持しています。Godot 4で開く場合はルートの`project.godot`を使用してください。CLIでは`godot --path .`で起動し、既存テストは`godot --headless --path . --script res://tests/test_municipality_manager.gd`で実行できます。ルートの`data/municipalities.json`には既存プロトタイプ用の自治体ID・名称が収録されています。Unity側とは別のプロジェクトです。
 
 ## プロジェクト構成
 
