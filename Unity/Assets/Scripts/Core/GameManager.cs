@@ -1,0 +1,112 @@
+using System;
+using TokyoDominion.Municipality;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+
+namespace TokyoDominion.Core
+{
+    public sealed class GameManager : MonoBehaviour
+    {
+        private const string MunicipalityResourcePath = "Data/municipalities";
+
+        public static GameManager Instance { get; private set; }
+        public event Action<int> TurnAdvanced;
+
+        private MunicipalityManager municipalityManager;
+        private TurnManager turnManager;
+
+        public int CurrentTurn => turnManager == null ? 1 : turnManager.CurrentTurn;
+        public bool IsGameStarted { get; private set; }
+        public string PlayerMunicipalityId { get; private set; }
+        public MunicipalityManager Municipalities => municipalityManager;
+
+        private void Awake()
+        {
+            if (Instance != null && Instance != this)
+            {
+                Destroy(gameObject);
+                return;
+            }
+
+            Instance = this;
+            DontDestroyOnLoad(gameObject);
+            InitializeData();
+        }
+
+        private void OnDestroy()
+        {
+            if (Instance == this)
+            {
+                Instance = null;
+            }
+        }
+
+        public bool StartNewGame(string municipalityId, out string error)
+        {
+            if (municipalityManager == null || municipalityManager.Count == 0)
+            {
+                error = "Municipality data is not available.";
+                return false;
+            }
+
+            if (!municipalityManager.TryGetById(municipalityId, out _))
+            {
+                error = $"Unknown player municipality id '{municipalityId}'.";
+                return false;
+            }
+
+            turnManager = CreateTurnManager();
+            PlayerMunicipalityId = municipalityId;
+            IsGameStarted = true;
+            error = null;
+            return true;
+        }
+
+        public bool AdvanceTurn()
+        {
+            return IsGameStarted && turnManager != null && turnManager.AdvanceTurn();
+        }
+
+        public bool TryGetPlayerMunicipality(out MunicipalityData municipality)
+        {
+            if (municipalityManager == null)
+            {
+                municipality = null;
+                return false;
+            }
+
+            return municipalityManager.TryGetById(PlayerMunicipalityId, out municipality);
+        }
+
+        public void ReturnToTitle()
+        {
+            IsGameStarted = false;
+            SceneManager.LoadScene("TitleScene");
+        }
+
+        private void InitializeData()
+        {
+            municipalityManager = new MunicipalityManager();
+            turnManager = CreateTurnManager();
+
+            TextAsset jsonAsset = Resources.Load<TextAsset>(MunicipalityResourcePath);
+            if (jsonAsset == null)
+            {
+                Debug.LogError($"Could not load Resources/{MunicipalityResourcePath}.json.");
+                return;
+            }
+
+            if (!municipalityManager.LoadFromJson(jsonAsset.text, out string error))
+            {
+                Debug.LogError($"Failed to load municipality data: {error}");
+            }
+        }
+
+        private TurnManager CreateTurnManager()
+        {
+            var manager = new TurnManager();
+            manager.TurnAdvanced += turn => TurnAdvanced?.Invoke(turn);
+            return manager;
+        }
+    }
+}
