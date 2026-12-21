@@ -33,6 +33,13 @@ namespace TokyoDominion.Military
         /// <summary>信用 (0-100). Breaking a pact lowers it, and others then refuse this faction more often.</summary>
         public float Trust { get; internal set; } = DiplomacyBalance.MaxTrust;
 
+        /// <summary>From an assist: nobody may invade this faction before this turn. 0 for none.</summary>
+        public int TruceUntilTurn { get; internal set; }
+
+        /// <summary>From an assist: defence is multiplied by <see cref="GuardFactor"/> before this turn.</summary>
+        public int GuardUntilTurn { get; internal set; }
+        public float GuardFactor { get; internal set; } = 1.0f;
+
         public bool IsAlive => CapitalId != null;
 
         public string DisplayName => Name + "勢力";

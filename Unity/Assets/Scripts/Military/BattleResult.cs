@@ -1,3 +1,5 @@
+using TokyoDominion.Roulette;
+
 namespace TokyoDominion.Military
 {
     /// <summary>What happened in one invasion.</summary>
@@ -13,6 +15,12 @@ namespace TokyoDominion.Military
         public int AttackerLosses { get; internal set; }
         public int DefenderLosses { get; internal set; }
         public bool AttackerWon { get; internal set; }
+
+        /// <summary>The roulette that decided the battle.</summary>
+        public RouletteRoll Roll { get; internal set; }
+
+        /// <summary>Money (億円) the sortie took from the attacker, including any extra supplies.</summary>
+        public float SortieCost { get; internal set; }
 
         /// <summary>Money (億円) the winner took from the captured territory.</summary>
         public float Plunder { get; internal set; }

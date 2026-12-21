@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using TokyoDominion.Economy;
 using TokyoDominion.Military;
 using TokyoDominion.Municipality;
+using TokyoDominion.Roulette;
 
 namespace TokyoDominion.Diplomacy
 {
@@ -135,9 +136,14 @@ namespace TokyoDominion.Diplomacy
 
         // ----- Military effects -----
 
-        /// <summary>Why a faction may not invade another because of a pact, or null when it may.</summary>
+        /// <summary>Why a faction may not invade another because of a pact or a truce, or null when it may.</summary>
         public string GetInvasionBlocker(string attackerId, string defenderId)
         {
+            if (military.TryGetFaction(defenderId, out Faction defender) && military.IsUnderTruce(defender))
+            {
+                return $"停戦中（あと{defender.TruceUntilTurn - CurrentTurn}か月）";
+            }
+
             Relation relation = GetRelation(attackerId, defenderId);
             if (relation == null)
             {
@@ -182,7 +188,7 @@ namespace TokyoDominion.Diplomacy
         // ----- Proposing -----
 
         /// <summary>Why the player cannot propose this pact to a faction now, or null when they can.</summary>
-        public string GetProposalBlocker(string targetId, PactKind pact)
+        public string GetProposalBlocker(string targetId, PactKind pact, int boost = 0)
         {
             string blocker = GetPactBlocker(Player.Id, targetId, pact);
             if (blocker != null)
@@ -190,7 +196,21 @@ namespace TokyoDominion.Diplomacy
                 return blocker;
             }
 
-            return ProposalsLeft <= 0 ? "このターンは提案済み" : null;
+            if (ProposalsLeft <= 0)
+            {
+                return "このターンは提案済み";
+            }
+
+            return military.GetTreasury(Player.Id) + 0.0001f < GetProposalCost(Player.Id, boost)
+                ? "資金が足りません"
+                : null;
+        }
+
+        /// <summary>Cost (億円) of gifts that raise the chance of acceptance. A plain proposal is free.</summary>
+        public float GetProposalCost(string proposerId, int boost)
+        {
+            MunicipalityState capital = military.GetCapital(proposerId);
+            return capital == null ? 0.0f : RouletteBalance.ProposalBoostCost(capital.Revenue, boost);
         }
 
         /// <summary>Why two factions cannot make this pact, whoever proposes it. Null when they can.</summary>
@@ -309,35 +329,42 @@ namespace TokyoDominion.Diplomacy
         }
 
         /// <summary>
-        /// The player's proposal. Returns false when it cannot be made; otherwise
-        /// <paramref name="accepted"/> tells the answer.
+        /// The player's proposal. Returns false when it cannot be made; otherwise the roulette
+        /// <paramref name="roll"/> tells the answer.
         /// </summary>
-        public bool TryPropose(string targetId, PactKind pact, out bool accepted, out string error)
+        public bool TryPropose(string targetId, PactKind pact, int boost, out RouletteRoll roll, out string error)
         {
-            accepted = false;
-            error = GetProposalBlocker(targetId, pact);
+            roll = default;
+            error = GetProposalBlocker(targetId, pact, boost);
             if (error != null)
             {
                 return false;
             }
 
             ProposalsUsed++;
-            accepted = Propose(Player.Id, targetId, pact);
+            roll = Propose(Player.Id, targetId, pact, boost);
             return true;
         }
 
-        /// <summary>Asks another computer faction and makes the pact or records the refusal.</summary>
-        internal bool Propose(string proposerId, string targetId, PactKind pact)
+        /// <summary>
+        /// Pays for the gifts, asks another computer faction and makes the pact or records the refusal.
+        /// </summary>
+        internal RouletteRoll Propose(string proposerId, string targetId, PactKind pact, int boost)
         {
-            if (random.NextDouble() < EstimateAcceptance(proposerId, targetId, pact).Chance)
+            MunicipalityState capital = military.GetCapital(proposerId);
+            capital.Treasury = (float)Math.Round(capital.Treasury - GetProposalCost(proposerId, boost), 1);
+
+            RouletteRoll roll = RouletteRoll.Spin(random,
+                RouletteBalance.BoostedChance(EstimateAcceptance(proposerId, targetId, pact).Chance, boost));
+            if (roll.Success)
             {
                 MakePact(proposerId, targetId, pact);
-                return true;
+                return roll;
             }
 
             GetOrAddRelation(proposerId, targetId).TalksResumeTurn =
                 CurrentTurn + DiplomacyBalance.RefusalCooldownTurns;
-            return false;
+            return roll;
         }
 
         // ----- Offers to the player -----

@@ -21,9 +21,9 @@ namespace TokyoDominion.Save
     [Serializable]
     public sealed class SaveGameData
     {
-        public const int CurrentVersion = 3;
+        public const int CurrentVersion = 4;
 
-        /// <summary>The oldest version that still loads. Version 2 had no diplomacy.</summary>
+        /// <summary>The oldest version that still loads. Version 2 had no diplomacy, version 3 no assists.</summary>
         public const int OldestVersion = 2;
 
         public int version = CurrentVersion;
@@ -52,6 +52,9 @@ namespace TokyoDominion.Save
         /// <summary>Proposals from other factions that the player has not answered yet.</summary>
         public List<PactOfferSaveData> pactOffers = new List<PactOfferSaveData>();
         public int proposalsUsedThisTurn;
+
+        /// <summary>True while the player has a special assist roulette to spin.</summary>
+        public bool assistSpinPending;
         public SnapshotSaveData deltaBase = new SnapshotSaveData();
     }
 
@@ -81,6 +84,9 @@ namespace TokyoDominion.Save
         /// <summary>Empty once the faction has been destroyed.</summary>
         public string capitalId;
         public float trust;
+        public int truceUntilTurn;
+        public int guardUntilTurn;
+        public float guardFactor;
     }
 
     /// <summary>A pact between two factions, or the memory of a refusal or a broken pact.</summary>
@@ -209,11 +215,15 @@ namespace TokyoDominion.Save
                     id = faction.Id,
                     capitalId = faction.CapitalId ?? string.Empty,
                     trust = faction.Trust,
+                    truceUntilTurn = faction.TruceUntilTurn,
+                    guardUntilTurn = faction.GuardUntilTurn,
+                    guardFactor = faction.GuardFactor,
                 });
             }
 
             DiplomacySystem diplomacy = military.Diplomacy;
             data.proposalsUsedThisTurn = diplomacy.ProposalsUsed;
+            data.assistSpinPending = military.Assist.IsPlayerSpinPending;
             foreach (Relation relation in diplomacy.Relations)
             {
                 data.relations.Add(new RelationSaveData
@@ -337,6 +347,11 @@ namespace TokyoDominion.Save
                     faction.Trust = Math.Max(0.0f, Math.Min(DiplomacyBalance.MaxTrust,
                         Finite(saved.trust, DiplomacyBalance.MaxTrust)));
                 }
+
+                // Zero in saves from before version 4, which means no truce and no guard.
+                faction.TruceUntilTurn = Math.Max(0, saved.truceUntilTurn);
+                faction.GuardUntilTurn = Math.Max(0, saved.guardUntilTurn);
+                faction.GuardFactor = Math.Max(1.0f, Finite(saved.guardFactor, 1.0f));
             }
 
             // A capital must be one of the faction's own territories; repair anything that is not.
@@ -362,6 +377,7 @@ namespace TokyoDominion.Save
 
             // Relations last, because destroyed factions have none.
             military.Diplomacy.BeginRestore(data.currentTurn, data.proposalsUsedThisTurn);
+            military.Assist.IsPlayerSpinPending = data.assistSpinPending;
             foreach (RelationSaveData saved in data.relations ?? new List<RelationSaveData>())
             {
                 if (saved != null && Enum.TryParse(saved.pact, out PactKind pact))

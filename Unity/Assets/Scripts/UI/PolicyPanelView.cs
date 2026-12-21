@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Text;
 using TokyoDominion.Economy;
+using TokyoDominion.Roulette;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -36,6 +37,9 @@ namespace TokyoDominion.UI
 
         /// <summary>Raised after a policy has been carried out, so the rest of the screen can refresh.</summary>
         public event Action<PolicyResult> PolicyExecuted;
+
+        /// <summary>Raised when the player tries a policy, to open the roulette window.</summary>
+        internal event Action<RouletteRequest> RouletteRequested;
 
         public static PolicyPanelView Create(Transform parent, Vector2 position, Vector2 size)
         {
@@ -75,7 +79,7 @@ namespace TokyoDominion.UI
                 $"毎ターンの税収 {EconomyFormat.SignedMoney(EconomyBalance.MonthlyIncome(player))}　　" +
                 $"年間予算 {EconomyFormat.Money(player.Revenue)}\n" +
                 $"<size=20>このターンに実行できる{EconomyFormat.GetCategoryLabel(Category)}政策: " +
-                $"あと{economy.PoliciesLeft(Category)}回（内政・経済それぞれ1ターンに1回）</size>";
+                $"あと{economy.PoliciesLeft(Category)}回（内政・経済それぞれ1ターンに1回）。成否はルーレットで決まります</size>";
             RebuildCards();
         }
 
@@ -144,8 +148,9 @@ namespace TokyoDominion.UI
                 new Vector2(0.0f, top - 160.0f), new Vector2(innerWidth, 70.0f), 22, TextAnchor.UpperLeft);
 
             float cost = economy.GetPolicyCost(policy);
-            ScreenUIFactory.CreateText(cardTransform, "Cost", $"費用 {EconomyFormat.Money(cost)}",
-                new Vector2(-innerWidth * 0.25f, bottom + 42.0f), new Vector2(innerWidth * 0.5f, 44.0f), 26,
+            ScreenUIFactory.CreateText(cardTransform, "Cost",
+                $"費用 {EconomyFormat.Money(cost)}\n<size=20>成功率 {RouletteBalance.PolicyChance * 100.0f:0}%〜</size>",
+                new Vector2(-innerWidth * 0.25f, bottom + 42.0f), new Vector2(innerWidth * 0.5f, 58.0f), 26,
                 TextAnchor.MiddleLeft, true);
 
             string blocker = economy.GetPolicyBlocker(policy);
@@ -195,19 +200,38 @@ namespace TokyoDominion.UI
                 return;
             }
 
-            if (!economy.TryExecutePolicy(policy, out PolicyResult result, out string error))
+            PolicyResult result = default;
+            RouletteRequested?.Invoke(new RouletteRequest
             {
-                resultText.text = EconomyFormat.Colored($"「{policy.Name}」は実行できません: {error}",
-                    EconomyFormat.LossColor);
-                return;
-            }
+                Title = policy.Name,
+                Description = DescribeEffects(policy, economy.Player),
+                BoostEffect = $"成功率 +{RouletteBalance.BoostChance * 100.0f:0}%",
+                GetChance = boost => RouletteBalance.BoostedChance(RouletteBalance.PolicyChance, boost),
+                GetCost = boost => economy.GetPolicyCost(policy, boost),
+                GetBlocker = boost => economy.GetPolicyBlocker(policy, boost),
+                Execute = boost =>
+                {
+                    if (!economy.TryExecutePolicy(policy, boost, out result, out string error))
+                    {
+                        resultText.text = EconomyFormat.Colored($"「{policy.Name}」は実行できません: {error}",
+                            EconomyFormat.LossColor);
+                        return null;
+                    }
 
-            Refresh();
-            resultText.text = $"「{policy.Name}」を実行しました　{DescribeResult(result)}";
-            PolicyExecuted?.Invoke(result);
+                    return new RouletteOutcome(result.Roll, result.Roll.Success ? "成功！" : "失敗…",
+                        DescribeResult(result, "\n"));
+                },
+                Finished = () =>
+                {
+                    Refresh();
+                    resultText.text = $"「{policy.Name}」{(result.Roll.Success ? "が成功しました" : "は失敗しました")}　" +
+                                      DescribeResult(result, "　");
+                    PolicyExecuted?.Invoke(result);
+                },
+            });
         }
 
-        private static string DescribeResult(PolicyResult result)
+        private static string DescribeResult(PolicyResult result, string separator)
         {
             var parts = new List<string>
             {
@@ -226,7 +250,7 @@ namespace TokyoDominion.UI
                     EconomyFormat.GainColor));
             }
 
-            return string.Join("　", parts);
+            return string.Join(separator, parts);
         }
     }
 }

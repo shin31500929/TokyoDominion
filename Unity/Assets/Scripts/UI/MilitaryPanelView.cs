@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using TokyoDominion.Economy;
 using TokyoDominion.Military;
 using TokyoDominion.Municipality;
+using TokyoDominion.Roulette;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -44,6 +45,9 @@ namespace TokyoDominion.UI
 
         /// <summary>Raised after any action that changes money, troops or territories.</summary>
         public event Action Changed;
+
+        /// <summary>Raised when the player tries an action, to open the roulette window.</summary>
+        internal event Action<RouletteRequest> RouletteRequested;
 
         /// <summary>The territory the panel is working on.</summary>
         public string BaseId => baseId;
@@ -111,15 +115,19 @@ namespace TokyoDominion.UI
 
             Faction player = military.PlayerFaction;
             titleText.text = $"軍事　—　{player.DisplayName}";
+            economy.TryGetState(baseId, out MunicipalityState territory);
+            string type = territory.Data.Type;
             summaryText.text =
                 $"資金 <b>{EconomyFormat.Money(economy.Player.Treasury)}</b>　　" +
                 $"総兵力 <b>{military.GetTotalTroops(player.Id):N0}人</b>　　" +
                 $"領土 {military.CountTerritories(player.Id)}　　" +
                 $"兵の維持費 {EconomyFormat.Money(military.GetUpkeep(player.Id))}/ターン\n" +
-                "<size=20>部隊編成・訓練・出撃は拠点ごとに1ターン1回。侵攻では拠点の兵の8割が出撃し、" +
-                "勝てばその自治体を占領します。</size>";
+                "<size=20>行動は拠点ごとに1ターン1回。侵攻では兵の8割が出撃します。" +
+                $"{MunicipalityLabels.GetTypeLabel(type)}からの出陣は" +
+                EconomyFormat.Colored($"戦力 −{RouletteBalance.SortieMilitaryRate(type) * 100.0f:0}%・" +
+                                      $"資金 −{RouletteBalance.SortieFinanceRate(type) * 100.0f:0}%",
+                    EconomyFormat.LossColor) + "</size>";
 
-            economy.TryGetState(baseId, out MunicipalityState territory);
             string capitalMark = military.IsCapital(territory) ? "（首都）" : string.Empty;
             baseText.text =
                 $"拠点　<b>{territory.Name}{capitalMark}</b>　　兵力 {territory.Troops:N0} / " +
@@ -192,7 +200,8 @@ namespace TokyoDominion.UI
             int amount = MilitaryBalance.RecruitAmount(territory);
             recruitText.text =
                 $"兵 {EconomyFormat.Colored($"+{amount:N0}人", EconomyFormat.GainColor)}（上限の25%）\n" +
-                $"費用 {EconomyFormat.Money(military.GetRecruitCost(territory))}\n" +
+                $"費用 {EconomyFormat.Money(military.GetRecruitCost(territory))}　" +
+                $"成功率 {RouletteBalance.RecruitChance * 100.0f:0}%〜\n" +
                 $"<size=18>上限は15〜64歳人口から</size>";
             SetActionButton(recruitButton, military.GetRecruitBlocker(territory), "編成する", MilitaryColor);
 
@@ -202,7 +211,8 @@ namespace TokyoDominion.UI
             trainingText.text =
                 $"練度 {current:0}→{EconomyFormat.Colored($"{current + gain:0.0}", EconomyFormat.GainColor)}" +
                 $"（戦闘力 ×{MilitaryBalance.Quality(current):0.00}→×{MilitaryBalance.Quality(current + gain):0.00}）\n" +
-                $"費用 {EconomyFormat.Money(MilitaryBalance.TrainingCost(territory))}";
+                $"費用 {EconomyFormat.Money(military.GetTrainingCost(territory))}　" +
+                $"成功率 {RouletteBalance.TrainingChance * 100.0f:0}%〜";
             SetActionButton(trainingButton, military.GetTrainingBlocker(territory), "訓練する", MilitaryColor);
         }
 
@@ -343,17 +353,49 @@ namespace TokyoDominion.UI
                 return;
             }
 
-            float cost = military.GetRecruitCost(territory);
-            if (!military.TryRecruit(territory, out int raised, out string error))
+            RequestRoulette(new RouletteRequest
             {
-                ShowError(error);
-                return;
-            }
+                Title = $"部隊編成　—　{territory.Name}",
+                Description = $"成功すると兵力 +{MilitaryBalance.RecruitAmount(territory):N0}人",
+                BoostEffect = $"成功率 +{RouletteBalance.BoostChance * 100.0f:0}%",
+                GetChance = boost => RouletteBalance.BoostedChance(RouletteBalance.RecruitChance, boost),
+                GetCost = boost => military.GetRecruitCost(territory, boost),
+                GetBlocker = boost => military.GetRecruitBlocker(territory, boost),
+                Execute = boost =>
+                {
+                    float cost = military.GetRecruitCost(territory, boost);
+                    return military.TryRecruit(territory, boost, out int raised, out RouletteRoll roll, out string error)
+                        ? DescribeOutcome(roll, $"兵力 +{raised:N0}人", cost)
+                        : ShowError(error);
+                },
+            }, $"{territory.Name}の部隊編成");
+        }
 
-            resultText.text = $"{territory.Name}で部隊を編成しました　" +
-                              EconomyFormat.Colored($"兵力 +{raised:N0}人", EconomyFormat.GainColor) + "　" +
-                              EconomyFormat.Colored("資金 " + EconomyFormat.SignedMoney(-cost), EconomyFormat.LossColor);
-            AfterAction();
+        /// <summary>
+        /// Opens the roulette. Once its result is closed, the panel shows it too and the screen refreshes.
+        /// </summary>
+        private void RequestRoulette(RouletteRequest request, string actionName)
+        {
+            RouletteOutcome outcome = null;
+            Func<int, RouletteOutcome> execute = request.Execute;
+            request.Execute = boost => outcome = execute(boost);
+            // Not before the window closes: the panel behind it would give the result away.
+            request.Finished = () =>
+            {
+                resultText.text = $"{actionName}　" +
+                                  EconomyFormat.Colored(outcome.Headline,
+                                      outcome.Roll.Success ? EconomyFormat.GainColor : EconomyFormat.LossColor) +
+                                  "　" + outcome.Detail.Replace("\n", "　");
+                AfterAction();
+            };
+            RouletteRequested?.Invoke(request);
+        }
+
+        private static RouletteOutcome DescribeOutcome(RouletteRoll roll, string gain, float cost)
+        {
+            string paid = EconomyFormat.Colored("資金 " + EconomyFormat.SignedMoney(-cost), EconomyFormat.LossColor);
+            return new RouletteOutcome(roll, roll.Success ? "成功！" : "失敗…",
+                roll.Success ? EconomyFormat.Colored(gain, EconomyFormat.GainColor) + "\n" + paid : paid);
         }
 
         private void Train()
@@ -363,17 +405,22 @@ namespace TokyoDominion.UI
                 return;
             }
 
-            float cost = MilitaryBalance.TrainingCost(territory);
-            if (!military.TryTrain(territory, out float gain, out string error))
+            RequestRoulette(new RouletteRequest
             {
-                ShowError(error);
-                return;
-            }
-
-            resultText.text = $"{territory.Name}で軍事訓練を行いました　" +
-                              EconomyFormat.Colored($"練度 {EconomyFormat.SignedRating(gain)}", EconomyFormat.GainColor) +
-                              "　" + EconomyFormat.Colored("資金 " + EconomyFormat.SignedMoney(-cost), EconomyFormat.LossColor);
-            AfterAction();
+                Title = $"軍事訓練　—　{territory.Name}",
+                Description = "成功すると練度が上がり、兵が強くなります",
+                BoostEffect = $"成功率 +{RouletteBalance.BoostChance * 100.0f:0}%",
+                GetChance = boost => RouletteBalance.BoostedChance(RouletteBalance.TrainingChance, boost),
+                GetCost = boost => military.GetTrainingCost(territory, boost),
+                GetBlocker = boost => military.GetTrainingBlocker(territory, boost),
+                Execute = boost =>
+                {
+                    float cost = military.GetTrainingCost(territory, boost);
+                    return military.TryTrain(territory, boost, out float gain, out RouletteRoll roll, out string error)
+                        ? DescribeOutcome(roll, $"練度 {EconomyFormat.SignedRating(gain)}", cost)
+                        : ShowError(error);
+                },
+            }, $"{territory.Name}の軍事訓練");
         }
 
         private void Move(string destinationId)
@@ -403,37 +450,60 @@ namespace TokyoDominion.UI
                 return;
             }
 
-            if (!military.TryInvade(territory, target, out BattleResult result, out string error))
+            string type = territory.Data.Type;
+            string truce = military.IsUnderTruce(military.PlayerFaction) ? "　停戦は終わります" : string.Empty;
+            RequestRoulette(new RouletteRequest
             {
-                ShowError(error);
-                return;
-            }
+                Title = $"{territory.Name}　→　{target.Name}へ侵攻",
+                Description =
+                    $"出撃 {MilitaryBalance.AttackForce(territory):N0}人　守備 {target.Troops:N0}人　　" +
+                    $"{MunicipalityLabels.GetTypeLabel(type)}からの出陣: " +
+                    $"戦力 −{RouletteBalance.SortieMilitaryRate(type) * 100.0f:0}%・" +
+                    $"資金 −{RouletteBalance.SortieFinanceRate(type) * 100.0f:0}%{truce}",
+                BoostEffect = $"戦力 +{RouletteBalance.InvasionBoostStrength * 100.0f:0}%",
+                GetChance = boost => military.EstimateWinChance(territory, target, boost),
+                GetCost = boost => military.GetSortieCost(territory, boost),
+                GetBlocker = boost => military.GetInvasionBlocker(territory, target, boost),
+                Execute = boost =>
+                {
+                    if (!military.TryInvade(territory, target, boost, out BattleResult result, out string error))
+                    {
+                        return ShowError(error);
+                    }
 
-            string losses = $"（味方の損害 {result.AttackerLosses:N0}人・敵の損害 {result.DefenderLosses:N0}人）";
-            if (result.AttackerWon)
-            {
-                string plunder = result.Plunder > 0.0f
-                    ? "　" + EconomyFormat.Colored("資金 " + EconomyFormat.SignedMoney(result.Plunder), EconomyFormat.GainColor)
-                    : string.Empty;
-                resultText.text = EconomyFormat.Colored($"勝利！ {target.Name}を占領しました", EconomyFormat.GainColor) +
-                                  losses + plunder;
-                // Carry on from the new territory: the troops there have moved this turn,
-                // but the panel then shows its new neighbours.
-                baseId = target.Id;
-            }
-            else
-            {
-                resultText.text = EconomyFormat.Colored($"敗北… {target.Name}への侵攻は撃退されました", EconomyFormat.LossColor) +
-                                  losses;
-            }
+                    targetId = null;
+                    if (result.AttackerWon)
+                    {
+                        // Carry on from the new territory: the troops there have moved this turn,
+                        // but the panel then shows its new neighbours.
+                        baseId = target.Id;
+                    }
 
-            targetId = null;
-            AfterAction();
+                    return DescribeBattle(result, target);
+                },
+            }, $"{target.Name}への侵攻");
         }
 
-        private void ShowError(string error)
+        private static RouletteOutcome DescribeBattle(BattleResult result, MunicipalityState target)
+        {
+            string detail =
+                $"味方の損害 {result.AttackerLosses:N0}人・敵の損害 {result.DefenderLosses:N0}人\n" +
+                EconomyFormat.Colored("出陣の費用 " + EconomyFormat.SignedMoney(-result.SortieCost), EconomyFormat.LossColor);
+            if (result.Plunder > 0.0f)
+            {
+                detail += "\n" + EconomyFormat.Colored("獲得した資金 " + EconomyFormat.SignedMoney(result.Plunder),
+                    EconomyFormat.GainColor);
+            }
+
+            return new RouletteOutcome(result.Roll, result.AttackerWon ? $"勝利！ {target.Name}を占領" : "敗北… 撃退されました",
+                detail);
+        }
+
+        /// <summary>Returns null, for a roulette that could not be spun.</summary>
+        private RouletteOutcome ShowError(string error)
         {
             resultText.text = EconomyFormat.Colored($"実行できません: {error}", EconomyFormat.LossColor);
+            return null;
         }
 
         private void AfterAction()

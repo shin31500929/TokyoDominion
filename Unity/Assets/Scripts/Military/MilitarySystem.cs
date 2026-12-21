@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using TokyoDominion.Diplomacy;
 using TokyoDominion.Economy;
 using TokyoDominion.Municipality;
+using TokyoDominion.Roulette;
 
 namespace TokyoDominion.Military
 {
@@ -30,6 +31,7 @@ namespace TokyoDominion.Military
             this.economy = economy ?? throw new ArgumentNullException(nameof(economy));
             this.adjacency = adjacency;
             Diplomacy = new DiplomacySystem(this, economy);
+            Assist = new AssistSystem(this, economy);
             Reseed(seed);
 
             for (int index = 0; index < economy.AllStates.Count; index++)
@@ -51,6 +53,9 @@ namespace TokyoDominion.Military
 
         /// <summary>Alliances and non-aggression pacts between the factions.</summary>
         public DiplomacySystem Diplomacy { get; }
+
+        /// <summary>The special assist roulette.</summary>
+        public AssistSystem Assist { get; }
         public IReadOnlyList<Faction> Factions => factions;
         public MunicipalityAdjacency Adjacency => adjacency;
 
@@ -192,11 +197,51 @@ namespace TokyoDominion.Military
             return GetTotalTroops(factionId) * MilitaryBalance.UpkeepPerSoldier(GetBudgetPerTroop(factionId));
         }
 
-        /// <summary>Cost (億円) of the next 部隊編成 in a territory.</summary>
-        public float GetRecruitCost(MunicipalityState territory)
+        /// <summary>Cost (億円) of the next 部隊編成 in a territory, with extra money.</summary>
+        public float GetRecruitCost(MunicipalityState territory, int boost = 0)
         {
-            return MilitaryBalance.RecruitCost(MilitaryBalance.RecruitAmount(territory),
-                GetBudgetPerTroop(territory.OwnerId));
+            return RouletteBalance.BoostedCost(MilitaryBalance.RecruitCost(MilitaryBalance.RecruitAmount(territory),
+                GetBudgetPerTroop(territory.OwnerId)), boost);
+        }
+
+        /// <summary>Cost (億円) of 軍事訓練 in a territory, with extra money.</summary>
+        public float GetTrainingCost(MunicipalityState territory, int boost = 0)
+        {
+            return RouletteBalance.BoostedCost(MilitaryBalance.TrainingCost(territory), boost);
+        }
+
+        /// <summary>
+        /// What an invasion from a territory costs its faction (億円): the extra supplies, then a share
+        /// of the money that is left, set by the type of municipality the troops set out from.
+        /// </summary>
+        public float GetSortieCost(MunicipalityState source, int boost = 0)
+        {
+            float supplies = RouletteBalance.InvasionBoostCost(source.Revenue, boost);
+            float left = Math.Max(0.0f, GetTreasury(source.OwnerId) - supplies);
+            return supplies + (float)Math.Round(left * RouletteBalance.SortieFinanceRate(source.Data.Type), 1);
+        }
+
+        /// <summary>
+        /// Attack strength of the troops a territory can send, after the loss that its type of
+        /// municipality takes for a sortie and with any extra supplies.
+        /// </summary>
+        public float GetSortieStrength(MunicipalityState source, bool bySea, int boost = 0)
+        {
+            return MilitaryBalance.AttackStrength(MilitaryBalance.AttackForce(source), source, bySea) *
+                   (1.0f - RouletteBalance.SortieMilitaryRate(source.Data.Type)) *
+                   (1.0f + RouletteBalance.InvasionBoostStrength * RouletteBalance.ClampBoost(boost));
+        }
+
+        /// <summary>True while an assist keeps everyone from invading the faction.</summary>
+        public bool IsUnderTruce(Faction faction)
+        {
+            return faction != null && faction.TruceUntilTurn > Diplomacy.CurrentTurn;
+        }
+
+        /// <summary>True while an assist strengthens the faction's defence.</summary>
+        public bool IsGuarded(Faction faction)
+        {
+            return faction != null && faction.GuardUntilTurn > Diplomacy.CurrentTurn;
         }
 
         /// <summary>The faction's money: what its capital holds.</summary>
@@ -255,7 +300,7 @@ namespace TokyoDominion.Military
 
                 float strength = movedThisTurn.Contains(source.Id)
                     ? 0.0f
-                    : MilitaryBalance.AttackStrength(MilitaryBalance.AttackForce(source), source, link.IsSea);
+                    : GetSortieStrength(source, link.IsSea);
                 if (strength > bestStrength)
                 {
                     best = source;
@@ -268,7 +313,7 @@ namespace TokyoDominion.Military
 
         // ----- Raising and training troops -----
 
-        public string GetRecruitBlocker(MunicipalityState territory)
+        public string GetRecruitBlocker(MunicipalityState territory, int boost = 0)
         {
             if (territory == null || territory.OwnerId == null)
             {
@@ -286,30 +331,35 @@ namespace TokyoDominion.Military
                 return "兵力が上限です";
             }
 
-            return GetTreasury(territory.OwnerId) + 0.0001f < GetRecruitCost(territory)
+            return GetTreasury(territory.OwnerId) + 0.0001f < GetRecruitCost(territory, boost)
                 ? "資金が足りません"
                 : null;
         }
 
-        /// <summary>Raises troops in a territory, paid from its owner's money. Once per territory per turn.</summary>
-        public bool TryRecruit(MunicipalityState territory, out int raised, out string error)
+        /// <summary>
+        /// Spins the roulette to raise troops in a territory, paid from its owner's money. Once per
+        /// territory per turn. Returns false when it cannot be tried; a failed spin raises nobody.
+        /// </summary>
+        public bool TryRecruit(MunicipalityState territory, int boost, out int raised, out RouletteRoll roll,
+            out string error)
         {
             raised = 0;
-            error = GetRecruitBlocker(territory);
+            roll = default;
+            error = GetRecruitBlocker(territory, boost);
             if (error != null)
             {
                 return false;
             }
 
-            raised = MilitaryBalance.RecruitAmount(territory);
-            MunicipalityState capital = GetCapital(territory.OwnerId);
-            capital.Treasury = (float)Math.Round(capital.Treasury - GetRecruitCost(territory), 1);
+            roll = RouletteRoll.Spin(random, RouletteBalance.BoostedChance(RouletteBalance.RecruitChance, boost));
+            raised = roll.Success ? MilitaryBalance.RecruitAmount(territory) : 0;
+            Pay(territory.OwnerId, GetRecruitCost(territory, boost));
             territory.Troops += raised;
             recruitedThisTurn.Add(territory.Id);
             return true;
         }
 
-        public string GetTrainingBlocker(MunicipalityState territory)
+        public string GetTrainingBlocker(MunicipalityState territory, int boost = 0)
         {
             if (territory == null || territory.OwnerId == null)
             {
@@ -326,29 +376,45 @@ namespace TokyoDominion.Military
                 return "練度が最大です";
             }
 
-            return GetTreasury(territory.OwnerId) + 0.0001f < MilitaryBalance.TrainingCost(territory)
+            return GetTreasury(territory.OwnerId) + 0.0001f < GetTrainingCost(territory, boost)
                 ? "資金が足りません"
                 : null;
         }
 
-        /// <summary>Raises the territory's military rating, which decides how well its troops fight.</summary>
-        public bool TryTrain(MunicipalityState territory, out float gain, out string error)
+        /// <summary>
+        /// Spins the roulette to raise the territory's military rating, which decides how well its
+        /// troops fight. Returns false when it cannot be tried; a failed spin gains nothing.
+        /// </summary>
+        public bool TryTrain(MunicipalityState territory, int boost, out float gain, out RouletteRoll roll,
+            out string error)
         {
             gain = 0.0f;
-            error = GetTrainingBlocker(territory);
+            roll = default;
+            error = GetTrainingBlocker(territory, boost);
             if (error != null)
             {
                 return false;
             }
 
-            MunicipalityState capital = GetCapital(territory.OwnerId);
-            capital.Treasury = (float)Math.Round(capital.Treasury - MilitaryBalance.TrainingCost(territory), 1);
+            Pay(territory.OwnerId, GetTrainingCost(territory, boost));
+            trainedThisTurn.Add(territory.Id);
+            roll = RouletteRoll.Spin(random, RouletteBalance.BoostedChance(RouletteBalance.TrainingChance, boost));
+            if (!roll.Success)
+            {
+                return true;
+            }
+
             float before = territory.Military;
             territory.Military = MunicipalityState.Clamp(
                 before + EconomyBalance.PolicyGain(MilitaryBalance.TrainingGain, before));
             gain = territory.Military - before;
-            trainedThisTurn.Add(territory.Id);
             return true;
+        }
+
+        private void Pay(string factionId, float cost)
+        {
+            MunicipalityState capital = GetCapital(factionId);
+            capital.Treasury = (float)Math.Round(capital.Treasury - cost, 1);
         }
 
         // ----- Moving troops -----
@@ -401,7 +467,7 @@ namespace TokyoDominion.Military
 
         // ----- Invasion -----
 
-        public string GetInvasionBlocker(MunicipalityState source, MunicipalityState target)
+        public string GetInvasionBlocker(MunicipalityState source, MunicipalityState target, int boost = 0)
         {
             if (source == null || target == null)
             {
@@ -429,11 +495,20 @@ namespace TokyoDominion.Military
                 return "このターンは出撃済み";
             }
 
+            if (boost > 0 && GetTreasury(source.OwnerId) + 0.0001f <
+                RouletteBalance.InvasionBoostCost(source.Revenue, boost))
+            {
+                return "資金が足りません";
+            }
+
             return MilitaryBalance.AttackForce(source) <= 0 ? "兵力が足りません" : null;
         }
 
-        /// <summary>Chance (0-1) that an attack from source on target now would win.</summary>
-        public float EstimateWinChance(MunicipalityState source, MunicipalityState target)
+        /// <summary>
+        /// Chance (0-1) that an attack from source on target now would win: the winning share of the
+        /// roulette that decides the battle.
+        /// </summary>
+        public float EstimateWinChance(MunicipalityState source, MunicipalityState target, int boost = 0)
         {
             if (source == null || target == null || adjacency == null ||
                 !adjacency.TryGetLink(source.Id, target.Id, out AdjacencyLink link))
@@ -441,13 +516,15 @@ namespace TokyoDominion.Military
                 return 0.0f;
             }
 
-            float attack = MilitaryBalance.AttackStrength(MilitaryBalance.AttackForce(source), source, link.IsSea);
-            return MilitaryBalance.WinChance(attack, GetDefenseStrength(target, source.OwnerId));
+            return Math.Min(RouletteBalance.MaxChance, MilitaryBalance.WinChance(
+                GetSortieStrength(source, link.IsSea, boost), GetDefenseStrength(target, source.OwnerId)));
         }
 
         public float GetDefenseStrength(MunicipalityState target)
         {
-            return MilitaryBalance.DefenseStrength(target, IsCapital(target));
+            Faction owner = GetOwner(target);
+            return MilitaryBalance.DefenseStrength(target, IsCapital(target)) *
+                   (IsGuarded(owner) ? owner.GuardFactor : 1.0f);
         }
 
         /// <summary>Defence against a certain attacker, with the help of the defender's allies.</summary>
@@ -456,21 +533,21 @@ namespace TokyoDominion.Military
             return GetDefenseStrength(target) + Diplomacy.GetAllySupport(target, attackerId);
         }
 
-        public bool TryInvade(MunicipalityState source, MunicipalityState target, out BattleResult result,
+        public bool TryInvade(MunicipalityState source, MunicipalityState target, int boost, out BattleResult result,
             out string error)
         {
-            error = GetInvasionBlocker(source, target);
+            error = GetInvasionBlocker(source, target, boost);
             if (error != null)
             {
                 result = null;
                 return false;
             }
 
-            result = ResolveBattle(source, target);
+            result = ResolveBattle(source, target, boost);
             return true;
         }
 
-        private BattleResult ResolveBattle(MunicipalityState source, MunicipalityState target)
+        private BattleResult ResolveBattle(MunicipalityState source, MunicipalityState target, int boost)
         {
             adjacency.TryGetLink(source.Id, target.Id, out AdjacencyLink link);
             Faction attacker = GetOwner(source);
@@ -478,9 +555,15 @@ namespace TokyoDominion.Military
             int attackers = MilitaryBalance.AttackForce(source);
             int defenders = target.Troops;
 
-            float attack = MilitaryBalance.AttackStrength(attackers, source, link.IsSea) * Luck();
-            float defense = GetDefenseStrength(target, attacker.Id) * Luck();
-            float ratio = attack / Math.Max(0.0001f, defense);
+            float advantage = GetSortieStrength(source, link.IsSea, boost) /
+                              Math.Max(0.0001f, GetDefenseStrength(target, attacker.Id));
+            RouletteRoll roll = RouletteRoll.Spin(random, EstimateWinChance(source, target, boost));
+            float ratio = DrawBattleRatio(advantage, roll.Success);
+
+            // Setting out takes its toll on the attacker's finances, win or lose, and ends its truce.
+            float sortieCost = GetSortieCost(source, boost);
+            Pay(attacker.Id, sortieCost);
+            attacker.TruceUntilTurn = 0;
 
             var result = new BattleResult
             {
@@ -491,7 +574,9 @@ namespace TokyoDominion.Military
                 BySea = link.IsSea,
                 AttackingTroops = attackers,
                 DefendingTroops = defenders,
-                AttackerWon = ratio > 1.0f,
+                AttackerWon = roll.Success,
+                Roll = roll,
+                SortieCost = sortieCost,
             };
 
             source.Troops -= attackers;
@@ -588,6 +673,26 @@ namespace TokyoDominion.Military
             return text;
         }
 
+        /// <summary>
+        /// How one-sided a battle was, which sets the losses: both sides' luck is drawn until it
+        /// agrees with what the roulette decided. Above 1 the attacker was stronger.
+        /// </summary>
+        private float DrawBattleRatio(float advantage, bool attackerWon)
+        {
+            const int tries = 30;
+            for (int attempt = 0; attempt < tries; attempt++)
+            {
+                float ratio = advantage * Luck() / Luck();
+                if (ratio > 1.0f == attackerWon)
+                {
+                    return ratio;
+                }
+            }
+
+            // The roulette chose the all but impossible, so call it a close battle.
+            return attackerWon ? 1.01f : 0.99f;
+        }
+
         private float Luck()
         {
             return 1.0f - MilitaryBalance.LuckSpread + 2.0f * MilitaryBalance.LuckSpread * (float)random.NextDouble();
@@ -658,6 +763,8 @@ namespace TokyoDominion.Military
             random = new Random(seed);
             ai = new FactionAI(this, economy, random);
             Diplomacy.Reseed(random);
+            Assist.Reseed(random);
+            economy.Dice = random;
         }
 
         internal bool HasMovedThisTurn(string municipalityId)
@@ -678,8 +785,10 @@ namespace TokyoDominion.Military
             turnNews.Clear();
 
             // The player has acted during the turn; now the others take theirs.
+            Assist.SpinForOthers();
             ai.TakeTurns(newTurn - 1);
             Diplomacy.ProcessTurnEnd(newTurn);
+            Assist.OfferToPlayer();
 
             MunicipalitySnapshot reportBase = economy.Player.Id == before.Id ? before : new MunicipalitySnapshot(economy.Player);
             TurnReport report = economy.ProcessTurnEnd(newTurn, reportBase);
