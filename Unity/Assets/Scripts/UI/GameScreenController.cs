@@ -4,6 +4,7 @@ using TokyoDominion.Core;
 using TokyoDominion.Economy;
 using TokyoDominion.Military;
 using TokyoDominion.Municipality;
+using TokyoDominion.Save;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -41,6 +42,7 @@ namespace TokyoDominion.UI
         private Text detailText;
         private Text noticeText;
         private GameObject systemOverlay;
+        private Text systemNoteText;
         private TokyoMapView mapView;
         private PolicyPanelView policyPanel;
         private MilitaryPanelView militaryPanel;
@@ -255,17 +257,18 @@ namespace TokyoDominion.UI
             systemOverlay = shade.gameObject;
 
             Image dialog = ScreenUIFactory.CreatePanel(shade.transform, "SystemDialog", Vector2.zero,
-                new Vector2(560.0f, 340.0f));
-            ScreenUIFactory.CreateText(dialog.transform, "SystemTitle", "システム", new Vector2(0.0f, 115.0f),
-                new Vector2(500.0f, 60.0f), 36, TextAnchor.MiddleCenter, true);
-            Text note = ScreenUIFactory.CreateText(dialog.transform, "SystemNote",
-                "セーブはまだできません。タイトルへ戻ると現在のゲームは失われます。",
-                new Vector2(0.0f, 45.0f), new Vector2(500.0f, 70.0f), 21, TextAnchor.MiddleCenter);
-            note.color = SubtleTextColor;
-            ScreenUIFactory.CreateButton(dialog.transform, "タイトルへ戻る", new Vector2(0.0f, -45.0f),
-                new Vector2(420.0f, 70.0f), gameManager.ReturnToTitle, 28);
-            ScreenUIFactory.CreateButton(dialog.transform, "閉じる", new Vector2(0.0f, -125.0f),
-                new Vector2(420.0f, 60.0f), ToggleSystemOverlay, 26);
+                new Vector2(600.0f, 440.0f));
+            ScreenUIFactory.CreateText(dialog.transform, "SystemTitle", "システム", new Vector2(0.0f, 165.0f),
+                new Vector2(540.0f, 60.0f), 36, TextAnchor.MiddleCenter, true);
+            systemNoteText = ScreenUIFactory.CreateText(dialog.transform, "SystemNote", string.Empty,
+                new Vector2(0.0f, 95.0f), new Vector2(540.0f, 80.0f), 21, TextAnchor.MiddleCenter);
+            systemNoteText.color = SubtleTextColor;
+            ScreenUIFactory.CreateButton(dialog.transform, "セーブ", new Vector2(0.0f, 10.0f),
+                new Vector2(440.0f, 70.0f), SaveGame, 28);
+            ScreenUIFactory.CreateButton(dialog.transform, "タイトルへ戻る", new Vector2(0.0f, -75.0f),
+                new Vector2(440.0f, 64.0f), gameManager.ReturnToTitle, 26);
+            ScreenUIFactory.CreateButton(dialog.transform, "閉じる", new Vector2(0.0f, -160.0f),
+                new Vector2(440.0f, 60.0f), ToggleSystemOverlay, 26);
             systemOverlay.SetActive(false);
         }
 
@@ -445,8 +448,36 @@ namespace TokyoDominion.UI
             systemOverlay.SetActive(show);
             if (show)
             {
+                systemNoteText.text = DescribeManualSave(null);
                 systemOverlay.transform.SetAsLastSibling();
             }
+        }
+
+        private void SaveGame()
+        {
+            GameManager gameManager = GameManager.Instance;
+            if (gameManager == null || !gameManager.SaveGame(SaveSlot.Manual, out string error))
+            {
+                systemNoteText.text = EconomyFormat.Colored("保存に失敗しました", EconomyFormat.LossColor);
+                return;
+            }
+
+            systemNoteText.text = DescribeManualSave("保存しました");
+        }
+
+        /// <summary>The system dialog's note: when the manual save was made, and how autosave works.</summary>
+        private static string DescribeManualSave(string headline)
+        {
+            SaveSummary save = SaveManager.ReadSummary(SaveSlot.Manual);
+            string saved = save == null
+                ? "セーブデータはまだありません"
+                : $"セーブ：{EconomyBalance.FormatTurnDate(save.Turn)}（{save.SavedAtLocal:MM/dd HH:mm}）";
+            if (headline != null)
+            {
+                saved = EconomyFormat.Colored(headline, ScreenUIFactory.HighlightColor) + "　" + saved;
+            }
+
+            return saved + "\n毎ターンとタイトルへ戻る時に自動でも保存されます";
         }
 
         private void AdvanceTurn()

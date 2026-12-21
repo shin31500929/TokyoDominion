@@ -21,6 +21,22 @@ namespace TokyoDominion.Economy
             Stability = state.Stability;
         }
 
+        /// <summary>Rebuilds a snapshot from saved values.</summary>
+        internal MunicipalitySnapshot(string id, int population, float treasury, float revenue, float economy,
+            float industry, float infrastructure, float security, float diplomacy, float stability)
+        {
+            Id = id;
+            Population = population;
+            Treasury = treasury;
+            Revenue = revenue;
+            Economy = economy;
+            Industry = industry;
+            Infrastructure = infrastructure;
+            Security = security;
+            Diplomacy = diplomacy;
+            Stability = stability;
+        }
+
         /// <summary>The municipality the values were taken from.</summary>
         public string Id { get; }
         public int Population { get; }
@@ -244,6 +260,26 @@ namespace TokyoDominion.Economy
             DeltaBase = before;
             LastReport = new TurnReport(newTurn, playerIncome, before, new MunicipalitySnapshot(Player));
             return LastReport;
+        }
+
+        /// <summary>How many policies of each category the player has carried out this turn.</summary>
+        internal IReadOnlyDictionary<PolicyCategory, int> PoliciesUsedThisTurn => policiesUsedThisTurn;
+
+        /// <summary>Puts back the progress of the current turn from a saved game.</summary>
+        internal void RestoreTurnProgress(MunicipalityState player, MunicipalitySnapshot deltaBase,
+            IEnumerable<KeyValuePair<PolicyCategory, int>> policiesUsed)
+        {
+            Player = player ?? throw new ArgumentNullException(nameof(player));
+            DeltaBase = deltaBase;
+            LastReport = null;
+            policiesUsedThisTurn.Clear();
+            foreach (KeyValuePair<PolicyCategory, int> entry in policiesUsed)
+            {
+                if (entry.Value > 0)
+                {
+                    policiesUsedThisTurn[entry.Key] = entry.Value;
+                }
+            }
         }
 
         /// <summary>Starts the change display again, e.g. after the player's capital has moved.</summary>

@@ -14,20 +14,20 @@ namespace TokyoDominion.Military
     {
         private readonly EconomySystem economy;
         private readonly MunicipalityAdjacency adjacency;
-        private readonly Random random;
+        private Random random;
         private readonly List<Faction> factions = new List<Faction>();
         private readonly Dictionary<string, Faction> factionsById = new Dictionary<string, Faction>(StringComparer.Ordinal);
         private readonly HashSet<string> recruitedThisTurn = new HashSet<string>(StringComparer.Ordinal);
         private readonly HashSet<string> trainedThisTurn = new HashSet<string>(StringComparer.Ordinal);
         private readonly HashSet<string> movedThisTurn = new HashSet<string>(StringComparer.Ordinal);
         private readonly List<string> newsLog = new List<string>();
-        private readonly FactionAI ai;
+        private FactionAI ai;
 
         public MilitarySystem(EconomySystem economy, MunicipalityAdjacency adjacency, int seed)
         {
             this.economy = economy ?? throw new ArgumentNullException(nameof(economy));
             this.adjacency = adjacency;
-            random = new Random(seed);
+            Reseed(seed);
 
             for (int index = 0; index < economy.AllStates.Count; index++)
             {
@@ -41,7 +41,6 @@ namespace TokyoDominion.Military
 
             PlayerFaction = factionsById[economy.Player.Id];
             economy.TreasuryHolder = GetTreasuryHolder;
-            ai = new FactionAI(this, economy, random);
             PlayerTroopsAtTurnStart = GetTotalTroops(PlayerFaction.Id);
         }
 
@@ -564,6 +563,61 @@ namespace TokyoDominion.Military
             {
                 newsLog.RemoveRange(0, newsLog.Count - maxNews);
             }
+        }
+
+        // ----- Save and load -----
+
+        internal IEnumerable<string> RecruitedThisTurn => recruitedThisTurn;
+        internal IEnumerable<string> TrainedThisTurn => trainedThisTurn;
+        internal IEnumerable<string> MovedThisTurn => movedThisTurn;
+
+        /// <summary>
+        /// Picks a new random seed and restarts the dice from it, so that playing on after saving
+        /// gives the same results as loading that save. Returns the seed to store.
+        /// </summary>
+        internal int ReseedForSave()
+        {
+            int seed = random.Next();
+            Reseed(seed);
+            return seed;
+        }
+
+        /// <summary>Puts back the turn's progress and the news from a saved game.</summary>
+        internal void RestoreTurnProgress(int seed, IEnumerable<string> recruited, IEnumerable<string> trained,
+            IEnumerable<string> moved, IEnumerable<string> news, int playerTroopsAtTurnStart)
+        {
+            Reseed(seed);
+            Refill(recruitedThisTurn, recruited);
+            Refill(trainedThisTurn, trained);
+            Refill(movedThisTurn, moved);
+            newsLog.Clear();
+            foreach (string text in news)
+            {
+                if (!string.IsNullOrEmpty(text))
+                {
+                    AddNews(text);
+                }
+            }
+
+            PlayerTroopsAtTurnStart = playerTroopsAtTurnStart;
+        }
+
+        private void Refill(HashSet<string> set, IEnumerable<string> ids)
+        {
+            set.Clear();
+            foreach (string id in ids)
+            {
+                if (economy.TryGetState(id, out _))
+                {
+                    set.Add(id);
+                }
+            }
+        }
+
+        private void Reseed(int seed)
+        {
+            random = new Random(seed);
+            ai = new FactionAI(this, economy, random);
         }
 
         internal bool HasMovedThisTurn(string municipalityId)
