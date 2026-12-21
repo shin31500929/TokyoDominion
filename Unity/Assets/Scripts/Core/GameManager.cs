@@ -1,6 +1,7 @@
 using System;
 using TokyoDominion.Economy;
 using TokyoDominion.Map;
+using TokyoDominion.Military;
 using TokyoDominion.Municipality;
 using UnityEngine;
 using UnityEngine.SceneManagement;
@@ -30,6 +31,12 @@ namespace TokyoDominion.Core
 
         /// <summary>Domestic and economic state of every municipality in the current game.</summary>
         public EconomySystem Economy { get; private set; }
+
+        /// <summary>Factions, territories and troops of the current game. The other factions are run by AI.</summary>
+        public MilitarySystem Military { get; private set; }
+
+        /// <summary>True once the player has lost every territory or ruled all of Tokyo.</summary>
+        public bool IsGameOver => Military != null && (Military.IsPlayerDefeated || Military.HasPlayerWon);
 
         private void Awake()
         {
@@ -68,6 +75,7 @@ namespace TokyoDominion.Core
 
             turnManager = CreateTurnManager();
             Economy = new EconomySystem(municipalityManager.AllMunicipalities, municipalityId);
+            Military = new MilitarySystem(Economy, adjacency, Environment.TickCount);
             PlayerMunicipalityId = municipalityId;
             IsGameStarted = true;
             error = null;
@@ -76,13 +84,15 @@ namespace TokyoDominion.Core
 
         public bool AdvanceTurn()
         {
-            if (!IsGameStarted || turnManager == null || Economy == null || turnManager.CurrentTurn == int.MaxValue)
+            if (!IsGameStarted || turnManager == null || Economy == null || Military == null || IsGameOver ||
+                turnManager.CurrentTurn == int.MaxValue)
             {
                 return false;
             }
 
-            // Settle the month first so TurnAdvanced listeners see the new values and report.
-            Economy.ProcessTurnEnd(turnManager.CurrentTurn + 1);
+            // The other factions act and the month is settled first, so TurnAdvanced listeners
+            // see the new values and report.
+            Military.ProcessTurnEnd(turnManager.CurrentTurn + 1);
             return turnManager.AdvanceTurn();
         }
 
@@ -101,6 +111,7 @@ namespace TokyoDominion.Core
         {
             IsGameStarted = false;
             Economy = null;
+            Military = null;
             SceneManager.LoadScene("TitleScene");
         }
 

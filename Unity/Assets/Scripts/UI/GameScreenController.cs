@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using System.Text;
 using TokyoDominion.Core;
 using TokyoDominion.Economy;
+using TokyoDominion.Military;
 using TokyoDominion.Municipality;
 using UnityEngine;
 using UnityEngine.UI;
@@ -42,6 +43,10 @@ namespace TokyoDominion.UI
         private GameObject systemOverlay;
         private TokyoMapView mapView;
         private PolicyPanelView policyPanel;
+        private MilitaryPanelView militaryPanel;
+        private GameObject resultOverlay;
+        private Text resultTitleText;
+        private Text resultBodyText;
         private string shownMunicipalityId;
 
         private static float ContentTop => ReferenceHeight * 0.5f - TopBarHeight - Margin;
@@ -64,8 +69,10 @@ namespace TokyoDominion.UI
             BuildMenu(canvas.transform);
             BuildMap(canvas.transform, gameManager, player);
             BuildPolicyPanel(canvas.transform);
+            BuildMilitaryPanel(canvas.transform);
             BuildDetailPanel(canvas.transform);
             BuildSystemOverlay(canvas.transform, gameManager);
+            BuildResultOverlay(canvas.transform, gameManager);
 
             UpdateStatusBar(gameManager);
             SelectMenu("マップ");
@@ -87,22 +94,22 @@ namespace TokyoDominion.UI
             subtitle.color = SubtleTextColor;
 
             // Each value shows its change since the end of the previous turn in green or red.
-            string[] labels = { "人口", "資金", "経済", "治安", "安定" };
-            float x = -430.0f;
+            string[] labels = { "人口", "資金", "兵力", "経済", "治安", "安定" };
+            float x = -440.0f;
             foreach (string label in labels)
             {
                 Text caption = ScreenUIFactory.CreateText(barTransform, label + "Caption", label,
-                    new Vector2(x, 32.0f), new Vector2(195.0f, 26.0f), 19, TextAnchor.MiddleLeft);
+                    new Vector2(x, 32.0f), new Vector2(165.0f, 26.0f), 19, TextAnchor.MiddleLeft);
                 caption.color = SubtleTextColor;
                 Text value = ScreenUIFactory.CreateText(barTransform, label + "Value", string.Empty,
-                    new Vector2(x, 0.0f), new Vector2(195.0f, 42.0f), 30, TextAnchor.MiddleLeft, true);
+                    new Vector2(x, 0.0f), new Vector2(165.0f, 42.0f), 30, TextAnchor.MiddleLeft, true);
                 value.horizontalOverflow = HorizontalWrapMode.Overflow;
                 statusValues[label] = value;
                 Text delta = ScreenUIFactory.CreateText(barTransform, label + "Delta", string.Empty,
-                    new Vector2(x, -34.0f), new Vector2(195.0f, 26.0f), 19, TextAnchor.MiddleLeft, true);
+                    new Vector2(x, -34.0f), new Vector2(165.0f, 26.0f), 19, TextAnchor.MiddleLeft, true);
                 delta.horizontalOverflow = HorizontalWrapMode.Overflow;
                 statusDeltas[label] = delta;
-                x += 205.0f;
+                x += 170.0f;
             }
 
             dateText = ScreenUIFactory.CreateText(barTransform, "TurnCaption", "ターン",
@@ -127,7 +134,7 @@ namespace TokyoDominion.UI
                 ("内政", () => ShowPolicies(PolicyCategory.Domestic)),
                 ("経済", () => ShowPolicies(PolicyCategory.Economic)),
                 ("外交", () => ShowComingSoon("外交")),
-                ("軍事", () => ShowComingSoon("軍事")),
+                ("軍事", () => ShowMilitary(null)),
                 ("マップ", ShowMap),
                 ("システム", ToggleSystemOverlay),
             };
@@ -142,7 +149,7 @@ namespace TokyoDominion.UI
             }
 
             noticeText = ScreenUIFactory.CreateText(menu.transform, "MenuNotice", string.Empty,
-                new Vector2(0.0f, -ContentHeight * 0.5f + 110.0f), new Vector2(MenuWidth - 24.0f, 190.0f), 20,
+                new Vector2(0.0f, -ContentHeight * 0.5f + 162.0f), new Vector2(MenuWidth - 24.0f, 300.0f), 20,
                 TextAnchor.LowerCenter);
             noticeText.color = SubtleTextColor;
         }
@@ -168,7 +175,7 @@ namespace TokyoDominion.UI
 
             mapView = TokyoMapView.Create(parent, position, size, gameManager.MapShapes, gameManager.Municipalities);
             mapView.MunicipalitySelected += ShowMunicipality;
-            mapView.ShowRelations(player.Id, gameManager.Adjacency);
+            mapView.ShowFactions(gameManager.Military, gameManager.Economy);
             mapView.FocusOn(player.Id);
         }
 
@@ -178,6 +185,14 @@ namespace TokyoDominion.UI
             policyPanel = PolicyPanelView.Create(parent, position, size);
             policyPanel.PolicyExecuted += OnPolicyExecuted;
             policyPanel.Hide();
+        }
+
+        private void BuildMilitaryPanel(Transform parent)
+        {
+            GetCenterArea(out Vector2 position, out Vector2 size);
+            militaryPanel = MilitaryPanelView.Create(parent, position, size);
+            militaryPanel.Changed += OnMilitaryChanged;
+            militaryPanel.Hide();
         }
 
         private void BuildDetailPanel(Transform parent)
@@ -192,7 +207,7 @@ namespace TokyoDominion.UI
             selectedNameText = ScreenUIFactory.CreateText(panelTransform, "SelectedName", string.Empty,
                 new Vector2(0.0f, top - 50.0f), new Vector2(innerWidth, 60.0f), 42, TextAnchor.MiddleLeft, true);
             badgeText = ScreenUIFactory.CreateText(panelTransform, "Badge", string.Empty,
-                new Vector2(0.0f, top - 104.0f), new Vector2(innerWidth, 40.0f), 24, TextAnchor.MiddleLeft, true);
+                new Vector2(0.0f, top - 106.0f), new Vector2(innerWidth, 52.0f), 21, TextAnchor.MiddleLeft, true);
 
             ScreenUIFactory.CreateImage(panelTransform, "StatsDivider", new Vector2(0.0f, top - 136.0f),
                 new Vector2(innerWidth, 2.0f), new Color(1.0f, 1.0f, 1.0f, 0.12f));
@@ -225,9 +240,9 @@ namespace TokyoDominion.UI
                 string capturedLabel = label;
                 Button button = ScreenUIFactory.CreateButton(panelTransform, label,
                     new Vector2(actionX, bottom + 60.0f), new Vector2(actionWidth, 76.0f),
-                    capturedLabel == "政策実行"
-                        ? (UnityEngine.Events.UnityAction)OpenPolicyFromDetail
-                        : () => ShowComingSoon(capturedLabel), 24);
+                    capturedLabel == "政策実行" ? OpenPolicyFromDetail
+                    : capturedLabel == "部隊編成" ? () => ShowMilitary(shownMunicipalityId)
+                    : (UnityEngine.Events.UnityAction)(() => ShowComingSoon(capturedLabel)), 24);
                 ((Image)button.targetGraphic).color = color;
                 actionX += actionWidth + 10.0f;
             }
@@ -254,6 +269,53 @@ namespace TokyoDominion.UI
             systemOverlay.SetActive(false);
         }
 
+        private void BuildResultOverlay(Transform parent, GameManager gameManager)
+        {
+            Image shade = ScreenUIFactory.CreateImage(parent, "ResultOverlay", Vector2.zero,
+                new Vector2(ReferenceWidth * 2.0f, ReferenceHeight * 2.0f), new Color(0.0f, 0.0f, 0.0f, 0.7f), true);
+            resultOverlay = shade.gameObject;
+
+            Image dialog = ScreenUIFactory.CreatePanel(shade.transform, "ResultDialog", Vector2.zero,
+                new Vector2(760.0f, 420.0f));
+            resultTitleText = ScreenUIFactory.CreateText(dialog.transform, "ResultTitle", string.Empty,
+                new Vector2(0.0f, 130.0f), new Vector2(700.0f, 80.0f), 52, TextAnchor.MiddleCenter, true);
+            resultBodyText = ScreenUIFactory.CreateText(dialog.transform, "ResultBody", string.Empty,
+                new Vector2(0.0f, 20.0f), new Vector2(680.0f, 120.0f), 24, TextAnchor.MiddleCenter);
+            resultBodyText.color = SubtleTextColor;
+            ScreenUIFactory.CreateButton(dialog.transform, "タイトルへ戻る", new Vector2(-170.0f, -130.0f),
+                new Vector2(300.0f, 70.0f), gameManager.ReturnToTitle, 26);
+            ScreenUIFactory.CreateButton(dialog.transform, "地図を見る", new Vector2(170.0f, -130.0f),
+                new Vector2(300.0f, 70.0f), () => resultOverlay.SetActive(false), 26);
+            resultOverlay.SetActive(false);
+        }
+
+        /// <summary>Shows the victory or defeat screen once the game has ended.</summary>
+        private void CheckGameOver(GameManager gameManager)
+        {
+            MilitarySystem military = gameManager.Military;
+            if (military == null || resultOverlay == null || !gameManager.IsGameOver)
+            {
+                return;
+            }
+
+            string date = EconomyBalance.FormatTurnDate(gameManager.CurrentTurn);
+            if (military.HasPlayerWon)
+            {
+                resultTitleText.text = EconomyFormat.Colored("東京統一！", ScreenUIFactory.HighlightColor);
+                resultBodyText.text =
+                    $"{date}、{military.PlayerFaction.DisplayName}は東京都の全62自治体を統一しました。\n" +
+                    $"総人口 {EconomyFormat.Population((int)military.GetTotalPopulation(military.PlayerFaction.Id))}";
+            }
+            else
+            {
+                resultTitleText.text = EconomyFormat.Colored("滅亡", EconomyFormat.LossColor);
+                resultBodyText.text = $"{date}、{military.PlayerFaction.DisplayName}は最後の領土を失いました。";
+            }
+
+            resultOverlay.SetActive(true);
+            resultOverlay.transform.SetAsLastSibling();
+        }
+
         private void SelectMenu(string label)
         {
             foreach (KeyValuePair<string, Button> entry in menuButtons)
@@ -267,6 +329,7 @@ namespace TokyoDominion.UI
             SelectMenu("マップ");
             noticeText.text = string.Empty;
             policyPanel?.Hide();
+            militaryPanel?.Hide();
             if (mapView != null)
             {
                 mapView.gameObject.SetActive(true);
@@ -284,12 +347,57 @@ namespace TokyoDominion.UI
 
             SelectMenu(EconomyFormat.GetCategoryLabel(category));
             noticeText.text = string.Empty;
+            militaryPanel?.Hide();
             if (mapView != null)
             {
                 mapView.gameObject.SetActive(false);
             }
 
             policyPanel.Show(gameManager.Economy, category);
+        }
+
+        /// <summary>
+        /// Opens the 軍事 screen: for the selected territory if it is the player's, or ready to
+        /// attack the selected municipality from the best neighbouring territory.
+        /// </summary>
+        private void ShowMilitary(string selectedId)
+        {
+            GameManager gameManager = GameManager.Instance;
+            if (gameManager == null || gameManager.Military == null || militaryPanel == null)
+            {
+                return;
+            }
+
+            SelectMenu("軍事");
+            noticeText.text = string.Empty;
+            if (selectedId != null && !gameManager.Military.IsPlayerTerritory(selectedId) &&
+                gameManager.Military.FindBestPlayerSource(selectedId) == null)
+            {
+                noticeText.text = "この自治体は\n自勢力の領土と\n隣接していません";
+            }
+
+            policyPanel?.Hide();
+            if (mapView != null)
+            {
+                mapView.gameObject.SetActive(false);
+            }
+
+            militaryPanel.Show(gameManager.Military, gameManager.Economy, gameManager.Municipalities,
+                selectedId ?? militaryPanel.BaseId ?? gameManager.Economy.Player.Id);
+        }
+
+        private void OnMilitaryChanged()
+        {
+            GameManager gameManager = GameManager.Instance;
+            if (gameManager == null)
+            {
+                return;
+            }
+
+            UpdateStatusBar(gameManager);
+            mapView?.ShowFactions(gameManager.Military, gameManager.Economy);
+            ShowMunicipality(militaryPanel.BaseId);
+            CheckGameOver(gameManager);
         }
 
         private void OpenPolicyFromDetail()
@@ -344,6 +452,12 @@ namespace TokyoDominion.UI
         private void AdvanceTurn()
         {
             GameManager gameManager = GameManager.Instance;
+            if (gameManager != null && gameManager.IsGameOver)
+            {
+                CheckGameOver(gameManager);
+                return;
+            }
+
             if (gameManager == null || !gameManager.AdvanceTurn())
             {
                 Debug.LogError("Could not advance the turn because no game is active.");
@@ -353,7 +467,10 @@ namespace TokyoDominion.UI
             UpdateStatusBar(gameManager);
             ShowTurnReport(gameManager.Economy.LastReport);
             policyPanel?.Refresh();
+            militaryPanel?.Refresh();
+            mapView?.ShowFactions(gameManager.Military, gameManager.Economy);
             ShowMunicipality(shownMunicipalityId);
+            CheckGameOver(gameManager);
         }
 
         private void ShowTurnReport(TurnReport report)
@@ -364,10 +481,53 @@ namespace TokyoDominion.UI
             }
 
             Color populationColor = report.PopulationChange >= 0 ? EconomyFormat.GainColor : EconomyFormat.LossColor;
-            noticeText.text =
-                $"<b>{EconomyBalance.FormatTurnDate(report.NewTurn)}になりました</b>\n" +
-                $"税収 {EconomyFormat.Colored(EconomyFormat.SignedMoney(report.Income), EconomyFormat.GainColor)}\n" +
-                $"人口 {EconomyFormat.Colored(EconomyFormat.SignedPeople(report.PopulationChange), populationColor)}";
+            var builder = new StringBuilder();
+            builder.Append($"<b>{EconomyBalance.FormatTurnDate(report.NewTurn)}になりました</b>\n");
+            builder.Append($"税収 {EconomyFormat.Colored(EconomyFormat.SignedMoney(report.Income), EconomyFormat.GainColor)}\n");
+            if (report.Upkeep > 0.0f)
+            {
+                builder.Append($"兵の維持 {EconomyFormat.Colored(EconomyFormat.SignedMoney(-report.Upkeep), EconomyFormat.LossColor)}\n");
+            }
+
+            builder.Append($"人口 {EconomyFormat.Colored(EconomyFormat.SignedPeople(report.PopulationChange), populationColor)}");
+            AppendNews(builder, report.News);
+            noticeText.text = builder.ToString();
+        }
+
+        /// <summary>The turn's battles: those involving the player first, at most two.</summary>
+        private static void AppendNews(StringBuilder builder, List<string> news)
+        {
+            if (news == null || news.Count == 0)
+            {
+                return;
+            }
+
+            GameManager gameManager = GameManager.Instance;
+            string playerName = gameManager?.Military?.PlayerFaction.DisplayName;
+            var ordered = new List<string>();
+            foreach (string item in news)
+            {
+                if (playerName != null && item.Contains(playerName))
+                {
+                    ordered.Add(EconomyFormat.Colored(item, ScreenUIFactory.HighlightColor));
+                }
+            }
+
+            foreach (string item in news)
+            {
+                if (playerName == null || !item.Contains(playerName))
+                {
+                    ordered.Add(item);
+                }
+            }
+
+            builder.Append($"\n<size=17>戦況（{news.Count}件）");
+            for (int index = 0; index < Mathf.Min(2, ordered.Count); index++)
+            {
+                builder.Append("\n・").Append(ordered[index]);
+            }
+
+            builder.Append("</size>");
         }
 
         private void ShowPlayerMunicipality()
@@ -415,6 +575,14 @@ namespace TokyoDominion.UI
             float money = player.Treasury - before.Treasury;
             SetStatus("資金", EconomyFormat.Money(player.Treasury),
                 EconomyFormat.Delta(EconomyFormat.SignedMoney(money), money, 0.05f));
+            if (gameManager.Military != null)
+            {
+                int troops = gameManager.Military.GetTotalTroops(gameManager.Military.PlayerFaction.Id);
+                int troopChange = troops - gameManager.Military.PlayerTroopsAtTurnStart;
+                SetStatus("兵力", $"{troops:N0}人",
+                    EconomyFormat.Delta(EconomyFormat.SignedPeople(troopChange), troopChange, 1.0f));
+            }
+
             SetRatingStatus("経済", player.Economy, before.Economy);
             SetRatingStatus("治安", player.Security, before.Security);
             SetRatingStatus("安定", player.Stability, before.Stability);
@@ -453,16 +621,18 @@ namespace TokyoDominion.UI
 
             selectedNameText.text = municipality.Name;
             badgeText.text = DescribeRelation(gameManager, municipality.Id);
+            bool holdsMoney = gameManager.Military == null || gameManager.Military.IsCapital(state);
             statsLeftText.text =
                 $"人口　　{EconomyFormat.Population(state.Population)}\n" +
-                $"資金　　{EconomyFormat.Money(state.Treasury)}\n" +
+                $"資金　　{(holdsMoney ? EconomyFormat.Money(state.Treasury) : "首都に集約")}\n" +
                 $"予算　　{EconomyFormat.Money(state.Revenue)}\n" +
                 $"経済　　{state.Economy:0}\n" +
                 $"産業　　{state.Industry:0}";
             statsRightText.text =
                 $"インフラ {state.Infrastructure:0}\n" +
                 $"治安　　{state.Security:0}\n" +
-                $"軍事　　{state.Military:0}\n" +
+                $"兵力　　{state.Troops:N0}人\n" +
+                $"練度　　{state.Military:0}\n" +
                 $"外交　　{state.Diplomacy:0}\n" +
                 $"安定　　{state.Stability:0}";
             detailText.text =
@@ -474,21 +644,30 @@ namespace TokyoDominion.UI
 
         private static string DescribeRelation(GameManager gameManager, string municipalityId)
         {
-            string playerId = gameManager.PlayerMunicipalityId;
-            Color color = TokyoMapView.GetRelationColor(municipalityId, playerId, gameManager.Adjacency);
-            string label;
-            if (municipalityId == playerId)
+            MilitarySystem military = gameManager.Military;
+            if (military == null || !gameManager.Economy.TryGetState(municipalityId, out MunicipalityState state))
             {
-                label = "★ プレイヤー勢力";
+                return string.Empty;
             }
-            else if (gameManager.Adjacency != null &&
-                     gameManager.Adjacency.TryGetLink(playerId, municipalityId, out AdjacencyLink link))
+
+            Faction owner = military.GetOwner(state);
+            Color color = TokyoMapView.GetFactionColor(military, owner);
+            string label;
+            if (owner != null && owner.IsPlayer)
             {
-                label = link.IsSea ? "海路で隣接" : "陸で隣接";
+                label = military.IsCapital(state) ? "★ 自勢力の首都" : "自勢力の領土";
             }
             else
             {
-                label = "隣接していません";
+                string ownerLabel = owner == null ? string.Empty
+                    : owner.Id == municipalityId && military.CountTerritories(owner.Id) == 1 ? "独立自治体"
+                    : military.IsCapital(state) ? $"{owner.DisplayName}の首都"
+                    : $"{owner.DisplayName}の領土";
+                MunicipalityState source = military.FindBestPlayerSource(municipalityId);
+                string attack = source != null
+                    ? $"・{source.Name}から侵攻可（勝率{military.EstimateWinChance(source, state) * 100.0f:0}%）"
+                    : string.Empty;
+                label = ownerLabel + attack;
             }
 
             return $"<color=#{ColorUtility.ToHtmlStringRGB(color)}>{label}</color>";

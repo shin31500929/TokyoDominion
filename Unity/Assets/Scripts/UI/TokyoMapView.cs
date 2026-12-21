@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
+using TokyoDominion.Economy;
 using TokyoDominion.Map;
+using TokyoDominion.Military;
 using TokyoDominion.Municipality;
 using UnityEngine;
 using UnityEngine.UI;
@@ -10,7 +12,8 @@ namespace TokyoDominion.UI
     /// <summary>
     /// The map of Tokyo on the game screen: the mainland (wards and Tama) to scale with pan
     /// and zoom, and the 9 island municipalities in a strip below, each at its own scale.
-    /// Municipalities are coloured by their relation to the player and can be tapped.
+    /// Municipalities are coloured by the faction that rules them and can be tapped; enemy
+    /// territories that the player can attack have a teal outline.
     /// </summary>
     public sealed class TokyoMapView : MonoBehaviour
     {
@@ -19,6 +22,24 @@ namespace TokyoDominion.UI
         public static readonly Color LandNeighborColor = ScreenUIFactory.AccentColor;
         public static readonly Color SeaNeighborColor = new Color(0.40f, 0.50f, 0.90f);
         public static readonly Color OtherColor = new Color(0.25f, 0.32f, 0.43f);
+        public static readonly Color AttackableBorderColor = new Color(0.35f, 0.90f, 0.95f);
+
+        /// <summary>Colours of the other factions once they rule two or more municipalities.</summary>
+        private static readonly Color[] FactionPalette =
+        {
+            new Color(0.72f, 0.30f, 0.34f),
+            new Color(0.30f, 0.55f, 0.82f),
+            new Color(0.38f, 0.66f, 0.38f),
+            new Color(0.62f, 0.42f, 0.78f),
+            new Color(0.80f, 0.72f, 0.30f),
+            new Color(0.25f, 0.65f, 0.62f),
+            new Color(0.82f, 0.45f, 0.62f),
+            new Color(0.55f, 0.48f, 0.30f),
+            new Color(0.45f, 0.40f, 0.85f),
+            new Color(0.66f, 0.62f, 0.58f),
+            new Color(0.85f, 0.40f, 0.20f),
+            new Color(0.30f, 0.45f, 0.55f),
+        };
 
         private static readonly Color BorderColor = new Color(0.04f, 0.06f, 0.10f);
         private static readonly Color SelectedBorderColor = Color.white;
@@ -41,6 +62,7 @@ namespace TokyoDominion.UI
         private readonly Dictionary<string, Text> labels = new Dictionary<string, Text>(StringComparer.Ordinal);
         private readonly Dictionary<string, Image> islandCells = new Dictionary<string, Image>(StringComparer.Ordinal);
         private readonly Dictionary<string, Color> fillColors = new Dictionary<string, Color>(StringComparer.Ordinal);
+        private readonly HashSet<string> attackable = new HashSet<string>(StringComparer.Ordinal);
 
         private MunicipalityMapShapes shapes;
         private MunicipalityManager municipalities;
@@ -68,32 +90,47 @@ namespace TokyoDominion.UI
             return view;
         }
 
-        /// <summary>Colours every municipality by its relation to the player.</summary>
-        public void ShowRelations(string playerMunicipalityId, MunicipalityAdjacency adjacency)
+        /// <summary>
+        /// Colours every municipality by the faction that rules it: the player orange, factions
+        /// with two or more territories in their own colour, and lone municipalities slate.
+        /// </summary>
+        public void ShowFactions(MilitarySystem military, EconomySystem economy)
         {
-            playerId = playerMunicipalityId;
+            playerId = economy.Player.Id;
             fillColors.Clear();
+            attackable.Clear();
             foreach (MunicipalityShape shape in shapes.AllShapes)
             {
-                fillColors[shape.Id] = GetRelationColor(shape.Id, playerId, adjacency);
+                if (!economy.TryGetState(shape.Id, out MunicipalityState state))
+                {
+                    continue;
+                }
+
+                fillColors[shape.Id] = GetFactionColor(military, military.GetOwner(state));
+                if (state.OwnerId != military.PlayerFaction.Id && military.FindBestPlayerSource(state.Id) != null)
+                {
+                    attackable.Add(shape.Id);
+                }
             }
 
             RefreshStyles();
         }
 
-        public static Color GetRelationColor(string municipalityId, string playerId, MunicipalityAdjacency adjacency)
+        public static Color GetFactionColor(MilitarySystem military, Faction faction)
         {
-            if (municipalityId == playerId)
+            if (faction == null)
+            {
+                return OtherColor;
+            }
+
+            if (faction.IsPlayer)
             {
                 return PlayerColor;
             }
 
-            if (adjacency != null && adjacency.TryGetLink(playerId, municipalityId, out AdjacencyLink link))
-            {
-                return link.IsSea ? SeaNeighborColor : LandNeighborColor;
-            }
-
-            return OtherColor;
+            return military.CountTerritories(faction.Id) >= 2
+                ? FactionPalette[faction.Index % FactionPalette.Length]
+                : OtherColor;
         }
 
         public void Select(string municipalityId)
@@ -203,10 +240,10 @@ namespace TokyoDominion.UI
         {
             var entries = new[]
             {
-                (PlayerColor, "自分"),
-                (LandNeighborColor, "隣接（陸）"),
-                (SeaNeighborColor, "隣接（海路）"),
-                (OtherColor, "その他"),
+                (PlayerColor, "自勢力"),
+                (FactionPalette[1], "他の勢力"),
+                (OtherColor, "独立自治体"),
+                (AttackableBorderColor, "侵攻できる"),
             };
 
             var legendSize = new Vector2(210.0f, 36.0f * entries.Length + 20.0f);
@@ -309,7 +346,18 @@ namespace TokyoDominion.UI
                 float width = mainland
                     ? (selected ? SelectedBorderWidth : BorderWidth) / zoom
                     : (selected ? SelectedBorderWidth * 0.5f : IslandBorderWidth);
-                entry.Value.SetStyle(fill, selected ? SelectedBorderColor : BorderColor, width);
+                Color border = BorderColor;
+                if (selected)
+                {
+                    border = SelectedBorderColor;
+                }
+                else if (attackable.Contains(entry.Key))
+                {
+                    border = AttackableBorderColor;
+                    width = mainland ? SelectedBorderWidth * 0.6f / zoom : SelectedBorderWidth * 0.4f;
+                }
+
+                entry.Value.SetStyle(fill, border, width);
 
                 if (islandCells.TryGetValue(entry.Key, out Image cell))
                 {

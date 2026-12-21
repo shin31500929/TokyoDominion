@@ -25,6 +25,7 @@ namespace TokyoDominion.Economy
             Diplomacy = data.Diplomacy;
             Stability = data.Stability;
             Treasury = (float)Math.Round(data.Finance * EconomyBalance.StartingTreasuryRate, 1);
+            OwnerId = data.OwnerId;
         }
 
         /// <summary>The municipality's fixed data, loaded from JSON.</summary>
@@ -51,6 +52,17 @@ namespace TokyoDominion.Economy
         public float Military { get; internal set; }
         public float Diplomacy { get; internal set; }
         public float Stability { get; internal set; }
+
+        /// <summary>The faction that rules this municipality. A faction's id is its founding municipality's id.</summary>
+        public string OwnerId { get; internal set; }
+
+        /// <summary>Soldiers stationed here.</summary>
+        public int Troops { get; internal set; }
+
+        /// <summary>Population aged 15-64, following the current population from the 2020 census share.</summary>
+        public double WorkingAgePopulation => Data.Population > 0
+            ? ExactPopulation * Data.WorkingAgePopulation / Data.Population
+            : Data.WorkingAgePopulation;
 
         public float GetRating(PolicyStat stat)
         {

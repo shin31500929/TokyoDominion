@@ -9,6 +9,7 @@ namespace TokyoDominion.Economy
     {
         public MunicipalitySnapshot(MunicipalityState state)
         {
+            Id = state.Id;
             Population = state.Population;
             Treasury = state.Treasury;
             Revenue = state.Revenue;
@@ -20,6 +21,8 @@ namespace TokyoDominion.Economy
             Stability = state.Stability;
         }
 
+        /// <summary>The municipality the values were taken from.</summary>
+        public string Id { get; }
         public int Population { get; }
         public float Treasury { get; }
         public float Revenue { get; }
@@ -41,6 +44,12 @@ namespace TokyoDominion.Economy
             Before = before;
             After = after;
         }
+
+        /// <summary>Upkeep paid for the player's troops this turn, in 億円.</summary>
+        public float Upkeep { get; internal set; }
+
+        /// <summary>Battles and other news of the turn, newest last.</summary>
+        public List<string> News { get; } = new List<string>();
 
         /// <summary>The turn that has just begun.</summary>
         public int NewTurn { get; }
@@ -103,7 +112,17 @@ namespace TokyoDominion.Economy
             DeltaBase = new MunicipalitySnapshot(player);
         }
 
-        public MunicipalityState Player { get; }
+        /// <summary>
+        /// The player's capital. It holds the faction's money and is where policies are carried out.
+        /// It moves to another territory if the capital is taken.
+        /// </summary>
+        public MunicipalityState Player { get; internal set; }
+
+        /// <summary>
+        /// Where a municipality's tax goes: the capital of its owner. Set by the military system;
+        /// without it every municipality keeps its own money.
+        /// </summary>
+        internal Func<MunicipalityState, MunicipalityState> TreasuryHolder { get; set; }
         public IReadOnlyList<MunicipalityState> AllStates => states;
 
         /// <summary>
@@ -166,41 +185,54 @@ namespace TokyoDominion.Economy
                 return false;
             }
 
-            float cost = GetPolicyCost(policy);
-            Player.Treasury = (float)Math.Round(Player.Treasury - cost, 1);
+            result = ApplyPolicy(Player, policy);
+            policiesUsedThisTurn.TryGetValue(policy.Category, out int used);
+            policiesUsedThisTurn[policy.Category] = used + 1;
+            return true;
+        }
+
+        /// <summary>Pays for a policy from the municipality's money and applies it. No checks.</summary>
+        internal PolicyResult ApplyPolicy(MunicipalityState state, PolicyDefinition policy)
+        {
+            float cost = EconomyBalance.PolicyCost(policy, state);
+            state.Treasury = (float)Math.Round(state.Treasury - cost, 1);
 
             var gains = new List<KeyValuePair<PolicyStat, float>>();
             foreach (PolicyEffect effect in policy.Effects)
             {
-                float before = Player.GetRating(effect.Stat);
-                Player.SetRating(effect.Stat, before + EconomyBalance.PolicyGain(effect.Amount, before));
-                gains.Add(new KeyValuePair<PolicyStat, float>(effect.Stat, Player.GetRating(effect.Stat) - before));
+                float before = state.GetRating(effect.Stat);
+                state.SetRating(effect.Stat, before + EconomyBalance.PolicyGain(effect.Amount, before));
+                gains.Add(new KeyValuePair<PolicyStat, float>(effect.Stat, state.GetRating(effect.Stat) - before));
             }
 
-            int populationBefore = Player.Population;
-            Player.ExactPopulation *= 1.0 + policy.PopulationRate;
-            Player.Revenue = EconomyBalance.Revenue(Player);
-
-            policiesUsedThisTurn.TryGetValue(policy.Category, out int used);
-            policiesUsedThisTurn[policy.Category] = used + 1;
-
-            result = new PolicyResult(policy, cost, Player.Population - populationBefore, gains);
-            return true;
+            int populationBefore = state.Population;
+            state.ExactPopulation *= 1.0 + policy.PopulationRate;
+            state.Revenue = EconomyBalance.Revenue(state);
+            return new PolicyResult(policy, cost, state.Population - populationBefore, gains);
         }
 
         /// <summary>Ends the turn for every municipality and returns what happened to the player.</summary>
         public TurnReport ProcessTurnEnd(int newTurn)
         {
-            MunicipalitySnapshot before = new MunicipalitySnapshot(Player);
+            return ProcessTurnEnd(newTurn, new MunicipalitySnapshot(Player));
+        }
+
+        /// <summary>
+        /// Ends the turn. <paramref name="before"/> is the player's values before the other factions
+        /// acted, so that their attacks also show as changes in the status bar.
+        /// </summary>
+        internal TurnReport ProcessTurnEnd(int newTurn, MunicipalitySnapshot before)
+        {
             float playerIncome = 0.0f;
 
             foreach (MunicipalityState state in states)
             {
                 float income = EconomyBalance.MonthlyIncome(state);
-                state.Treasury = (float)Math.Round(state.Treasury + income, 1);
-                if (state == Player)
+                MunicipalityState holder = TreasuryHolder?.Invoke(state) ?? state;
+                holder.Treasury = (float)Math.Round(holder.Treasury + income, 1);
+                if (holder == Player)
                 {
-                    playerIncome = income;
+                    playerIncome += income;
                 }
 
                 state.ExactPopulation *= 1.0 + EconomyBalance.MonthlyPopulationGrowth(state);
@@ -212,6 +244,12 @@ namespace TokyoDominion.Economy
             DeltaBase = before;
             LastReport = new TurnReport(newTurn, playerIncome, before, new MunicipalitySnapshot(Player));
             return LastReport;
+        }
+
+        /// <summary>Starts the change display again, e.g. after the player's capital has moved.</summary>
+        internal void ResetDeltaBase()
+        {
+            DeltaBase = new MunicipalitySnapshot(Player);
         }
 
         /// <summary>Ratings slowly return toward the public-statistics values unless policies keep them up.</summary>

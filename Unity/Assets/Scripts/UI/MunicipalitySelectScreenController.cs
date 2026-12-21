@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using TokyoDominion.Core;
+using TokyoDominion.Military;
 using TokyoDominion.Municipality;
 using UnityEngine;
 using UnityEngine.SceneManagement;
@@ -65,7 +66,7 @@ namespace TokyoDominion.UI
             nameText = ScreenUIFactory.CreateText(detailPanel.transform, "SelectedName", string.Empty,
                 new Vector2(0.0f, 400.0f), new Vector2(620.0f, 80.0f), 48, TextAnchor.MiddleCenter, true);
             summaryText = ScreenUIFactory.CreateText(detailPanel.transform, "SelectedSummary", string.Empty,
-                new Vector2(0.0f, 300.0f), new Vector2(620.0f, 110.0f), 28, TextAnchor.MiddleCenter);
+                new Vector2(0.0f, 300.0f), new Vector2(620.0f, 110.0f), 26, TextAnchor.MiddleCenter);
             statsText = ScreenUIFactory.CreateText(detailPanel.transform, "SelectedStats", string.Empty,
                 new Vector2(0.0f, 20.0f), new Vector2(560.0f, 420.0f), 28, TextAnchor.UpperLeft);
 
@@ -144,9 +145,11 @@ namespace TokyoDominion.UI
             }
 
             nameText.text = municipality.Name;
+            int troopCap = MilitaryBalance.TroopCap(municipality.WorkingAgePopulation);
             summaryText.text =
                 $"{MunicipalityLabels.GetRegionLabel(municipality.Region)} / {MunicipalityLabels.GetTypeLabel(municipality.Type)}\n" +
-                $"人口 {municipality.Population:N0}人";
+                $"人口 {municipality.Population:N0}人\n" +
+                $"兵力上限 {troopCap:N0}人・難易度 {MilitaryBalance.GetDifficultyLabel(troopCap)}";
             statsText.text =
                 $"資金　　　{municipality.Finance:N0}\n" +
                 $"経済　　　{municipality.Economy:0}\n" +
