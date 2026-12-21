@@ -7,8 +7,12 @@ namespace TokyoDominion.Municipality
     [Serializable]
     internal sealed class MunicipalityCatalog
     {
+        [SerializeField] private string populationAsOf;
+        [SerializeField] private string populationSource;
         [SerializeField] private List<MunicipalityData> municipalities;
 
+        public string PopulationAsOf => populationAsOf;
+        public string PopulationSource => populationSource;
         public List<MunicipalityData> Municipalities => municipalities;
     }
 
@@ -20,6 +24,8 @@ namespace TokyoDominion.Municipality
 
         public IReadOnlyList<MunicipalityData> AllMunicipalities => municipalities.AsReadOnly();
         public int Count => municipalities.Count;
+        public string PopulationAsOf { get; private set; }
+        public string PopulationSource { get; private set; }
 
         public bool LoadFromJson(string json, out string error)
         {
@@ -54,6 +60,7 @@ namespace TokyoDominion.Municipality
 
             var loadedMunicipalities = new List<MunicipalityData>(catalog.Municipalities.Count);
             var loadedById = new Dictionary<string, MunicipalityData>(StringComparer.Ordinal);
+            var loadedCodes = new HashSet<string>(StringComparer.Ordinal);
 
             for (int index = 0; index < catalog.Municipalities.Count; index++)
             {
@@ -76,6 +83,12 @@ namespace TokyoDominion.Municipality
                     return false;
                 }
 
+                if (!loadedCodes.Add(municipality.Code))
+                {
+                    error = $"Duplicate municipality code '{municipality.Code}'.";
+                    return false;
+                }
+
                 loadedMunicipalities.Add(municipality);
                 loadedById.Add(municipality.Id, municipality);
             }
@@ -88,8 +101,24 @@ namespace TokyoDominion.Municipality
                 municipalitiesById.Add(entry.Key, entry.Value);
             }
 
+            PopulationAsOf = catalog.PopulationAsOf;
+            PopulationSource = catalog.PopulationSource;
             error = null;
             return true;
+        }
+
+        public List<MunicipalityData> GetByRegion(string region)
+        {
+            var result = new List<MunicipalityData>();
+            foreach (MunicipalityData municipality in municipalities)
+            {
+                if (municipality.Region == region)
+                {
+                    result.Add(municipality);
+                }
+            }
+
+            return result;
         }
 
         public bool TryGetById(string id, out MunicipalityData municipality)

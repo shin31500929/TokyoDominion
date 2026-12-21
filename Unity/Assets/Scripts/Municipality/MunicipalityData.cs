@@ -6,9 +6,19 @@ namespace TokyoDominion.Municipality
     [Serializable]
     public sealed class MunicipalityData
     {
+        public const string TypeWard = "ward";
+        public const string TypeCity = "city";
+        public const string TypeTown = "town";
+        public const string TypeVillage = "village";
+        public const string RegionWards = "ku";
+        public const string RegionTama = "tama";
+        public const string RegionIslands = "islands";
+
         [SerializeField] private string id;
+        [SerializeField] private string code;
         [SerializeField] private string name;
         [SerializeField] private string type;
+        [SerializeField] private string region;
         [SerializeField] private int population;
         [SerializeField] private float economy;
         [SerializeField] private float industry;
@@ -21,8 +31,10 @@ namespace TokyoDominion.Municipality
         [SerializeField] private string ownerId;
 
         public string Id => id;
+        public string Code => code;
         public string Name => name;
         public string Type => type;
+        public string Region => region;
         public int Population => population;
         public float Economy => economy;
         public float Industry => industry;
@@ -48,9 +60,21 @@ namespace TokyoDominion.Municipality
                 return false;
             }
 
-            if (string.IsNullOrWhiteSpace(type))
+            if (!IsKnownType(type))
             {
-                error = $"Municipality '{id}' must have a type.";
+                error = $"Municipality '{id}' has unknown type '{type}'.";
+                return false;
+            }
+
+            if (!IsKnownRegion(region))
+            {
+                error = $"Municipality '{id}' has unknown region '{region}'.";
+                return false;
+            }
+
+            if (!IsLocalGovernmentCode(code))
+            {
+                error = $"Municipality '{id}' must have a 5-digit local government code.";
                 return false;
             }
 
@@ -75,6 +99,34 @@ namespace TokyoDominion.Municipality
             }
 
             error = null;
+            return true;
+        }
+
+        public static bool IsKnownType(string value)
+        {
+            return value == TypeWard || value == TypeCity || value == TypeTown || value == TypeVillage;
+        }
+
+        public static bool IsKnownRegion(string value)
+        {
+            return value == RegionWards || value == RegionTama || value == RegionIslands;
+        }
+
+        private static bool IsLocalGovernmentCode(string value)
+        {
+            if (value == null || value.Length != 5)
+            {
+                return false;
+            }
+
+            foreach (char character in value)
+            {
+                if (character < '0' || character > '9')
+                {
+                    return false;
+                }
+            }
+
             return true;
         }
 

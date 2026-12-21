@@ -9,6 +9,8 @@ namespace TokyoDominion.UI
         private static readonly Color BackgroundColor = new Color(0.055f, 0.075f, 0.12f);
         private static readonly Color PanelColor = new Color(0.09f, 0.13f, 0.20f);
         private static readonly Color AccentColor = new Color(0.20f, 0.68f, 0.78f);
+        private static readonly Color MutedButtonColor = new Color(0.16f, 0.24f, 0.34f);
+        private static readonly Color HighlightColor = new Color(0.93f, 0.62f, 0.20f);
 
         public static Canvas CreateCanvas(string name)
         {
@@ -61,6 +63,60 @@ namespace TokyoDominion.UI
                 size, 30, TextAnchor.MiddleCenter, true);
             text.raycastTarget = false;
             return button;
+        }
+
+        public static void SetButtonState(Button button, bool highlighted, bool muted = false)
+        {
+            if (button == null || !(button.targetGraphic is Image image))
+            {
+                return;
+            }
+
+            image.color = highlighted ? HighlightColor : (muted ? MutedButtonColor : AccentColor);
+        }
+
+        public static RectTransform CreateScrollGrid(Transform parent, string name, Vector2 position,
+            Vector2 size, Vector2 cellSize, Vector2 spacing, int columns)
+        {
+            GameObject scrollObject = CreateRectObject(name, parent, position, size);
+            Image scrollBackground = scrollObject.AddComponent<Image>();
+            scrollBackground.color = PanelColor;
+            ScrollRect scrollRect = scrollObject.AddComponent<ScrollRect>();
+            scrollRect.horizontal = false;
+            scrollRect.vertical = true;
+            scrollRect.movementType = ScrollRect.MovementType.Clamped;
+            scrollRect.scrollSensitivity = 30.0f;
+
+            GameObject viewportObject = CreateRectObject(name + "Viewport", scrollObject.transform,
+                Vector2.zero, Vector2.zero);
+            RectTransform viewport = viewportObject.GetComponent<RectTransform>();
+            viewport.anchorMin = Vector2.zero;
+            viewport.anchorMax = Vector2.one;
+            viewport.offsetMin = new Vector2(16.0f, 16.0f);
+            viewport.offsetMax = new Vector2(-16.0f, -16.0f);
+            viewportObject.AddComponent<RectMask2D>();
+
+            GameObject contentObject = CreateRectObject(name + "Content", viewport, Vector2.zero, Vector2.zero);
+            RectTransform content = contentObject.GetComponent<RectTransform>();
+            content.anchorMin = new Vector2(0.0f, 1.0f);
+            content.anchorMax = new Vector2(1.0f, 1.0f);
+            content.pivot = new Vector2(0.5f, 1.0f);
+            content.anchoredPosition = Vector2.zero;
+            content.sizeDelta = Vector2.zero;
+
+            GridLayoutGroup grid = contentObject.AddComponent<GridLayoutGroup>();
+            grid.cellSize = cellSize;
+            grid.spacing = spacing;
+            grid.constraint = GridLayoutGroup.Constraint.FixedColumnCount;
+            grid.constraintCount = Mathf.Max(1, columns);
+            grid.childAlignment = TextAnchor.UpperCenter;
+
+            ContentSizeFitter fitter = contentObject.AddComponent<ContentSizeFitter>();
+            fitter.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
+
+            scrollRect.viewport = viewport;
+            scrollRect.content = content;
+            return content;
         }
 
         public static Image CreatePanel(Transform parent, string name, Vector2 position, Vector2 size)
