@@ -29,20 +29,13 @@ namespace TokyoDominion.UI
         {
             GameManager gameManager = GameManager.Instance;
             if (gameManager == null || gameManager.Municipalities == null ||
-                gameManager.Municipalities.AllMunicipalities.Count == 0)
+                gameManager.Municipalities.Count == 0)
             {
                 Debug.LogError("Game cannot start because municipality data is unavailable.");
                 return;
             }
 
-            string defaultMunicipalityId = gameManager.Municipalities.AllMunicipalities[0].Id;
-            if (!gameManager.StartNewGame(defaultMunicipalityId, out string error))
-            {
-                Debug.LogError($"Could not start game: {error}");
-                return;
-            }
-
-            SceneManager.LoadScene("GameScene");
+            SceneManager.LoadScene(MunicipalitySelectScreenController.SceneName);
         }
 
         private static void ShowSettingsMessage()

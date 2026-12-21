@@ -11,7 +11,7 @@
 
 ## 起動方法
 
-Unity Hubで`Unity/`フォルダをプロジェクトとして開き、Unity 6で読み込みます。Build Settingsの最初のシーンは`Assets/Scenes/TitleScene.unity`です。Unity EditorでTitleSceneを開いてPlayを押すとタイトル画面を確認できます。Android / iOSのビルドには各プラットフォームのUnity Build Supportが必要です。
+Unity Hubで`Unity/`フォルダをプロジェクトとして開き、Unity 6で読み込みます。Build Settingsのシーン順は`TitleScene` → `MunicipalitySelectScene` → `GameScene`です。Unity EditorでTitleSceneを開いてPlayを押すとタイトル画面を確認できます。Android / iOSのビルドには各プラットフォームのUnity Build Supportが必要です。
 
 既存のGodotプロトタイプもリポジトリルートに保持しています。Godot 4で開く場合はルートの`project.godot`を使用してください。CLIでは`godot --path .`で起動し、既存テストは`godot --headless --path . --script res://tests/test_municipality_manager.gd`で実行できます。ルートの`data/municipalities.json`には既存プロトタイプ用の自治体ID・名称が収録されています。Unity側とは別のプロジェクトです。
 
@@ -20,13 +20,14 @@ Unity Hubで`Unity/`フォルダをプロジェクトとして開き、Unity 6�
 ```text
 Unity/
   Assets/
-    Scenes/                 TitleScene、GameScene
+    Scenes/                 TitleScene、MunicipalitySelectScene、GameScene
     Scripts/
       Core/                 ゲーム状態、ターン進行
       Municipality/         自治体モデル、JSON検証・検索
       UI/                   画面表示と共通UI生成
       Save/                 将来のセーブデータ形式
     Resources/Data/         起動時に読み込むJSON
+  Tools/                    自治体データの元CSVと生成スクリプト（Unityにはインポートされません）
   Packages/                 Unityパッケージ定義
   ProjectSettings/          Unity・画面・シリアライズ設定
 
@@ -38,9 +39,18 @@ UnityのVersion Control ModeはVisible Meta Files、Asset SerializationはForce 
 ## 現在の実装状況
 
 - Unityプロジェクトの横画面・モバイル初期設定と、タイトル / ゲームシーン
-- タイトル画面からゲーム画面への遷移、ターン進行、自治体情報表示
-- JSONからの自治体読み込み、必須値・数値範囲・重複IDの検証、ID検索
-- 5自治体分のバランス調整用サンプルデータ
+- タイトル → 自治体選択 → ゲーム画面の遷移、ターン進行、自治体情報表示
+- 自治体選択画面: 区部 / 多摩 / 島しょのタブ、スクロール一覧、選択中自治体の詳細、選んだ自治体でゲーム開始
+- JSONからの自治体読み込み、必須値・種別・地域・団体コード・数値範囲・重複ID/コードの検証、ID・地域別検索
+- 東京都62区市町村の正式データ（全国地方公共団体コード、名称、種別、地域、人口）
+
+### 自治体データの更新方法
+
+`Unity/Tools/municipality_source.csv`が元データです。人口は東京都総務局統計部「東京都の人口（推計）」令和8年11月1日現在の値です。経済・産業・資金などの能力値は人口と地域特性から算出する仮のバランス値で、実際の統計ではありません。CSVや算出式を変更したら、リポジトリのルートで次を実行して`Unity/Assets/Resources/Data/municipalities.json`を再生成します。
+
+```bash
+python3 Unity/Tools/generate_municipalities.py
+```
 - セーブデータのスキーマ案（実際のファイル保存・ロードは未実装）
 
 Unity Editor上でのシーン実行、各プラットフォームへのビルドはまだ確認していません。
@@ -54,7 +64,7 @@ Unity Editor上でのシーン実行、各プラットフォームへのビル�
 
 ## 今後の開発予定
 
-1. 自治体選択と東京都62自治体の正式データ・隣接関係
+1. 自治体の隣接関係データ
 2. GeoJSON地図表示
 3. 経済、外交、軍事、AI、イベント、研究システム
 4. 完成版セーブ / ロード
