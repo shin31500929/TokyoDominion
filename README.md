@@ -109,6 +109,10 @@ python3 Unity/Tools/generate_adjacency.py
 python3 Unity/Tools/build_map_shapes.py <N03-20250101_13.geojson>  # 地図の形を更新するときのみ
 ```
 
+### フォント
+
+画面の文字には、日本語の読みやすさを重視したユニバーサルデザインフォント「BIZ UDPゴシック」（Regular / Bold、モリサワ、SIL Open Font License 1.1）を`Unity/Assets/Resources/Fonts/`に同梱して使っています。ライセンス本文は同じフォルダの`BIZUDPGothic-OFL.txt`です。取得元: https://github.com/google/fonts/tree/main/ofl/bizudpgothic
+
 Unity Editor上でのシーン実行、各プラットフォームへのビルドはまだ確認していません。
 
 ## Gitブランチ運用
