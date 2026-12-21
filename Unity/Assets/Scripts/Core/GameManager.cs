@@ -1,4 +1,5 @@
 using System;
+using TokyoDominion.Economy;
 using TokyoDominion.Map;
 using TokyoDominion.Municipality;
 using UnityEngine;
@@ -26,6 +27,9 @@ namespace TokyoDominion.Core
         public MunicipalityManager Municipalities => municipalityManager;
         public MunicipalityAdjacency Adjacency => adjacency;
         public MunicipalityMapShapes MapShapes => mapShapes;
+
+        /// <summary>Domestic and economic state of every municipality in the current game.</summary>
+        public EconomySystem Economy { get; private set; }
 
         private void Awake()
         {
@@ -63,6 +67,7 @@ namespace TokyoDominion.Core
             }
 
             turnManager = CreateTurnManager();
+            Economy = new EconomySystem(municipalityManager.AllMunicipalities, municipalityId);
             PlayerMunicipalityId = municipalityId;
             IsGameStarted = true;
             error = null;
@@ -71,7 +76,14 @@ namespace TokyoDominion.Core
 
         public bool AdvanceTurn()
         {
-            return IsGameStarted && turnManager != null && turnManager.AdvanceTurn();
+            if (!IsGameStarted || turnManager == null || Economy == null || turnManager.CurrentTurn == int.MaxValue)
+            {
+                return false;
+            }
+
+            // Settle the month first so TurnAdvanced listeners see the new values and report.
+            Economy.ProcessTurnEnd(turnManager.CurrentTurn + 1);
+            return turnManager.AdvanceTurn();
         }
 
         public bool TryGetPlayerMunicipality(out MunicipalityData municipality)
@@ -88,6 +100,7 @@ namespace TokyoDominion.Core
         public void ReturnToTitle()
         {
             IsGameStarted = false;
+            Economy = null;
             SceneManager.LoadScene("TitleScene");
         }
 

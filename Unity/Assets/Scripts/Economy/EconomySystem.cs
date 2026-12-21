@@ -1,0 +1,234 @@
+using System;
+using System.Collections.Generic;
+using TokyoDominion.Municipality;
+
+namespace TokyoDominion.Economy
+{
+    /// <summary>A copy of the values shown in the status bar, used to show changes.</summary>
+    public readonly struct MunicipalitySnapshot
+    {
+        public MunicipalitySnapshot(MunicipalityState state)
+        {
+            Population = state.Population;
+            Treasury = state.Treasury;
+            Revenue = state.Revenue;
+            Economy = state.Economy;
+            Industry = state.Industry;
+            Infrastructure = state.Infrastructure;
+            Security = state.Security;
+            Diplomacy = state.Diplomacy;
+            Stability = state.Stability;
+        }
+
+        public int Population { get; }
+        public float Treasury { get; }
+        public float Revenue { get; }
+        public float Economy { get; }
+        public float Industry { get; }
+        public float Infrastructure { get; }
+        public float Security { get; }
+        public float Diplomacy { get; }
+        public float Stability { get; }
+    }
+
+    /// <summary>What happened to the player's municipality when a turn ended.</summary>
+    public sealed class TurnReport
+    {
+        public TurnReport(int newTurn, float income, MunicipalitySnapshot before, MunicipalitySnapshot after)
+        {
+            NewTurn = newTurn;
+            Income = income;
+            Before = before;
+            After = after;
+        }
+
+        /// <summary>The turn that has just begun.</summary>
+        public int NewTurn { get; }
+        public float Income { get; }
+        public MunicipalitySnapshot Before { get; }
+        public MunicipalitySnapshot After { get; }
+        public int PopulationChange => After.Population - Before.Population;
+    }
+
+    public readonly struct PolicyResult
+    {
+        public PolicyResult(PolicyDefinition policy, float cost, int populationGain,
+            IReadOnlyList<KeyValuePair<PolicyStat, float>> gains)
+        {
+            Policy = policy;
+            Cost = cost;
+            PopulationGain = populationGain;
+            Gains = gains;
+        }
+
+        public PolicyDefinition Policy { get; }
+        public float Cost { get; }
+        public int PopulationGain { get; }
+        public IReadOnlyList<KeyValuePair<PolicyStat, float>> Gains { get; }
+    }
+
+    /// <summary>
+    /// Domestic affairs and the economy: monthly tax income, population change, budget growth,
+    /// and policies that the player pays for to raise ratings.
+    /// </summary>
+    public sealed class EconomySystem
+    {
+        private readonly List<MunicipalityState> states = new List<MunicipalityState>();
+        private readonly Dictionary<string, MunicipalityState> statesById =
+            new Dictionary<string, MunicipalityState>(StringComparer.Ordinal);
+        private readonly Dictionary<PolicyCategory, int> policiesUsedThisTurn =
+            new Dictionary<PolicyCategory, int>();
+
+        public EconomySystem(IEnumerable<MunicipalityData> municipalities, string playerMunicipalityId)
+        {
+            if (municipalities == null)
+            {
+                throw new ArgumentNullException(nameof(municipalities));
+            }
+
+            foreach (MunicipalityData data in municipalities)
+            {
+                var state = new MunicipalityState(data);
+                states.Add(state);
+                statesById[data.Id] = state;
+            }
+
+            if (!statesById.TryGetValue(playerMunicipalityId ?? string.Empty, out MunicipalityState player))
+            {
+                throw new ArgumentException($"Unknown player municipality id '{playerMunicipalityId}'.",
+                    nameof(playerMunicipalityId));
+            }
+
+            Player = player;
+            DeltaBase = new MunicipalitySnapshot(player);
+        }
+
+        public MunicipalityState Player { get; }
+        public IReadOnlyList<MunicipalityState> AllStates => states;
+
+        /// <summary>
+        /// The player's values just before the last turn ended (or at the start of the game).
+        /// The status bar shows changes from these: the turn's income and growth plus any policies since.
+        /// </summary>
+        public MunicipalitySnapshot DeltaBase { get; private set; }
+
+        public TurnReport LastReport { get; private set; }
+
+        public bool TryGetState(string municipalityId, out MunicipalityState state)
+        {
+            if (municipalityId == null)
+            {
+                state = null;
+                return false;
+            }
+
+            return statesById.TryGetValue(municipalityId, out state);
+        }
+
+        public int PoliciesLeft(PolicyCategory category)
+        {
+            policiesUsedThisTurn.TryGetValue(category, out int used);
+            return Math.Max(0, EconomyBalance.PoliciesPerCategoryPerTurn - used);
+        }
+
+        public float GetPolicyCost(PolicyDefinition policy)
+        {
+            return EconomyBalance.PolicyCost(policy, Player);
+        }
+
+        /// <summary>Why the player cannot carry out the policy now, or null when they can.</summary>
+        public string GetPolicyBlocker(PolicyDefinition policy)
+        {
+            if (policy == null)
+            {
+                return "政策が見つかりません";
+            }
+
+            if (PoliciesLeft(policy.Category) <= 0)
+            {
+                return "このターンは実行済み";
+            }
+
+            if (Player.Treasury + 0.0001f < GetPolicyCost(policy))
+            {
+                return "資金が足りません";
+            }
+
+            return null;
+        }
+
+        public bool TryExecutePolicy(PolicyDefinition policy, out PolicyResult result, out string error)
+        {
+            error = GetPolicyBlocker(policy);
+            if (error != null)
+            {
+                result = default;
+                return false;
+            }
+
+            float cost = GetPolicyCost(policy);
+            Player.Treasury = (float)Math.Round(Player.Treasury - cost, 1);
+
+            var gains = new List<KeyValuePair<PolicyStat, float>>();
+            foreach (PolicyEffect effect in policy.Effects)
+            {
+                float before = Player.GetRating(effect.Stat);
+                Player.SetRating(effect.Stat, before + EconomyBalance.PolicyGain(effect.Amount, before));
+                gains.Add(new KeyValuePair<PolicyStat, float>(effect.Stat, Player.GetRating(effect.Stat) - before));
+            }
+
+            int populationBefore = Player.Population;
+            Player.ExactPopulation *= 1.0 + policy.PopulationRate;
+            Player.Revenue = EconomyBalance.Revenue(Player);
+
+            policiesUsedThisTurn.TryGetValue(policy.Category, out int used);
+            policiesUsedThisTurn[policy.Category] = used + 1;
+
+            result = new PolicyResult(policy, cost, Player.Population - populationBefore, gains);
+            return true;
+        }
+
+        /// <summary>Ends the turn for every municipality and returns what happened to the player.</summary>
+        public TurnReport ProcessTurnEnd(int newTurn)
+        {
+            MunicipalitySnapshot before = new MunicipalitySnapshot(Player);
+            float playerIncome = 0.0f;
+
+            foreach (MunicipalityState state in states)
+            {
+                float income = EconomyBalance.MonthlyIncome(state);
+                state.Treasury = (float)Math.Round(state.Treasury + income, 1);
+                if (state == Player)
+                {
+                    playerIncome = income;
+                }
+
+                state.ExactPopulation *= 1.0 + EconomyBalance.MonthlyPopulationGrowth(state);
+                DriftTowardBaseline(state);
+                state.Revenue = EconomyBalance.Revenue(state);
+            }
+
+            policiesUsedThisTurn.Clear();
+            DeltaBase = before;
+            LastReport = new TurnReport(newTurn, playerIncome, before, new MunicipalitySnapshot(Player));
+            return LastReport;
+        }
+
+        /// <summary>Ratings slowly return toward the public-statistics values unless policies keep them up.</summary>
+        private static void DriftTowardBaseline(MunicipalityState state)
+        {
+            MunicipalityData data = state.Data;
+            state.Economy = Drift(state.Economy, data.Economy);
+            state.Industry = Drift(state.Industry, data.Industry);
+            state.Infrastructure = Drift(state.Infrastructure, data.Infrastructure);
+            state.Security = Drift(state.Security, data.Security);
+            state.Diplomacy = Drift(state.Diplomacy, data.Diplomacy);
+            state.Stability = Drift(state.Stability, data.Stability);
+        }
+
+        private static float Drift(float value, float baseline)
+        {
+            return value + (baseline - value) * EconomyBalance.MonthlyRatingDrift;
+        }
+    }
+}
