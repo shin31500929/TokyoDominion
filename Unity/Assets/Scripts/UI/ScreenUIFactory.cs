@@ -9,7 +9,7 @@ namespace TokyoDominion.UI
         private static readonly Color BackgroundColor = new Color(0.055f, 0.075f, 0.12f);
         public static readonly Color PanelColor = new Color(0.09f, 0.13f, 0.20f);
         public static readonly Color AccentColor = new Color(0.20f, 0.68f, 0.78f);
-        private static readonly Color MutedButtonColor = new Color(0.16f, 0.24f, 0.34f);
+        public static readonly Color MutedButtonColor = new Color(0.16f, 0.24f, 0.34f);
         public static readonly Color HighlightColor = new Color(0.93f, 0.62f, 0.20f);
 
         private const string RegularFontPath = "Fonts/BIZUDPGothic-Regular";
@@ -96,7 +96,7 @@ namespace TokyoDominion.UI
         }
 
         public static Button CreateButton(Transform parent, string label, Vector2 position,
-            Vector2 size, UnityEngine.Events.UnityAction onClick)
+            Vector2 size, UnityEngine.Events.UnityAction onClick, int fontSize = 30)
         {
             GameObject buttonObject = CreateRectObject(label + "Button", parent, position, size);
             Image image = buttonObject.AddComponent<Image>();
@@ -107,7 +107,7 @@ namespace TokyoDominion.UI
             button.onClick.AddListener(onClick);
 
             Text text = CreateText(buttonObject.transform, label + "Label", label, Vector2.zero,
-                size, 30, TextAnchor.MiddleCenter, true);
+                size, fontSize, TextAnchor.MiddleCenter, true);
             text.raycastTarget = false;
             return button;
         }
