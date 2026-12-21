@@ -29,6 +29,7 @@ namespace TokyoDominion.UI
             background.color = BackgroundColor;
             background.raycastTarget = false;
             EnsureEventSystem();
+            EnsureCamera();
             return canvas;
         }
 
@@ -159,6 +160,25 @@ namespace TokyoDominion.UI
             rectTransform.anchoredPosition = position;
             rectTransform.sizeDelta = size;
             return child;
+        }
+
+        /// <summary>
+        /// The screens are drawn by an overlay canvas, which needs no camera, but the Game view
+        /// shows "No cameras rendering" without one. This camera only clears to the background.
+        /// </summary>
+        private static void EnsureCamera()
+        {
+            if (Object.FindFirstObjectByType<Camera>() != null)
+            {
+                return;
+            }
+
+            var cameraObject = new GameObject("UICamera", typeof(Camera));
+            Camera camera = cameraObject.GetComponent<Camera>();
+            camera.clearFlags = CameraClearFlags.SolidColor;
+            camera.backgroundColor = BackgroundColor;
+            camera.cullingMask = 0;
+            camera.orthographic = true;
         }
 
         private static void EnsureEventSystem()
