@@ -16,6 +16,7 @@
       "infrastructure": 95.0,
       "security": 10.0,
       "military": 69.1,
+      "workingAgePopulation": 46517,
       "diplomacy": 95.0,
       "stability": 66.6,
       "ownerId": "tokyo_chiyoda"
@@ -33,6 +34,7 @@
       "infrastructure": 92.4,
       "security": 36.7,
       "military": 78.6,
+      "workingAgePopulation": 121217,
       "diplomacy": 57.3,
       "stability": 65.8,
       "ownerId": "tokyo_chuo"
@@ -50,6 +52,7 @@
       "infrastructure": 87.2,
       "security": 35.3,
       "military": 82.2,
+      "workingAgePopulation": 174886,
       "diplomacy": 57.3,
       "stability": 61.7,
       "ownerId": "tokyo_minato"
@@ -67,6 +70,7 @@
       "infrastructure": 86.3,
       "security": 27.2,
       "military": 84.6,
+      "workingAgePopulation": 223593,
       "diplomacy": 42.7,
       "stability": 42.4,
       "ownerId": "tokyo_shinjuku"
@@ -84,6 +88,7 @@
       "infrastructure": 83.1,
       "security": 53.2,
       "military": 80.9,
+      "workingAgePopulation": 152818,
       "diplomacy": 30.0,
       "stability": 65.5,
       "ownerId": "tokyo_bunkyo"
@@ -101,6 +106,7 @@
       "infrastructure": 86.7,
       "security": 35.9,
       "military": 80.2,
+      "workingAgePopulation": 142955,
       "diplomacy": 29.6,
       "stability": 50.8,
       "ownerId": "tokyo_taito"
@@ -118,6 +124,7 @@
       "infrastructure": 76.9,
       "security": 47.8,
       "military": 82.7,
+      "workingAgePopulation": 183630,
       "diplomacy": 19.7,
       "stability": 53.8,
       "ownerId": "tokyo_sumida"
@@ -135,6 +142,7 @@
       "infrastructure": 69.9,
       "security": 49.9,
       "military": 88.8,
+      "workingAgePopulation": 341716,
       "diplomacy": 24.3,
       "stability": 59.3,
       "ownerId": "tokyo_koto"
@@ -152,6 +160,7 @@
       "infrastructure": 78.2,
       "security": 54.1,
       "military": 86.6,
+      "workingAgePopulation": 272685,
       "diplomacy": 28.1,
       "stability": 62.3,
       "ownerId": "tokyo_shinagawa"
@@ -169,6 +178,7 @@
       "infrastructure": 70.5,
       "security": 55.9,
       "military": 83.4,
+      "workingAgePopulation": 196916,
       "diplomacy": 20.1,
       "stability": 59.9,
       "ownerId": "tokyo_meguro"
@@ -186,6 +196,7 @@
       "infrastructure": 69.5,
       "security": 53.3,
       "military": 92.1,
+      "workingAgePopulation": 475656,
       "diplomacy": 17.7,
       "stability": 62.2,
       "ownerId": "tokyo_ota"
@@ -203,6 +214,7 @@
       "infrastructure": 70.0,
       "security": 55.6,
       "military": 95.0,
+      "workingAgePopulation": 638629,
       "diplomacy": 15.8,
       "stability": 62.9,
       "ownerId": "tokyo_setagaya"
@@ -220,6 +232,7 @@
       "infrastructure": 80.8,
       "security": 30.0,
       "military": 81.0,
+      "workingAgePopulation": 154258,
       "diplomacy": 42.6,
       "stability": 55.2,
       "ownerId": "tokyo_shibuya"
@@ -237,6 +250,7 @@
       "infrastructure": 72.3,
       "security": 51.1,
       "military": 85.0,
+      "workingAgePopulation": 231515,
       "diplomacy": 17.0,
       "stability": 45.7,
       "ownerId": "tokyo_nakano"
@@ -254,6 +268,7 @@
       "infrastructure": 67.2,
       "security": 57.8,
       "military": 89.9,
+      "workingAgePopulation": 380639,
       "diplomacy": 13.7,
       "stability": 57.4,
       "ownerId": "tokyo_suginami"
@@ -271,6 +286,7 @@
       "infrastructure": 90.6,
       "security": 35.7,
       "military": 84.1,
+      "workingAgePopulation": 211034,
       "diplomacy": 27.8,
       "stability": 40.5,
       "ownerId": "tokyo_toshima"
@@ -288,6 +304,7 @@
       "infrastructure": 75.2,
       "security": 49.0,
       "military": 84.9,
+      "workingAgePopulation": 229948,
       "diplomacy": 16.7,
       "stability": 49.9,
       "ownerId": "tokyo_kita"
@@ -305,6 +322,7 @@
       "infrastructure": 90.3,
       "security": 49.6,
       "military": 80.1,
+      "workingAgePopulation": 141156,
       "diplomacy": 15.3,
       "stability": 50.3,
       "ownerId": "tokyo_arakawa"
@@ -322,6 +340,7 @@
       "infrastructure": 68.6,
       "security": 51.7,
       "military": 89.6,
+      "workingAgePopulation": 367976,
       "diplomacy": 15.5,
       "stability": 50.4,
       "ownerId": "tokyo_itabashi"
@@ -339,6 +358,7 @@
       "infrastructure": 64.1,
       "security": 55.6,
       "military": 92.2,
+      "workingAgePopulation": 478648,
       "diplomacy": 12.1,
       "stability": 57.9,
       "ownerId": "tokyo_nerima"
@@ -356,6 +376,7 @@
       "infrastructure": 65.4,
       "security": 49.7,
       "military": 91.0,
+      "workingAgePopulation": 424335,
       "diplomacy": 15.3,
       "stability": 50.4,
       "ownerId": "tokyo_adachi"
@@ -373,6 +394,7 @@
       "infrastructure": 62.8,
       "security": 47.9,
       "military": 87.1,
+      "workingAgePopulation": 285968,
       "diplomacy": 13.3,
       "stability": 51.2,
       "ownerId": "tokyo_katsushika"
@@ -390,6 +412,7 @@
       "infrastructure": 59.4,
       "security": 50.8,
       "military": 91.5,
+      "workingAgePopulation": 449387,
       "diplomacy": 12.9,
       "stability": 56.0,
       "ownerId": "tokyo_edogawa"
@@ -407,6 +430,7 @@
       "infrastructure": 55.0,
       "security": 54.4,
       "military": 88.9,
+      "workingAgePopulation": 344893,
       "diplomacy": 18.4,
       "stability": 53.8,
       "ownerId": "tokyo_hachioji"
@@ -424,6 +448,7 @@
       "infrastructure": 66.2,
       "security": 43.3,
       "military": 78.1,
+      "workingAgePopulation": 115971,
       "diplomacy": 22.3,
       "stability": 52.3,
       "ownerId": "tokyo_tachikawa"
@@ -441,6 +466,7 @@
       "infrastructure": 58.3,
       "security": 43.7,
       "military": 76.2,
+      "workingAgePopulation": 95301,
       "diplomacy": 21.0,
       "stability": 58.9,
       "ownerId": "tokyo_musashino"
@@ -458,6 +484,7 @@
       "infrastructure": 58.3,
       "security": 58.1,
       "military": 78.7,
+      "workingAgePopulation": 123039,
       "diplomacy": 15.5,
       "stability": 61.9,
       "ownerId": "tokyo_mitaka"
@@ -475,6 +502,7 @@
       "infrastructure": 53.0,
       "security": 55.4,
       "military": 74.1,
+      "workingAgePopulation": 76704,
       "diplomacy": 15.8,
       "stability": 53.8,
       "ownerId": "tokyo_ome"
@@ -492,6 +520,7 @@
       "infrastructure": 66.0,
       "security": 56.4,
       "military": 81.7,
+      "workingAgePopulation": 165586,
       "diplomacy": 17.2,
       "stability": 60.3,
       "ownerId": "tokyo_fuchu"
@@ -509,6 +538,7 @@
       "infrastructure": 59.0,
       "security": 48.2,
       "military": 73.0,
+      "workingAgePopulation": 68947,
       "diplomacy": 16.6,
       "stability": 55.5,
       "ownerId": "tokyo_akishima"
@@ -526,6 +556,7 @@
       "infrastructure": 64.7,
       "security": 53.8,
       "military": 80.9,
+      "workingAgePopulation": 153175,
       "diplomacy": 15.3,
       "stability": 61.8,
       "ownerId": "tokyo_chofu"
@@ -543,6 +574,7 @@
       "infrastructure": 55.0,
       "security": 50.9,
       "military": 85.9,
+      "workingAgePopulation": 253130,
       "diplomacy": 15.7,
       "stability": 57.9,
       "ownerId": "tokyo_machida"
@@ -560,6 +592,7 @@
       "infrastructure": 60.7,
       "security": 56.0,
       "military": 74.5,
+      "workingAgePopulation": 80498,
       "diplomacy": 14.7,
       "stability": 56.8,
       "ownerId": "tokyo_koganei"
@@ -577,6 +610,7 @@
       "infrastructure": 62.7,
       "security": 54.3,
       "military": 78.6,
+      "workingAgePopulation": 121648,
       "diplomacy": 15.3,
       "stability": 59.4,
       "ownerId": "tokyo_kodaira"
@@ -594,6 +628,7 @@
       "infrastructure": 63.2,
       "security": 55.3,
       "military": 78.1,
+      "workingAgePopulation": 115015,
       "diplomacy": 15.1,
       "stability": 59.6,
       "ownerId": "tokyo_hino"
@@ -611,6 +646,7 @@
       "infrastructure": 66.0,
       "security": 55.3,
       "military": 75.7,
+      "workingAgePopulation": 90285,
       "diplomacy": 12.8,
       "stability": 57.8,
       "ownerId": "tokyo_higashimurayama"
@@ -628,6 +664,7 @@
       "infrastructure": 60.6,
       "security": 55.0,
       "military": 74.7,
+      "workingAgePopulation": 81431,
       "diplomacy": 14.0,
       "stability": 56.8,
       "ownerId": "tokyo_kokubunji"
@@ -645,6 +682,7 @@
       "infrastructure": 62.8,
       "security": 53.0,
       "military": 69.5,
+      "workingAgePopulation": 48511,
       "diplomacy": 17.3,
       "stability": 57.6,
       "ownerId": "tokyo_kunitachi"
@@ -662,6 +700,7 @@
       "infrastructure": 66.6,
       "security": 46.2,
       "military": 66.3,
+      "workingAgePopulation": 34800,
       "diplomacy": 16.1,
       "stability": 45.3,
       "ownerId": "tokyo_fussa"
@@ -679,6 +718,7 @@
       "infrastructure": 62.0,
       "security": 58.4,
       "military": 70.4,
+      "workingAgePopulation": 52699,
       "diplomacy": 10.0,
       "stability": 57.5,
       "ownerId": "tokyo_komae"
@@ -696,6 +736,7 @@
       "infrastructure": 62.6,
       "security": 49.6,
       "military": 69.8,
+      "workingAgePopulation": 50007,
       "diplomacy": 12.3,
       "stability": 56.6,
       "ownerId": "tokyo_higashiyamato"
@@ -713,6 +754,7 @@
       "infrastructure": 57.3,
       "security": 50.9,
       "military": 68.6,
+      "workingAgePopulation": 44106,
       "diplomacy": 14.5,
       "stability": 52.8,
       "ownerId": "tokyo_kiyose"
@@ -730,6 +772,7 @@
       "infrastructure": 55.1,
       "security": 50.7,
       "military": 72.8,
+      "workingAgePopulation": 67397,
       "diplomacy": 13.2,
       "stability": 58.4,
       "ownerId": "tokyo_higashikurume"
@@ -747,6 +790,7 @@
       "infrastructure": 50.3,
       "security": 48.4,
       "military": 68.0,
+      "workingAgePopulation": 41663,
       "diplomacy": 17.3,
       "stability": 55.5,
       "ownerId": "tokyo_musashimurayama"
@@ -764,6 +808,7 @@
       "infrastructure": 61.9,
       "security": 52.5,
       "military": 75.4,
+      "workingAgePopulation": 87607,
       "diplomacy": 18.6,
       "stability": 53.4,
       "ownerId": "tokyo_tama"
@@ -781,6 +826,7 @@
       "infrastructure": 59.6,
       "security": 58.5,
       "military": 71.3,
+      "workingAgePopulation": 58186,
       "diplomacy": 12.3,
       "stability": 64.8,
       "ownerId": "tokyo_inagi"
@@ -798,6 +844,7 @@
       "infrastructure": 58.3,
       "security": 46.7,
       "military": 65.7,
+      "workingAgePopulation": 32849,
       "diplomacy": 17.3,
       "stability": 52.8,
       "ownerId": "tokyo_hamura"
@@ -815,6 +862,7 @@
       "infrastructure": 49.6,
       "security": 52.8,
       "military": 68.4,
+      "workingAgePopulation": 43149,
       "diplomacy": 13.9,
       "stability": 61.4,
       "ownerId": "tokyo_akiruno"
@@ -832,6 +880,7 @@
       "infrastructure": 62.1,
       "security": 52.7,
       "military": 79.2,
+      "workingAgePopulation": 128947,
       "diplomacy": 12.5,
       "stability": 56.2,
       "ownerId": "tokyo_nishitokyo"
@@ -849,6 +898,7 @@
       "infrastructure": 41.9,
       "security": 50.5,
       "military": 60.1,
+      "workingAgePopulation": 18609,
       "diplomacy": 21.8,
       "stability": 50.3,
       "ownerId": "tokyo_mizuho"
@@ -866,6 +916,7 @@
       "infrastructure": 10.0,
       "security": 46.2,
       "military": 51.9,
+      "workingAgePopulation": 8095,
       "diplomacy": 20.1,
       "stability": 59.3,
       "ownerId": "tokyo_hinode"
@@ -883,6 +934,7 @@
       "infrastructure": 10.0,
       "security": 53.3,
       "military": 29.1,
+      "workingAgePopulation": 806,
       "diplomacy": 20.5,
       "stability": 73.3,
       "ownerId": "tokyo_hinohara"
@@ -900,6 +952,7 @@
       "infrastructure": 20.7,
       "security": 71.3,
       "military": 38.0,
+      "workingAgePopulation": 1998,
       "diplomacy": 19.8,
       "stability": 56.5,
       "ownerId": "tokyo_okutama"
@@ -917,6 +970,7 @@
       "infrastructure": 10.0,
       "security": 81.4,
       "military": 44.1,
+      "workingAgePopulation": 3679,
       "diplomacy": 19.4,
       "stability": 73.0,
       "ownerId": "tokyo_oshima"
@@ -934,6 +988,7 @@
       "infrastructure": 10.0,
       "security": 95.0,
       "military": 15.1,
+      "workingAgePopulation": 197,
       "diplomacy": 20.8,
       "stability": 59.0,
       "ownerId": "tokyo_toshima_village"
@@ -951,6 +1006,7 @@
       "infrastructure": 10.0,
       "security": 64.9,
       "military": 33.0,
+      "workingAgePopulation": 1202,
       "diplomacy": 18.8,
       "stability": 88.2,
       "ownerId": "tokyo_niijima"
@@ -968,6 +1024,7 @@
       "infrastructure": 10.0,
       "security": 85.4,
       "military": 31.1,
+      "workingAgePopulation": 994,
       "diplomacy": 18.7,
       "stability": 84.7,
       "ownerId": "tokyo_kozushima"
@@ -985,6 +1042,7 @@
       "infrastructure": 10.0,
       "security": 76.3,
       "military": 32.6,
+      "workingAgePopulation": 1151,
       "diplomacy": 19.6,
       "stability": 76.7,
       "ownerId": "tokyo_miyake"
@@ -1002,6 +1060,7 @@
       "infrastructure": 10.0,
       "security": 95.0,
       "military": 15.5,
+      "workingAgePopulation": 205,
       "diplomacy": 19.3,
       "stability": 56.1,
       "ownerId": "tokyo_mikurashima"
@@ -1019,6 +1078,7 @@
       "infrastructure": 10.0,
       "security": 68.6,
       "military": 43.3,
+      "workingAgePopulation": 3415,
       "diplomacy": 19.1,
       "stability": 77.7,
       "ownerId": "tokyo_hachijo"
@@ -1036,6 +1096,7 @@
       "infrastructure": 10.0,
       "security": 95.0,
       "military": 10.0,
+      "workingAgePopulation": 117,
       "diplomacy": 24.4,
       "stability": 49.4,
       "ownerId": "tokyo_aogashima"
@@ -1053,6 +1114,7 @@
       "infrastructure": 10.0,
       "security": 60.3,
       "military": 38.5,
+      "workingAgePopulation": 2099,
       "diplomacy": 19.6,
       "stability": 70.0,
       "ownerId": "tokyo_ogasawara"

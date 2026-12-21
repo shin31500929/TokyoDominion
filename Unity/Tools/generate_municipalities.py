@@ -130,6 +130,8 @@ def main():
             "infrastructure": ratings["infrastructure"][index],
             "security": ratings["security"][index],
             "military": ratings["military"][index],
+            # 15～64歳人口 (国勢調査, 2020): the pool that troops are raised from
+            "workingAgePopulation": int(stats_rows[index]["working_age_population_2020"]),
             "diplomacy": ratings["diplomacy"][index],
             "stability": ratings["stability"][index],
             "ownerId": row["id"],

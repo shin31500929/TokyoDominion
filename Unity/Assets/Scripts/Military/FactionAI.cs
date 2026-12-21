@@ -1,0 +1,299 @@
+using System;
+using System.Collections.Generic;
+using TokyoDominion.Economy;
+using TokyoDominion.Municipality;
+
+namespace TokyoDominion.Military
+{
+    /// <summary>
+    /// A simple computer player for every faction but the player's. Each turn a faction keeps a few
+    /// months of troop pay in reserve, spends on a domestic and an economic policy at its capital,
+    /// raises troops where it borders enemies, and attacks its weakest neighbour when it expects
+    /// a clear advantage.
+    /// </summary>
+    internal sealed class FactionAI
+    {
+        private readonly MilitarySystem military;
+        private readonly EconomySystem economy;
+        private readonly Random random;
+
+        public FactionAI(MilitarySystem military, EconomySystem economy, Random random)
+        {
+            this.military = military;
+            this.economy = economy;
+            this.random = random;
+        }
+
+        /// <summary>Lets every other faction act once, in random order.</summary>
+        public void TakeTurns(int turn)
+        {
+            var order = new List<Faction>();
+            foreach (Faction faction in military.Factions)
+            {
+                if (faction.IsAlive && !faction.IsPlayer)
+                {
+                    order.Add(faction);
+                }
+            }
+
+            Shuffle(order);
+            foreach (Faction faction in order)
+            {
+                // An earlier faction this turn may have taken its last territory.
+                if (faction.IsAlive)
+                {
+                    TakeTurn(faction, turn);
+                }
+            }
+        }
+
+        private void TakeTurn(Faction faction, int turn)
+        {
+            MunicipalityState capital = military.GetCapital(faction.Id);
+            if (capital == null)
+            {
+                return;
+            }
+
+            float reserve = military.GetUpkeep(faction.Id) * MilitaryBalance.AiReserveMonths;
+            List<MunicipalityState> territories = military.GetTerritories(faction.Id);
+            var frontier = new List<MunicipalityState>();
+            foreach (MunicipalityState territory in territories)
+            {
+                if (military.GetEnemyLinks(territory).Count > 0)
+                {
+                    frontier.Add(territory);
+                }
+            }
+
+            // A faction under threat raises troops first; a safe one builds its economy first.
+            bool threatened = IsThreatened(frontier);
+            if (threatened)
+            {
+                Recruit(faction, frontier, reserve);
+                CarryOutPolicies(capital, reserve);
+            }
+            else
+            {
+                CarryOutPolicies(capital, reserve);
+                Recruit(faction, frontier, reserve);
+            }
+
+            // Territories away from the front raise troops too, and send them forward.
+            if (territories.Count > frontier.Count)
+            {
+                var interior = new List<MunicipalityState>();
+                foreach (MunicipalityState territory in territories)
+                {
+                    if (!frontier.Contains(territory))
+                    {
+                        interior.Add(territory);
+                    }
+                }
+
+                Recruit(faction, interior, reserve * 2.0f);
+                MoveTowardFront(faction, territories, frontier);
+            }
+
+            Train(faction, frontier, reserve);
+
+            if (turn >= MilitaryBalance.AiInvasionStartTurn && random.NextDouble() < MilitaryBalance.AiAggression)
+            {
+                // Larger factions can fight on more than one front.
+                int attacks = 1 + territories.Count / 6;
+                bool mayAttackPlayer = turn >= MilitaryBalance.AiAttackPlayerStartTurn;
+                for (int attack = 0; attack < attacks; attack++)
+                {
+                    if (!Invade(frontier, mayAttackPlayer))
+                    {
+                        break;
+                    }
+                }
+            }
+        }
+
+        /// <summary>Moves troops from each territory away from the front one step closer to it.</summary>
+        private void MoveTowardFront(Faction faction, List<MunicipalityState> territories,
+            List<MunicipalityState> frontier)
+        {
+            // Distance (in borders) from each territory to the nearest front-line territory.
+            var distance = new Dictionary<string, int>(StringComparer.Ordinal);
+            var queue = new Queue<MunicipalityState>();
+            foreach (MunicipalityState territory in frontier)
+            {
+                distance[territory.Id] = 0;
+                queue.Enqueue(territory);
+            }
+
+            while (queue.Count > 0)
+            {
+                MunicipalityState current = queue.Dequeue();
+                foreach (AdjacencyLink link in military.Adjacency.GetLinks(current.Id))
+                {
+                    if (economy.TryGetState(link.GetOther(current.Id), out MunicipalityState next) &&
+                        next.OwnerId == faction.Id && !distance.ContainsKey(next.Id))
+                    {
+                        distance[next.Id] = distance[current.Id] + 1;
+                        queue.Enqueue(next);
+                    }
+                }
+            }
+
+            foreach (MunicipalityState territory in territories)
+            {
+                if (!distance.TryGetValue(territory.Id, out int own) || own == 0)
+                {
+                    continue;
+                }
+
+                foreach (AdjacencyLink link in military.Adjacency.GetLinks(territory.Id))
+                {
+                    if (economy.TryGetState(link.GetOther(territory.Id), out MunicipalityState next) &&
+                        distance.TryGetValue(next.Id, out int nextDistance) && nextDistance < own)
+                    {
+                        military.TryMoveTroops(territory, next, out _, out _);
+                        break;
+                    }
+                }
+            }
+        }
+
+        private bool IsThreatened(List<MunicipalityState> frontier)
+        {
+            foreach (MunicipalityState territory in frontier)
+            {
+                float defense = military.GetDefenseStrength(territory);
+                foreach (AdjacencyLink link in military.GetEnemyLinks(territory))
+                {
+                    if (economy.TryGetState(link.GetOther(territory.Id), out MunicipalityState enemy) &&
+                        MilitaryBalance.AttackStrength(MilitaryBalance.AttackForce(enemy), enemy, link.IsSea) >
+                        defense * 0.8f)
+                    {
+                        return true;
+                    }
+                }
+            }
+
+            return false;
+        }
+
+        private void CarryOutPolicies(MunicipalityState capital, float reserve)
+        {
+            foreach (PolicyCategory category in new[] { PolicyCategory.Domestic, PolicyCategory.Economic })
+            {
+                if (random.NextDouble() < 0.4)
+                {
+                    continue;
+                }
+
+                // Prefer the policy that raises the capital's weakest rating.
+                PolicyDefinition best = null;
+                float bestScore = float.MaxValue;
+                foreach (PolicyDefinition policy in PolicyCatalog.GetByCategory(category))
+                {
+                    if (capital.Treasury - EconomyBalance.PolicyCost(policy, capital) < reserve)
+                    {
+                        continue;
+                    }
+
+                    float score = capital.GetRating(policy.Effects[0].Stat) + (float)random.NextDouble() * 15.0f;
+                    if (score < bestScore)
+                    {
+                        best = policy;
+                        bestScore = score;
+                    }
+                }
+
+                if (best != null)
+                {
+                    economy.ApplyPolicy(capital, best);
+                }
+            }
+        }
+
+        private void Recruit(Faction faction, List<MunicipalityState> frontier, float reserve)
+        {
+            // The weakest border territories first.
+            frontier.Sort((a, b) => TroopShare(a).CompareTo(TroopShare(b)));
+            foreach (MunicipalityState territory in frontier)
+            {
+                if (TroopShare(territory) >= 0.85f)
+                {
+                    continue;
+                }
+
+                int amount = MilitaryBalance.RecruitAmount(territory);
+                if (amount <= 0 ||
+                    military.GetTreasury(faction.Id) - military.GetRecruitCost(territory) < reserve)
+                {
+                    continue;
+                }
+
+                military.TryRecruit(territory, out _, out _);
+            }
+        }
+
+        /// <summary>Spends money left over after troops and policies on training the front line.</summary>
+        private void Train(Faction faction, List<MunicipalityState> frontier, float reserve)
+        {
+            foreach (MunicipalityState territory in frontier)
+            {
+                float cost = MilitaryBalance.TrainingCost(territory);
+                if (military.GetTreasury(faction.Id) - cost * 2.0f >= reserve)
+                {
+                    military.TryTrain(territory, out _, out _);
+                }
+            }
+        }
+
+        /// <summary>Attacks the most favourable target if the advantage is clear. True if it attacked.</summary>
+        private bool Invade(List<MunicipalityState> frontier, bool mayAttackPlayer)
+        {
+            MunicipalityState bestSource = null;
+            MunicipalityState bestTarget = null;
+            float bestRatio = 0.0f;
+            foreach (MunicipalityState source in frontier)
+            {
+                if (military.HasMovedThisTurn(source.Id))
+                {
+                    continue;
+                }
+
+                foreach (AdjacencyLink link in military.GetEnemyLinks(source))
+                {
+                    if (!economy.TryGetState(link.GetOther(source.Id), out MunicipalityState target) ||
+                        (!mayAttackPlayer && target.OwnerId == military.PlayerFaction.Id))
+                    {
+                        continue;
+                    }
+
+                    float attack = MilitaryBalance.AttackStrength(MilitaryBalance.AttackForce(source), source, link.IsSea);
+                    float ratio = attack / military.GetDefenseStrength(target);
+                    if (ratio > bestRatio)
+                    {
+                        bestSource = source;
+                        bestTarget = target;
+                        bestRatio = ratio;
+                    }
+                }
+            }
+
+            return bestSource != null && bestRatio >= MilitaryBalance.AiAttackMargin &&
+                   military.TryInvade(bestSource, bestTarget, out _, out _);
+        }
+
+        private static float TroopShare(MunicipalityState territory)
+        {
+            return (float)territory.Troops / MilitaryBalance.TroopCap(territory);
+        }
+
+        private void Shuffle(List<Faction> list)
+        {
+            for (int index = list.Count - 1; index > 0; index--)
+            {
+                int other = random.Next(index + 1);
+                (list[index], list[other]) = (list[other], list[index]);
+            }
+        }
+    }
+}

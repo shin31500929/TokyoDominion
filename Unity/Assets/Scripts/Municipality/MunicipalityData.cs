@@ -26,6 +26,7 @@ namespace TokyoDominion.Municipality
         [SerializeField] private float infrastructure;
         [SerializeField] private float security;
         [SerializeField] private float military;
+        [SerializeField] private int workingAgePopulation;
         [SerializeField] private float diplomacy;
         [SerializeField] private float stability;
         [SerializeField] private string ownerId;
@@ -42,6 +43,9 @@ namespace TokyoDominion.Municipality
         public float Infrastructure => infrastructure;
         public float Security => security;
         public float Military => military;
+
+        /// <summary>Population aged 15-64 (2020 census), the pool that troops are raised from.</summary>
+        public int WorkingAgePopulation => workingAgePopulation;
         public float Diplomacy => diplomacy;
         public float Stability => stability;
         public string OwnerId => ownerId;
@@ -84,7 +88,7 @@ namespace TokyoDominion.Municipality
                 return false;
             }
 
-            if (population < 0)
+            if (population < 0 || workingAgePopulation < 0)
             {
                 error = $"Municipality '{id}' has a negative population.";
                 return false;
