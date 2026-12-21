@@ -8,17 +8,20 @@ namespace TokyoDominion.Core
     public sealed class GameManager : MonoBehaviour
     {
         private const string MunicipalityResourcePath = "Data/municipalities";
+        private const string AdjacencyResourcePath = "Data/adjacency";
 
         public static GameManager Instance { get; private set; }
         public event Action<int> TurnAdvanced;
 
         private MunicipalityManager municipalityManager;
+        private MunicipalityAdjacency adjacency;
         private TurnManager turnManager;
 
         public int CurrentTurn => turnManager == null ? 1 : turnManager.CurrentTurn;
         public bool IsGameStarted { get; private set; }
         public string PlayerMunicipalityId { get; private set; }
         public MunicipalityManager Municipalities => municipalityManager;
+        public MunicipalityAdjacency Adjacency => adjacency;
 
         private void Awake()
         {
@@ -87,6 +90,7 @@ namespace TokyoDominion.Core
         private void InitializeData()
         {
             municipalityManager = new MunicipalityManager();
+            adjacency = new MunicipalityAdjacency();
             turnManager = CreateTurnManager();
 
             TextAsset jsonAsset = Resources.Load<TextAsset>(MunicipalityResourcePath);
@@ -99,6 +103,19 @@ namespace TokyoDominion.Core
             if (!municipalityManager.LoadFromJson(jsonAsset.text, out string error))
             {
                 Debug.LogError($"Failed to load municipality data: {error}");
+                return;
+            }
+
+            TextAsset adjacencyAsset = Resources.Load<TextAsset>(AdjacencyResourcePath);
+            if (adjacencyAsset == null)
+            {
+                Debug.LogError($"Could not load Resources/{AdjacencyResourcePath}.json.");
+                return;
+            }
+
+            if (!adjacency.LoadFromJson(adjacencyAsset.text, municipalityManager, out error))
+            {
+                Debug.LogError($"Failed to load adjacency data: {error}");
             }
         }
 

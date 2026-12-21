@@ -43,6 +43,7 @@ UnityのVersion Control ModeはVisible Meta Files、Asset SerializationはForce 
 - 自治体選択画面: 区部 / 多摩 / 島しょのタブ、スクロール一覧、選択中自治体の詳細、選んだ自治体でゲーム開始
 - JSONからの自治体読み込み、必須値・種別・地域・団体コード・数値範囲・重複ID/コードの検証、ID・地域別検索
 - 東京都62区市町村の正式データ（全国地方公共団体コード、名称、種別、地域、人口）
+- 自治体の隣接関係データ（陸の隣接130組、島しょ部の海路9本）の読み込みと検証（未知のID・自己参照・重複・種別の誤り・到達できない自治体を検出）、隣接判定・隣接自治体の取得
 
 ### 自治体データと出典
 
@@ -62,16 +63,37 @@ UnityのVersion Control ModeはVisible Meta Files、Asset SerializationはForce 
 
 総務省・経済産業省・国勢調査の値は、e-Stat「統計でみる市区町村のすがた2026」（総務省統計局）から取得しています。軍事・外交はゲーム上の見立てで、実際の軍事力や外交力を表すものではありません。
 
+### 隣接関係データ
+
+`Unity/Assets/Resources/Data/adjacency.json`に、自治体どうしのつながりを`land`（陸の隣接）と`sea`（海路）の2種類で収録しています。東京都内の自治体どうしのみで、神奈川県・埼玉県・千葉県・山梨県との境界は含みません。
+
+- 陸の隣接: 国土交通省 国土数値情報「行政区域データ」（2025年1月1日時点、N03-20250101_13）の境界から、線で接している組を求めました。点で接するだけの組（10m未満）は隣接としません。共有する境界のおおよその長さを`boundaryMeters`に記録しています。所属未定地（鳥島、新海面処分場の未帰属部分など）はどの自治体にも含めません。
+- 海路: 島しょ部の9町村は陸で接していないため、定期旅客航路の寄港順に隣どうしをつなぎました。竹芝桟橋のある港区が本土側の港です。新島と式根島はどちらも新島村なので、新島村から神津島村へつないでいます。航空路線（調布飛行場、羽田空港、ヘリコミューター）は含みません。
+
+| 航路 | 運航 | つながり |
+|---|---|---|
+| 竹芝〜大島〜利島〜新島・式根島〜神津島 | 東海汽船 | 港区—大島町—利島村—新島村—神津島村 |
+| 竹芝〜三宅島〜御蔵島〜八丈島 | 東海汽船 | 港区—三宅村—御蔵島村—八丈町 |
+| 八丈島〜青ヶ島 | 伊豆諸島開発 | 八丈町—青ヶ島村 |
+| 竹芝〜父島 | 小笠原海運 | 港区—小笠原村 |
+
+航路と寄港順は、東京都の観光公式サイトGO TOKYO「東京の島々へは船や飛行機でアクセス」（2026年5月時点）と各社の時刻表によります。
+
 `Unity/Tools/`のファイル:
 
 - `municipality_source.csv`: 団体コード、名称、種別、地域、現在の人口
 - `municipality_stats.csv`: 上の表の元になる公的統計の値
 - `build_municipality_stats.py`: ダウンロードした元ファイルから`municipality_stats.csv`を作成（取得先URLはスクリプト冒頭に記載。`xlrd`と`shapely`が必要）
 - `generate_municipalities.py`: 2つのCSVから`Unity/Assets/Resources/Data/municipalities.json`を生成
+- `build_adjacency.py`: 国土数値情報 行政区域データのGeoJSONから`municipality_land_borders.csv`（陸の隣接と境界の長さ）を作成（取得先URLはスクリプト冒頭に記載。`shapely`が必要）
+- `sea_routes.csv`: 島しょ部の海路（航路名・運航会社）
+- `generate_adjacency.py`: 陸の隣接と海路から`Unity/Assets/Resources/Data/adjacency.json`を生成し、全自治体がつながっていることを確認
 
 ```bash
 python3 Unity/Tools/build_municipality_stats.py <元データのフォルダ>   # 統計を更新するときのみ
 python3 Unity/Tools/generate_municipalities.py
+python3 Unity/Tools/build_adjacency.py <N03-20250101_13.geojson>   # 境界データを更新するときのみ
+python3 Unity/Tools/generate_adjacency.py
 ```
 
 Unity Editor上でのシーン実行、各プラットフォームへのビルドはまだ確認していません。
