@@ -291,7 +291,8 @@ namespace TokyoDominion.UI
                 Color chanceColor = chance >= 0.6f ? EconomyFormat.GainColor
                     : chance >= 0.3f ? new Color(0.95f, 0.80f, 0.35f) : EconomyFormat.LossColor;
                 string capital = military.IsCapital(neighbor) ? "首都・" : string.Empty;
-                info = $"{capital}守備 {neighbor.Troops:N0}人　出撃 {MilitaryBalance.AttackForce(territory):N0}人　" +
+                string support = military.Diplomacy.GetAllySupport(neighbor, territory.OwnerId) > 0.0f ? "＋同盟軍" : string.Empty;
+                info = $"{capital}守備 {neighbor.Troops:N0}人{support}　出撃 {MilitaryBalance.AttackForce(territory):N0}人　" +
                        $"勝率 {EconomyFormat.Colored($"{chance * 100.0f:0}%", chanceColor)}";
                 blocker = military.GetInvasionBlocker(territory, neighbor);
                 buttonLabel = "侵攻";

@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
+using TokyoDominion.Diplomacy;
 using TokyoDominion.Economy;
 using TokyoDominion.Military;
 using TokyoDominion.Municipality;
@@ -20,7 +21,10 @@ namespace TokyoDominion.Save
     [Serializable]
     public sealed class SaveGameData
     {
-        public const int CurrentVersion = 2;
+        public const int CurrentVersion = 3;
+
+        /// <summary>The oldest version that still loads. Version 2 had no diplomacy.</summary>
+        public const int OldestVersion = 2;
 
         public int version = CurrentVersion;
 
@@ -43,6 +47,11 @@ namespace TokyoDominion.Save
         public List<string> trainedThisTurn = new List<string>();
         public List<string> movedThisTurn = new List<string>();
         public List<string> news = new List<string>();
+        public List<RelationSaveData> relations = new List<RelationSaveData>();
+
+        /// <summary>Proposals from other factions that the player has not answered yet.</summary>
+        public List<PactOfferSaveData> pactOffers = new List<PactOfferSaveData>();
+        public int proposalsUsedThisTurn;
         public SnapshotSaveData deltaBase = new SnapshotSaveData();
     }
 
@@ -71,6 +80,26 @@ namespace TokyoDominion.Save
 
         /// <summary>Empty once the faction has been destroyed.</summary>
         public string capitalId;
+        public float trust;
+    }
+
+    /// <summary>A pact between two factions, or the memory of a refusal or a broken pact.</summary>
+    [Serializable]
+    public sealed class RelationSaveData
+    {
+        public string firstId;
+        public string secondId;
+        public string pact;
+        public int expiresTurn;
+        public int brokenTurn;
+        public int talksResumeTurn;
+    }
+
+    [Serializable]
+    public sealed class PactOfferSaveData
+    {
+        public string fromId;
+        public string pact;
     }
 
     [Serializable]
@@ -175,7 +204,32 @@ namespace TokyoDominion.Save
 
             foreach (Faction faction in military.Factions)
             {
-                data.factions.Add(new FactionSaveData { id = faction.Id, capitalId = faction.CapitalId ?? string.Empty });
+                data.factions.Add(new FactionSaveData
+                {
+                    id = faction.Id,
+                    capitalId = faction.CapitalId ?? string.Empty,
+                    trust = faction.Trust,
+                });
+            }
+
+            DiplomacySystem diplomacy = military.Diplomacy;
+            data.proposalsUsedThisTurn = diplomacy.ProposalsUsed;
+            foreach (Relation relation in diplomacy.Relations)
+            {
+                data.relations.Add(new RelationSaveData
+                {
+                    firstId = relation.FirstId,
+                    secondId = relation.SecondId,
+                    pact = relation.Pact.ToString(),
+                    expiresTurn = relation.ExpiresTurn,
+                    brokenTurn = relation.BrokenTurn,
+                    talksResumeTurn = relation.TalksResumeTurn,
+                });
+            }
+
+            foreach (PactOffer offer in diplomacy.Offers)
+            {
+                data.pactOffers.Add(new PactOfferSaveData { fromId = offer.FromId, pact = offer.Pact.ToString() });
             }
 
             foreach (KeyValuePair<PolicyCategory, int> entry in economy.PoliciesUsedThisTurn)
@@ -222,7 +276,7 @@ namespace TokyoDominion.Save
                 return false;
             }
 
-            if (data.version != SaveGameData.CurrentVersion)
+            if (!IsSupported(data.version))
             {
                 error = $"対応していないセーブデータです（バージョン {data.version}）";
                 return false;
@@ -278,6 +332,11 @@ namespace TokyoDominion.Save
                 }
 
                 faction.CapitalId = string.IsNullOrEmpty(saved.capitalId) ? null : saved.capitalId;
+                if (data.version >= 3)
+                {
+                    faction.Trust = Math.Max(0.0f, Math.Min(DiplomacyBalance.MaxTrust,
+                        Finite(saved.trust, DiplomacyBalance.MaxTrust)));
+                }
             }
 
             // A capital must be one of the faction's own territories; repair anything that is not.
@@ -299,6 +358,25 @@ namespace TokyoDominion.Save
                 }
 
                 faction.CapitalId = largest?.Id;
+            }
+
+            // Relations last, because destroyed factions have none.
+            military.Diplomacy.BeginRestore(data.currentTurn, data.proposalsUsedThisTurn);
+            foreach (RelationSaveData saved in data.relations ?? new List<RelationSaveData>())
+            {
+                if (saved != null && Enum.TryParse(saved.pact, out PactKind pact))
+                {
+                    military.Diplomacy.RestoreRelation(saved.firstId, saved.secondId, pact, saved.expiresTurn,
+                        saved.brokenTurn, saved.talksResumeTurn);
+                }
+            }
+
+            foreach (PactOfferSaveData saved in data.pactOffers ?? new List<PactOfferSaveData>())
+            {
+                if (saved != null && Enum.TryParse(saved.pact, out PactKind pact))
+                {
+                    military.Diplomacy.RestoreOffer(saved.fromId, pact);
+                }
             }
 
             MunicipalityState player = military.GetCapital(military.PlayerFaction.Id);
@@ -402,7 +480,7 @@ namespace TokyoDominion.Save
         /// <summary>Summary of a slot's save, or null when there is none or it cannot be read.</summary>
         public static SaveSummary ReadSummary(SaveSlot slot)
         {
-            if (!TryRead(slot, out SaveGameData data, out _) || data.version != SaveGameData.CurrentVersion)
+            if (!TryRead(slot, out SaveGameData data, out _) || !IsSupported(data.version))
             {
                 return null;
             }
@@ -431,6 +509,11 @@ namespace TokyoDominion.Save
             }
 
             return auto != null && auto.SavedAtLocal > manual.SavedAtLocal ? auto : manual;
+        }
+
+        private static bool IsSupported(int version)
+        {
+            return version >= SaveGameData.OldestVersion && version <= SaveGameData.CurrentVersion;
         }
 
         private static double Finite(double value, double fallback)

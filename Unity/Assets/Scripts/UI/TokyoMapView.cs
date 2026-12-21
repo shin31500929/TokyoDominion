@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using TokyoDominion.Diplomacy;
 using TokyoDominion.Economy;
 using TokyoDominion.Map;
 using TokyoDominion.Military;
@@ -13,7 +14,8 @@ namespace TokyoDominion.UI
     /// The map of Tokyo on the game screen: the mainland (wards and Tama) to scale with pan
     /// and zoom, and the 9 island municipalities in a strip below, each at its own scale.
     /// Municipalities are coloured by the faction that rules them and can be tapped; enemy
-    /// territories that the player can attack have a teal outline.
+    /// territories that the player can attack have a teal outline, allies a green one and factions
+    /// with a non-aggression pact a yellow one.
     /// </summary>
     public sealed class TokyoMapView : MonoBehaviour
     {
@@ -23,6 +25,9 @@ namespace TokyoDominion.UI
         public static readonly Color SeaNeighborColor = new Color(0.40f, 0.50f, 0.90f);
         public static readonly Color OtherColor = new Color(0.25f, 0.32f, 0.43f);
         public static readonly Color AttackableBorderColor = new Color(0.35f, 0.90f, 0.95f);
+
+        public static readonly Color AllyBorderColor = new Color(0.45f, 0.95f, 0.45f);
+        public static readonly Color NonAggressionBorderColor = new Color(0.98f, 0.86f, 0.35f);
 
         /// <summary>Colours of the other factions once they rule two or more municipalities.</summary>
         private static readonly Color[] FactionPalette =
@@ -62,7 +67,8 @@ namespace TokyoDominion.UI
         private readonly Dictionary<string, Text> labels = new Dictionary<string, Text>(StringComparer.Ordinal);
         private readonly Dictionary<string, Image> islandCells = new Dictionary<string, Image>(StringComparer.Ordinal);
         private readonly Dictionary<string, Color> fillColors = new Dictionary<string, Color>(StringComparer.Ordinal);
-        private readonly HashSet<string> attackable = new HashSet<string>(StringComparer.Ordinal);
+        /// <summary>Outlines that mark a municipality's standing with the player.</summary>
+        private readonly Dictionary<string, Color> standingBorders = new Dictionary<string, Color>(StringComparer.Ordinal);
 
         private MunicipalityMapShapes shapes;
         private MunicipalityManager municipalities;
@@ -98,7 +104,7 @@ namespace TokyoDominion.UI
         {
             playerId = economy.Player.Id;
             fillColors.Clear();
-            attackable.Clear();
+            standingBorders.Clear();
             foreach (MunicipalityShape shape in shapes.AllShapes)
             {
                 if (!economy.TryGetState(shape.Id, out MunicipalityState state))
@@ -107,9 +113,14 @@ namespace TokyoDominion.UI
                 }
 
                 fillColors[shape.Id] = GetFactionColor(military, military.GetOwner(state));
-                if (state.OwnerId != military.PlayerFaction.Id && military.FindBestPlayerSource(state.Id) != null)
+                PactKind pact = military.Diplomacy.GetPact(military.PlayerFaction.Id, state.OwnerId);
+                if (pact != PactKind.None)
                 {
-                    attackable.Add(shape.Id);
+                    standingBorders[shape.Id] = pact == PactKind.Alliance ? AllyBorderColor : NonAggressionBorderColor;
+                }
+                else if (military.FindBestPlayerSource(state.Id) != null)
+                {
+                    standingBorders[shape.Id] = AttackableBorderColor;
                 }
             }
 
@@ -244,6 +255,8 @@ namespace TokyoDominion.UI
                 (FactionPalette[1], "他の勢力"),
                 (OtherColor, "独立自治体"),
                 (AttackableBorderColor, "侵攻できる"),
+                (AllyBorderColor, "同盟"),
+                (NonAggressionBorderColor, "不可侵条約"),
             };
 
             var legendSize = new Vector2(210.0f, 36.0f * entries.Length + 20.0f);
@@ -351,9 +364,9 @@ namespace TokyoDominion.UI
                 {
                     border = SelectedBorderColor;
                 }
-                else if (attackable.Contains(entry.Key))
+                else if (standingBorders.TryGetValue(entry.Key, out Color standing))
                 {
-                    border = AttackableBorderColor;
+                    border = standing;
                     width = mainland ? SelectedBorderWidth * 0.6f / zoom : SelectedBorderWidth * 0.4f;
                 }
 

@@ -1,3 +1,5 @@
+using TokyoDominion.Diplomacy;
+
 namespace TokyoDominion.Military
 {
     /// <summary>
@@ -27,6 +29,9 @@ namespace TokyoDominion.Military
 
         /// <summary>The territory that holds the faction's money. Null once the faction is gone.</summary>
         public string CapitalId { get; internal set; }
+
+        /// <summary>信用 (0-100). Breaking a pact lowers it, and others then refuse this faction more often.</summary>
+        public float Trust { get; internal set; } = DiplomacyBalance.MaxTrust;
 
         public bool IsAlive => CapitalId != null;
 
