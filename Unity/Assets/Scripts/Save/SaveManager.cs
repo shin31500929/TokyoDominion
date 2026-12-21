@@ -1,41 +1,446 @@
 using System;
-using TokyoDominion.Core;
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+using TokyoDominion.Economy;
+using TokyoDominion.Military;
+using TokyoDominion.Municipality;
 using UnityEngine;
 
 namespace TokyoDominion.Save
 {
+    /// <summary>The two places a game is kept: the player's own save and the one made every turn.</summary>
+    public enum SaveSlot
+    {
+        Manual,
+        Auto,
+    }
+
+    /// <summary>Everything needed to carry on a game, written as JSON with <see cref="JsonUtility"/>.</summary>
     [Serializable]
     public sealed class SaveGameData
     {
-        [SerializeField] private int version = 1;
-        [SerializeField] private int currentTurn;
-        [SerializeField] private string playerMunicipalityId;
+        public const int CurrentVersion = 2;
 
-        public int Version => version;
-        public int CurrentTurn => currentTurn;
-        public string PlayerMunicipalityId => playerMunicipalityId;
+        public int version = CurrentVersion;
 
-        public SaveGameData(int currentTurn, string playerMunicipalityId)
-        {
-            this.currentTurn = currentTurn;
-            this.playerMunicipalityId = playerMunicipalityId;
-        }
+        /// <summary>When the game was saved, UTC, ISO 8601.</summary>
+        public string savedAtUtc;
+        public int currentTurn;
+
+        /// <summary>The municipality the player chose at the start; also the player's faction id.</summary>
+        public string playerMunicipalityId;
+
+        /// <summary>The player's current capital, which holds the money and carries out policies.</summary>
+        public string playerCapitalId;
+        public int randomSeed;
+        public int playerTroopsAtTurnStart;
+
+        public List<MunicipalitySaveData> municipalities = new List<MunicipalitySaveData>();
+        public List<FactionSaveData> factions = new List<FactionSaveData>();
+        public List<PolicyUseSaveData> policiesUsedThisTurn = new List<PolicyUseSaveData>();
+        public List<string> recruitedThisTurn = new List<string>();
+        public List<string> trainedThisTurn = new List<string>();
+        public List<string> movedThisTurn = new List<string>();
+        public List<string> news = new List<string>();
+        public SnapshotSaveData deltaBase = new SnapshotSaveData();
     }
 
-    public sealed class SaveManager
+    [Serializable]
+    public sealed class MunicipalitySaveData
     {
-        public bool TryCreateSnapshot(GameManager gameManager, out SaveGameData saveData, out string error)
+        public string id;
+        public double population;
+        public float revenue;
+        public float treasury;
+        public float economy;
+        public float industry;
+        public float infrastructure;
+        public float security;
+        public float military;
+        public float diplomacy;
+        public float stability;
+        public string ownerId;
+        public int troops;
+    }
+
+    [Serializable]
+    public sealed class FactionSaveData
+    {
+        public string id;
+
+        /// <summary>Empty once the faction has been destroyed.</summary>
+        public string capitalId;
+    }
+
+    [Serializable]
+    public sealed class PolicyUseSaveData
+    {
+        public string category;
+        public int count;
+    }
+
+    /// <summary>The status-bar baseline, so the changes shown after loading match those before saving.</summary>
+    [Serializable]
+    public sealed class SnapshotSaveData
+    {
+        public string id;
+        public int population;
+        public float treasury;
+        public float revenue;
+        public float economy;
+        public float industry;
+        public float infrastructure;
+        public float security;
+        public float diplomacy;
+        public float stability;
+    }
+
+    /// <summary>What the title screen shows about a save without loading it.</summary>
+    public sealed class SaveSummary
+    {
+        public SaveSlot Slot { get; internal set; }
+        public DateTime SavedAtLocal { get; internal set; }
+        public int Turn { get; internal set; }
+        public string PlayerMunicipalityId { get; internal set; }
+    }
+
+    /// <summary>
+    /// Turns a running game into <see cref="SaveGameData"/> and back, and keeps it in files under
+    /// <see cref="Application.persistentDataPath"/>, which is the app's own storage on iOS and Android.
+    /// </summary>
+    public static class SaveManager
+    {
+        private const string FolderName = "saves";
+
+        public static string GetPath(SaveSlot slot)
         {
-            if (gameManager == null || !gameManager.IsGameStarted)
+            string file = slot == SaveSlot.Auto ? "autosave.json" : "save1.json";
+            return Path.Combine(Application.persistentDataPath, FolderName, file);
+        }
+
+        public static bool Exists(SaveSlot slot)
+        {
+            return File.Exists(GetPath(slot));
+        }
+
+        // ----- Snapshot -----
+
+        /// <summary>
+        /// Copies the game state. This also restarts the game's dice from a new stored seed, so
+        /// playing on gives the same results as loading the save later.
+        /// </summary>
+        public static SaveGameData CreateSnapshot(int currentTurn, string playerMunicipalityId,
+            EconomySystem economy, MilitarySystem military)
+        {
+            if (economy == null)
             {
-                saveData = null;
-                error = "Cannot create save data before a game has started.";
+                throw new ArgumentNullException(nameof(economy));
+            }
+
+            if (military == null)
+            {
+                throw new ArgumentNullException(nameof(military));
+            }
+
+            var data = new SaveGameData
+            {
+                savedAtUtc = DateTime.UtcNow.ToString("o", CultureInfo.InvariantCulture),
+                currentTurn = currentTurn,
+                playerMunicipalityId = playerMunicipalityId,
+                playerCapitalId = economy.Player.Id,
+                randomSeed = military.ReseedForSave(),
+                playerTroopsAtTurnStart = military.PlayerTroopsAtTurnStart,
+            };
+
+            foreach (MunicipalityState state in economy.AllStates)
+            {
+                data.municipalities.Add(new MunicipalitySaveData
+                {
+                    id = state.Id,
+                    population = state.ExactPopulation,
+                    revenue = state.Revenue,
+                    treasury = state.Treasury,
+                    economy = state.Economy,
+                    industry = state.Industry,
+                    infrastructure = state.Infrastructure,
+                    security = state.Security,
+                    military = state.Military,
+                    diplomacy = state.Diplomacy,
+                    stability = state.Stability,
+                    ownerId = state.OwnerId,
+                    troops = state.Troops,
+                });
+            }
+
+            foreach (Faction faction in military.Factions)
+            {
+                data.factions.Add(new FactionSaveData { id = faction.Id, capitalId = faction.CapitalId ?? string.Empty });
+            }
+
+            foreach (KeyValuePair<PolicyCategory, int> entry in economy.PoliciesUsedThisTurn)
+            {
+                data.policiesUsedThisTurn.Add(new PolicyUseSaveData { category = entry.Key.ToString(), count = entry.Value });
+            }
+
+            data.recruitedThisTurn.AddRange(military.RecruitedThisTurn);
+            data.trainedThisTurn.AddRange(military.TrainedThisTurn);
+            data.movedThisTurn.AddRange(military.MovedThisTurn);
+            data.news.AddRange(military.NewsLog);
+
+            MunicipalitySnapshot baseline = economy.DeltaBase;
+            data.deltaBase = new SnapshotSaveData
+            {
+                id = baseline.Id,
+                population = baseline.Population,
+                treasury = baseline.Treasury,
+                revenue = baseline.Revenue,
+                economy = baseline.Economy,
+                industry = baseline.Industry,
+                infrastructure = baseline.Infrastructure,
+                security = baseline.Security,
+                diplomacy = baseline.Diplomacy,
+                stability = baseline.Stability,
+            };
+            return data;
+        }
+
+        // ----- Restore -----
+
+        /// <summary>
+        /// Builds the economy and military of a saved game on top of the current municipality data.
+        /// Municipalities missing from the save keep their starting values; unknown ones are skipped.
+        /// </summary>
+        public static bool TryRestore(SaveGameData data, IEnumerable<MunicipalityData> municipalities,
+            MunicipalityAdjacency adjacency, out EconomySystem economy, out MilitarySystem military, out string error)
+        {
+            economy = null;
+            military = null;
+            if (data == null)
+            {
+                error = "セーブデータがありません";
                 return false;
             }
 
-            saveData = new SaveGameData(gameManager.CurrentTurn, gameManager.PlayerMunicipalityId);
+            if (data.version != SaveGameData.CurrentVersion)
+            {
+                error = $"対応していないセーブデータです（バージョン {data.version}）";
+                return false;
+            }
+
+            if (data.currentTurn < 1)
+            {
+                error = "セーブデータのターンが不正です";
+                return false;
+            }
+
+            try
+            {
+                economy = new EconomySystem(municipalities, data.playerMunicipalityId);
+            }
+            catch (ArgumentException)
+            {
+                error = "セーブデータのプレイヤー自治体が見つかりません";
+                return false;
+            }
+
+            military = new MilitarySystem(economy, adjacency, data.randomSeed);
+
+            foreach (MunicipalitySaveData saved in data.municipalities ?? new List<MunicipalitySaveData>())
+            {
+                if (saved == null || !economy.TryGetState(saved.id, out MunicipalityState state))
+                {
+                    continue;
+                }
+
+                state.ExactPopulation = Finite(saved.population, state.ExactPopulation);
+                state.Revenue = Finite(saved.revenue, state.Revenue);
+                state.Treasury = Finite(saved.treasury, state.Treasury);
+                state.Economy = MunicipalityState.Clamp(saved.economy);
+                state.Industry = MunicipalityState.Clamp(saved.industry);
+                state.Infrastructure = MunicipalityState.Clamp(saved.infrastructure);
+                state.Security = MunicipalityState.Clamp(saved.security);
+                state.Military = MunicipalityState.Clamp(saved.military);
+                state.Diplomacy = MunicipalityState.Clamp(saved.diplomacy);
+                state.Stability = MunicipalityState.Clamp(saved.stability);
+                state.Troops = Math.Max(0, saved.troops);
+                if (military.TryGetFaction(saved.ownerId, out _))
+                {
+                    state.OwnerId = saved.ownerId;
+                }
+            }
+
+            foreach (FactionSaveData saved in data.factions ?? new List<FactionSaveData>())
+            {
+                if (saved == null || !military.TryGetFaction(saved.id, out Faction faction))
+                {
+                    continue;
+                }
+
+                faction.CapitalId = string.IsNullOrEmpty(saved.capitalId) ? null : saved.capitalId;
+            }
+
+            // A capital must be one of the faction's own territories; repair anything that is not.
+            foreach (Faction faction in military.Factions)
+            {
+                if (faction.CapitalId != null && economy.TryGetState(faction.CapitalId, out MunicipalityState capital) &&
+                    capital.OwnerId == faction.Id)
+                {
+                    continue;
+                }
+
+                MunicipalityState largest = null;
+                foreach (MunicipalityState territory in military.GetTerritories(faction.Id))
+                {
+                    if (largest == null || territory.Population > largest.Population)
+                    {
+                        largest = territory;
+                    }
+                }
+
+                faction.CapitalId = largest?.Id;
+            }
+
+            MunicipalityState player = military.GetCapital(military.PlayerFaction.Id);
+            if (player == null && !economy.TryGetState(data.playerCapitalId, out player))
+            {
+                player = economy.Player;
+            }
+
+            var policies = new List<KeyValuePair<PolicyCategory, int>>();
+            foreach (PolicyUseSaveData use in data.policiesUsedThisTurn ?? new List<PolicyUseSaveData>())
+            {
+                if (use != null && Enum.TryParse(use.category, out PolicyCategory category))
+                {
+                    policies.Add(new KeyValuePair<PolicyCategory, int>(category, use.count));
+                }
+            }
+
+            SnapshotSaveData b = data.deltaBase;
+            MunicipalitySnapshot deltaBase = b != null && b.id == player.Id
+                ? new MunicipalitySnapshot(b.id, b.population, b.treasury, b.revenue, b.economy, b.industry,
+                    b.infrastructure, b.security, b.diplomacy, b.stability)
+                : new MunicipalitySnapshot(player);
+            economy.RestoreTurnProgress(player, deltaBase, policies);
+
+            military.RestoreTurnProgress(data.randomSeed,
+                data.recruitedThisTurn ?? new List<string>(),
+                data.trainedThisTurn ?? new List<string>(),
+                data.movedThisTurn ?? new List<string>(),
+                data.news ?? new List<string>(),
+                data.playerTroopsAtTurnStart);
+
             error = null;
             return true;
+        }
+
+        // ----- Files -----
+
+        public static string ToJson(SaveGameData data)
+        {
+            return JsonUtility.ToJson(data);
+        }
+
+        public static SaveGameData FromJson(string json)
+        {
+            return string.IsNullOrWhiteSpace(json) ? null : JsonUtility.FromJson<SaveGameData>(json);
+        }
+
+        /// <summary>Writes the save through a temporary file, so a crash mid-write keeps the old save.</summary>
+        public static bool TryWrite(SaveSlot slot, SaveGameData data, out string error)
+        {
+            string path = GetPath(slot);
+            string temp = path + ".tmp";
+            try
+            {
+                Directory.CreateDirectory(Path.GetDirectoryName(path));
+                File.WriteAllText(temp, ToJson(data));
+                File.Copy(temp, path, true);
+                File.Delete(temp);
+                error = null;
+                return true;
+            }
+            catch (Exception exception) when (exception is IOException || exception is UnauthorizedAccessException)
+            {
+                Debug.LogError($"Could not write save file {path}: {exception.Message}");
+                error = "保存に失敗しました";
+                return false;
+            }
+        }
+
+        public static bool TryRead(SaveSlot slot, out SaveGameData data, out string error)
+        {
+            data = null;
+            string path = GetPath(slot);
+            if (!File.Exists(path))
+            {
+                error = "セーブデータがありません";
+                return false;
+            }
+
+            try
+            {
+                data = FromJson(File.ReadAllText(path));
+            }
+            catch (Exception exception)
+            {
+                // A broken or half-written file must not stop the title screen from opening.
+                Debug.LogError($"Could not read save file {path}: {exception.Message}");
+                data = null;
+            }
+
+            if (data == null)
+            {
+                error = "セーブデータを読み込めませんでした";
+                return false;
+            }
+
+            error = null;
+            return true;
+        }
+
+        /// <summary>Summary of a slot's save, or null when there is none or it cannot be read.</summary>
+        public static SaveSummary ReadSummary(SaveSlot slot)
+        {
+            if (!TryRead(slot, out SaveGameData data, out _) || data.version != SaveGameData.CurrentVersion)
+            {
+                return null;
+            }
+
+            DateTime savedAt = DateTime.TryParse(data.savedAtUtc, CultureInfo.InvariantCulture,
+                DateTimeStyles.RoundtripKind, out DateTime parsed)
+                ? parsed.ToLocalTime()
+                : DateTime.MinValue;
+            return new SaveSummary
+            {
+                Slot = slot,
+                SavedAtLocal = savedAt,
+                Turn = data.currentTurn,
+                PlayerMunicipalityId = data.playerMunicipalityId,
+            };
+        }
+
+        /// <summary>The most recently written save of either slot, or null when there is none.</summary>
+        public static SaveSummary ReadLatestSummary()
+        {
+            SaveSummary manual = ReadSummary(SaveSlot.Manual);
+            SaveSummary auto = ReadSummary(SaveSlot.Auto);
+            if (manual == null)
+            {
+                return auto;
+            }
+
+            return auto != null && auto.SavedAtLocal > manual.SavedAtLocal ? auto : manual;
+        }
+
+        private static double Finite(double value, double fallback)
+        {
+            return double.IsNaN(value) || double.IsInfinity(value) || value < 0.0 ? fallback : value;
+        }
+
+        private static float Finite(float value, float fallback)
+        {
+            return float.IsNaN(value) || float.IsInfinity(value) ? fallback : value;
         }
     }
 }

@@ -3,6 +3,7 @@ using TokyoDominion.Economy;
 using TokyoDominion.Map;
 using TokyoDominion.Military;
 using TokyoDominion.Municipality;
+using TokyoDominion.Save;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
@@ -51,6 +52,28 @@ namespace TokyoDominion.Core
             InitializeData();
         }
 
+        // Phones may close a backgrounded app without warning, so save when it is put away.
+        private void OnApplicationPause(bool paused)
+        {
+            if (paused)
+            {
+                AutoSave();
+            }
+        }
+
+        private void OnApplicationQuit()
+        {
+            AutoSave();
+        }
+
+        private void AutoSave()
+        {
+            if (IsGameStarted && !IsGameOver)
+            {
+                SaveGame(SaveSlot.Auto, out _);
+            }
+        }
+
         private void OnDestroy()
         {
             if (Instance == this)
@@ -73,7 +96,7 @@ namespace TokyoDominion.Core
                 return false;
             }
 
-            turnManager = CreateTurnManager();
+            turnManager = CreateTurnManager(1);
             Economy = new EconomySystem(municipalityManager.AllMunicipalities, municipalityId);
             Military = new MilitarySystem(Economy, adjacency, Environment.TickCount);
             PlayerMunicipalityId = municipalityId;
@@ -93,7 +116,67 @@ namespace TokyoDominion.Core
             // The other factions act and the month is settled first, so TurnAdvanced listeners
             // see the new values and report.
             Military.ProcessTurnEnd(turnManager.CurrentTurn + 1);
-            return turnManager.AdvanceTurn();
+            if (!turnManager.AdvanceTurn())
+            {
+                return false;
+            }
+
+            // Keep the new month safe in case the app is closed; a finished game is not autosaved.
+            if (!IsGameOver)
+            {
+                SaveGame(SaveSlot.Auto, out _);
+            }
+
+            return true;
+        }
+
+        /// <summary>Writes the current game to a save slot.</summary>
+        public bool SaveGame(SaveSlot slot, out string error)
+        {
+            if (!IsGameStarted || Economy == null || Military == null)
+            {
+                error = "ゲームが始まっていません";
+                return false;
+            }
+
+            SaveGameData data = SaveManager.CreateSnapshot(CurrentTurn, PlayerMunicipalityId, Economy, Military);
+            return SaveManager.TryWrite(slot, data, out error);
+        }
+
+        /// <summary>Loads the newest save, manual or automatic, and makes it the current game.</summary>
+        public bool ContinueGame(out string error)
+        {
+            SaveSummary latest = SaveManager.ReadLatestSummary();
+            if (latest == null)
+            {
+                error = "セーブデータがありません";
+                return false;
+            }
+
+            return LoadGame(latest.Slot, out error);
+        }
+
+        public bool LoadGame(SaveSlot slot, out string error)
+        {
+            if (municipalityManager == null || municipalityManager.Count == 0)
+            {
+                error = "自治体データを読み込めていません";
+                return false;
+            }
+
+            if (!SaveManager.TryRead(slot, out SaveGameData data, out error) ||
+                !SaveManager.TryRestore(data, municipalityManager.AllMunicipalities, adjacency,
+                    out EconomySystem economy, out MilitarySystem military, out error))
+            {
+                return false;
+            }
+
+            turnManager = CreateTurnManager(data.currentTurn);
+            Economy = economy;
+            Military = military;
+            PlayerMunicipalityId = data.playerMunicipalityId;
+            IsGameStarted = true;
+            return true;
         }
 
         public bool TryGetPlayerMunicipality(out MunicipalityData municipality)
@@ -109,6 +192,7 @@ namespace TokyoDominion.Core
 
         public void ReturnToTitle()
         {
+            AutoSave();
             IsGameStarted = false;
             Economy = null;
             Military = null;
@@ -120,7 +204,7 @@ namespace TokyoDominion.Core
             municipalityManager = new MunicipalityManager();
             adjacency = new MunicipalityAdjacency();
             mapShapes = new MunicipalityMapShapes();
-            turnManager = CreateTurnManager();
+            turnManager = CreateTurnManager(1);
 
             TextAsset jsonAsset = Resources.Load<TextAsset>(MunicipalityResourcePath);
             if (jsonAsset == null)
@@ -160,9 +244,9 @@ namespace TokyoDominion.Core
             }
         }
 
-        private TurnManager CreateTurnManager()
+        private TurnManager CreateTurnManager(int startTurn)
         {
-            var manager = new TurnManager();
+            var manager = new TurnManager(startTurn);
             manager.TurnAdvanced += turn => TurnAdvanced?.Invoke(turn);
             return manager;
         }
