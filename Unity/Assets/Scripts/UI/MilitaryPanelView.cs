@@ -46,6 +46,12 @@ namespace TokyoDominion.UI
         /// <summary>Raised after any action that changes money, troops or territories.</summary>
         public event Action Changed;
 
+        /// <summary>
+        /// Raised when the player has seen how an invasion ended, to play it on the map. The receiver
+        /// must call the action when it is done, with this panel showing again.
+        /// </summary>
+        public event Action<BattleResult, Action> InvasionFought;
+
         /// <summary>Raised when the player tries an action, to open the roulette window.</summary>
         internal event Action<RouletteRequest> RouletteRequested;
 
@@ -374,7 +380,7 @@ namespace TokyoDominion.UI
         /// <summary>
         /// Opens the roulette. Once its result is closed, the panel shows it too and the screen refreshes.
         /// </summary>
-        private void RequestRoulette(RouletteRequest request, string actionName)
+        private void RequestRoulette(RouletteRequest request, string actionName, Action afterAction = null)
         {
             RouletteOutcome outcome = null;
             Func<int, RouletteOutcome> execute = request.Execute;
@@ -386,7 +392,7 @@ namespace TokyoDominion.UI
                                   EconomyFormat.Colored(outcome.Headline,
                                       outcome.Roll.Success ? EconomyFormat.GainColor : EconomyFormat.LossColor) +
                                   "　" + outcome.Detail.Replace("\n", "　");
-                AfterAction();
+                (afterAction ?? AfterAction)();
             };
             RouletteRequested?.Invoke(request);
         }
@@ -451,6 +457,7 @@ namespace TokyoDominion.UI
             }
 
             string type = territory.Data.Type;
+            BattleResult battle = null;
             string truce = military.IsUnderTruce(military.PlayerFaction) ? "　停戦は終わります" : string.Empty;
             RequestRoulette(new RouletteRequest
             {
@@ -471,6 +478,7 @@ namespace TokyoDominion.UI
                         return ShowError(error);
                     }
 
+                    battle = result;
                     targetId = null;
                     if (result.AttackerWon)
                     {
@@ -481,7 +489,17 @@ namespace TokyoDominion.UI
 
                     return DescribeBattle(result, target);
                 },
-            }, $"{target.Name}への侵攻");
+            }, $"{target.Name}への侵攻", () =>
+            {
+                if (InvasionFought == null)
+                {
+                    AfterAction();
+                }
+                else
+                {
+                    InvasionFought(battle, AfterAction);
+                }
+            });
         }
 
         private static RouletteOutcome DescribeBattle(BattleResult result, MunicipalityState target)

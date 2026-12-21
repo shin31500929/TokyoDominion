@@ -24,6 +24,7 @@ namespace TokyoDominion.Military
         private readonly HashSet<string> movedThisTurn = new HashSet<string>(StringComparer.Ordinal);
         private readonly List<string> newsLog = new List<string>();
         private readonly List<string> turnNews = new List<string>();
+        private readonly List<BattleResult> turnEndBattles = new List<BattleResult>();
         private FactionAI ai;
 
         public MilitarySystem(EconomySystem economy, MunicipalityAdjacency adjacency, int seed)
@@ -64,6 +65,12 @@ namespace TokyoDominion.Military
 
         /// <summary>Battles of the last few turns, newest last.</summary>
         public IReadOnlyList<string> NewsLog => newsLog;
+
+        /// <summary>
+        /// The other factions' invasions at the last turn end, in the order they were fought, for the
+        /// map to replay. Not saved.
+        /// </summary>
+        public IReadOnlyList<BattleResult> TurnEndBattles => turnEndBattles;
 
         public bool IsPlayerDefeated => !PlayerFaction.IsAlive;
         public bool HasPlayerWon => PlayerFaction.IsAlive && CountTerritories(PlayerFaction.Id) == economy.AllStates.Count;
@@ -600,6 +607,7 @@ namespace TokyoDominion.Military
 
             result.Summary = Describe(result, source, target, attacker, defender);
             AddNews(result.Summary);
+            turnEndBattles.Add(result);
             return result;
         }
 
@@ -783,6 +791,8 @@ namespace TokyoDominion.Military
             var before = new MunicipalitySnapshot(economy.Player);
             int troopsBefore = GetTotalTroops(PlayerFaction.Id);
             turnNews.Clear();
+            // Drops the player's own invasions, which were shown when they were made.
+            turnEndBattles.Clear();
 
             // The player has acted during the turn; now the others take theirs.
             Assist.SpinForOthers();
