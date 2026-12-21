@@ -23,6 +23,7 @@ Unity/
     Scenes/                 TitleScene、MunicipalitySelectScene、GameScene
     Scripts/
       Core/                 ゲーム状態、ターン進行
+      Map/                  地図形状の読み込み・描画・パン／ズーム
       Municipality/         自治体モデル、JSON検証・検索
       UI/                   画面表示と共通UI生成
       Save/                 将来のセーブデータ形式
@@ -44,6 +45,7 @@ UnityのVersion Control ModeはVisible Meta Files、Asset SerializationはForce 
 - JSONからの自治体読み込み、必須値・種別・地域・団体コード・数値範囲・重複ID/コードの検証、ID・地域別検索
 - 東京都62区市町村の正式データ（全国地方公共団体コード、名称、種別、地域、人口）
 - 自治体の隣接関係データ（陸の隣接130組、島しょ部の海路9本）の読み込みと検証（未知のID・自己参照・重複・種別の誤り・到達できない自治体を検出）、隣接判定・隣接自治体の取得
+- ゲーム画面の東京都地図: 62自治体の形を表示し、自分の自治体・陸で隣接・海路で隣接・その他を色分け。タップ／クリックで自治体情報（人口、能力値、隣接先）を表示。ドラッグで移動、ピンチ／マウスホイール／＋－ボタンで拡大縮小
 
 ### 自治体データと出典
 
@@ -79,6 +81,15 @@ UnityのVersion Control ModeはVisible Meta Files、Asset SerializationはForce 
 
 航路と寄港順は、東京都の観光公式サイトGO TOKYO「東京の島々へは船や飛行機でアクセス」（2026年5月時点）と各社の時刻表によります。
 
+### 地図データ
+
+`Unity/Assets/Resources/Data/map_shapes.json`に、62自治体の形を収録しています。国土交通省 国土数値情報「行政区域データ」（2025年1月1日時点、N03-20250101_13）の境界を、隣接関係データと同じ元データから加工しました。
+
+- 本土（区部・多摩の53自治体）は1枚の地図に同じ縮尺で描きます（緯度35.7度を基準にした平面座標、単位km）。隣どうしの境界は一緒に簡略化しているため、すき間や重なりは出ません（約40m単位）。0.02km²未満の小さな島や防波堤は省きます。
+- 島しょ部の9町村は本土から南へ約100km（大島）〜約1,000km（父島）離れていて、本土と同じ縮尺では小さすぎて見えないため、地図の下に島ごとの枠を並べ、それぞれ島に合わせた縮尺で描きます。小笠原村は竹芝からの定期船が着く父島列島のみを描き、母島・硫黄島・南鳥島・沖ノ鳥島などは描きません（自治体の能力値や隣接関係には影響しません）。
+- 所属未定地はどの自治体にも含めません。
+- 三角形分割は生成時に済ませてあり、ゲームでは三角形を描くだけです。読み込み時に、全自治体に形があること、団体コードと地域（本土／島しょ）が自治体データと一致することを確認します。
+
 `Unity/Tools/`のファイル:
 
 - `municipality_source.csv`: 団体コード、名称、種別、地域、現在の人口
@@ -88,12 +99,14 @@ UnityのVersion Control ModeはVisible Meta Files、Asset SerializationはForce 
 - `build_adjacency.py`: 国土数値情報 行政区域データのGeoJSONから`municipality_land_borders.csv`（陸の隣接と境界の長さ）を作成（取得先URLはスクリプト冒頭に記載。`shapely`が必要）
 - `sea_routes.csv`: 島しょ部の海路（航路名・運航会社）
 - `generate_adjacency.py`: 陸の隣接と海路から`Unity/Assets/Resources/Data/adjacency.json`を生成し、全自治体がつながっていることを確認
+- `build_map_shapes.py`: 国土数値情報 行政区域データのGeoJSONから`Unity/Assets/Resources/Data/map_shapes.json`（地図の形）を作成（`shapely` 2.1以降、`mapbox_earcut`、`numpy`が必要）
 
 ```bash
 python3 Unity/Tools/build_municipality_stats.py <元データのフォルダ>   # 統計を更新するときのみ
 python3 Unity/Tools/generate_municipalities.py
 python3 Unity/Tools/build_adjacency.py <N03-20250101_13.geojson>   # 境界データを更新するときのみ
 python3 Unity/Tools/generate_adjacency.py
+python3 Unity/Tools/build_map_shapes.py <N03-20250101_13.geojson>  # 地図の形を更新するときのみ
 ```
 
 Unity Editor上でのシーン実行、各プラットフォームへのビルドはまだ確認していません。
@@ -107,10 +120,8 @@ Unity Editor上でのシーン実行、各プラットフォームへのビル�
 
 ## 今後の開発予定
 
-1. 自治体の隣接関係データ
-2. GeoJSON地図表示
-3. 経済、外交、軍事、AI、イベント、研究システム
-4. 完成版セーブ / ロード
-5. iOS / Android実機でのレイアウト・操作確認
+1. 経済、外交、軍事、AI、イベント、研究システム
+2. 完成版セーブ / ロード
+3. iOS / Android実機でのレイアウト・操作確認
 
 戦闘、オンライン、課金・広告、バックエンドは今回の基盤に含めていません。

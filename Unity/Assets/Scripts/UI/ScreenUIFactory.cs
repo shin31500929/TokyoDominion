@@ -7,10 +7,10 @@ namespace TokyoDominion.UI
     internal static class ScreenUIFactory
     {
         private static readonly Color BackgroundColor = new Color(0.055f, 0.075f, 0.12f);
-        private static readonly Color PanelColor = new Color(0.09f, 0.13f, 0.20f);
-        private static readonly Color AccentColor = new Color(0.20f, 0.68f, 0.78f);
+        public static readonly Color PanelColor = new Color(0.09f, 0.13f, 0.20f);
+        public static readonly Color AccentColor = new Color(0.20f, 0.68f, 0.78f);
         private static readonly Color MutedButtonColor = new Color(0.16f, 0.24f, 0.34f);
-        private static readonly Color HighlightColor = new Color(0.93f, 0.62f, 0.20f);
+        public static readonly Color HighlightColor = new Color(0.93f, 0.62f, 0.20f);
 
         public static Canvas CreateCanvas(string name)
         {
@@ -119,6 +119,25 @@ namespace TokyoDominion.UI
             return content;
         }
 
+        public static Image CreateImage(Transform parent, string name, Vector2 position, Vector2 size, Color color,
+            bool raycastTarget = false)
+        {
+            GameObject imageObject = CreateRectObject(name, parent, position, size);
+            Image image = imageObject.AddComponent<Image>();
+            image.color = color;
+            image.raycastTarget = raycastTarget;
+            return image;
+        }
+
+        /// <summary>Stretches a rect to fill its parent.</summary>
+        public static void Stretch(RectTransform rectTransform)
+        {
+            rectTransform.anchorMin = Vector2.zero;
+            rectTransform.anchorMax = Vector2.one;
+            rectTransform.offsetMin = Vector2.zero;
+            rectTransform.offsetMax = Vector2.zero;
+        }
+
         public static Image CreatePanel(Transform parent, string name, Vector2 position, Vector2 size)
         {
             GameObject panelObject = CreateRectObject(name, parent, position, size);
@@ -128,7 +147,7 @@ namespace TokyoDominion.UI
             return image;
         }
 
-        private static GameObject CreateRectObject(string name, Transform parent, Vector2 position, Vector2 size)
+        public static GameObject CreateRectObject(string name, Transform parent, Vector2 position, Vector2 size)
         {
             var child = new GameObject(name, typeof(RectTransform));
             child.transform.SetParent(parent, false);

@@ -1,4 +1,5 @@
 using System;
+using TokyoDominion.Map;
 using TokyoDominion.Municipality;
 using UnityEngine;
 using UnityEngine.SceneManagement;
@@ -9,12 +10,14 @@ namespace TokyoDominion.Core
     {
         private const string MunicipalityResourcePath = "Data/municipalities";
         private const string AdjacencyResourcePath = "Data/adjacency";
+        private const string MapShapesResourcePath = "Data/map_shapes";
 
         public static GameManager Instance { get; private set; }
         public event Action<int> TurnAdvanced;
 
         private MunicipalityManager municipalityManager;
         private MunicipalityAdjacency adjacency;
+        private MunicipalityMapShapes mapShapes;
         private TurnManager turnManager;
 
         public int CurrentTurn => turnManager == null ? 1 : turnManager.CurrentTurn;
@@ -22,6 +25,7 @@ namespace TokyoDominion.Core
         public string PlayerMunicipalityId { get; private set; }
         public MunicipalityManager Municipalities => municipalityManager;
         public MunicipalityAdjacency Adjacency => adjacency;
+        public MunicipalityMapShapes MapShapes => mapShapes;
 
         private void Awake()
         {
@@ -91,6 +95,7 @@ namespace TokyoDominion.Core
         {
             municipalityManager = new MunicipalityManager();
             adjacency = new MunicipalityAdjacency();
+            mapShapes = new MunicipalityMapShapes();
             turnManager = CreateTurnManager();
 
             TextAsset jsonAsset = Resources.Load<TextAsset>(MunicipalityResourcePath);
@@ -116,6 +121,18 @@ namespace TokyoDominion.Core
             if (!adjacency.LoadFromJson(adjacencyAsset.text, municipalityManager, out error))
             {
                 Debug.LogError($"Failed to load adjacency data: {error}");
+            }
+
+            TextAsset mapShapesAsset = Resources.Load<TextAsset>(MapShapesResourcePath);
+            if (mapShapesAsset == null)
+            {
+                Debug.LogError($"Could not load Resources/{MapShapesResourcePath}.json.");
+                return;
+            }
+
+            if (!mapShapes.LoadFromJson(mapShapesAsset.text, municipalityManager, out error))
+            {
+                Debug.LogError($"Failed to load map shapes: {error}");
             }
         }
 
