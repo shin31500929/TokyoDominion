@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.Text;
 using TokyoDominion.Core;
+using TokyoDominion.Economy;
 using TokyoDominion.Municipality;
 using UnityEngine;
 using UnityEngine.UI;
@@ -27,9 +28,11 @@ namespace TokyoDominion.UI
         private const float ReferenceHeight = 1080.0f;
 
         private readonly Dictionary<string, Text> statusValues = new Dictionary<string, Text>();
+        private readonly Dictionary<string, Text> statusDeltas = new Dictionary<string, Text>();
         private readonly Dictionary<string, Button> menuButtons = new Dictionary<string, Button>();
 
         private Text turnText;
+        private Text dateText;
         private Text selectedNameText;
         private Text badgeText;
         private Text statsLeftText;
@@ -38,6 +41,8 @@ namespace TokyoDominion.UI
         private Text noticeText;
         private GameObject systemOverlay;
         private TokyoMapView mapView;
+        private PolicyPanelView policyPanel;
+        private string shownMunicipalityId;
 
         private static float ContentTop => ReferenceHeight * 0.5f - TopBarHeight - Margin;
         private static float ContentBottom => -ReferenceHeight * 0.5f + Margin;
@@ -58,10 +63,11 @@ namespace TokyoDominion.UI
             BuildTopBar(canvas.transform);
             BuildMenu(canvas.transform);
             BuildMap(canvas.transform, gameManager, player);
+            BuildPolicyPanel(canvas.transform);
             BuildDetailPanel(canvas.transform);
             BuildSystemOverlay(canvas.transform, gameManager);
 
-            UpdateStatusBar(gameManager, player);
+            UpdateStatusBar(gameManager);
             SelectMenu("マップ");
             SelectMunicipality(player.Id);
         }
@@ -80,21 +86,28 @@ namespace TokyoDominion.UI
                 new Vector2(left + 220.0f, -28.0f), new Vector2(400.0f, 34.0f), 20, TextAnchor.MiddleLeft);
             subtitle.color = SubtleTextColor;
 
-            string[] labels = { "人口", "資金", "治安", "安定" };
-            float x = -330.0f;
+            // Each value shows its change since the end of the previous turn in green or red.
+            string[] labels = { "人口", "資金", "経済", "治安", "安定" };
+            float x = -430.0f;
             foreach (string label in labels)
             {
                 Text caption = ScreenUIFactory.CreateText(barTransform, label + "Caption", label,
-                    new Vector2(x, 22.0f), new Vector2(230.0f, 30.0f), 20, TextAnchor.MiddleLeft);
+                    new Vector2(x, 32.0f), new Vector2(195.0f, 26.0f), 19, TextAnchor.MiddleLeft);
                 caption.color = SubtleTextColor;
-                statusValues[label] = ScreenUIFactory.CreateText(barTransform, label + "Value", string.Empty,
-                    new Vector2(x, -16.0f), new Vector2(230.0f, 46.0f), 32, TextAnchor.MiddleLeft, true);
-                x += 250.0f;
+                Text value = ScreenUIFactory.CreateText(barTransform, label + "Value", string.Empty,
+                    new Vector2(x, 0.0f), new Vector2(195.0f, 42.0f), 30, TextAnchor.MiddleLeft, true);
+                value.horizontalOverflow = HorizontalWrapMode.Overflow;
+                statusValues[label] = value;
+                Text delta = ScreenUIFactory.CreateText(barTransform, label + "Delta", string.Empty,
+                    new Vector2(x, -34.0f), new Vector2(195.0f, 26.0f), 19, TextAnchor.MiddleLeft, true);
+                delta.horizontalOverflow = HorizontalWrapMode.Overflow;
+                statusDeltas[label] = delta;
+                x += 205.0f;
             }
 
-            Text turnCaption = ScreenUIFactory.CreateText(barTransform, "TurnCaption", "ターン",
-                new Vector2(640.0f, 22.0f), new Vector2(160.0f, 30.0f), 20, TextAnchor.MiddleCenter);
-            turnCaption.color = SubtleTextColor;
+            dateText = ScreenUIFactory.CreateText(barTransform, "TurnCaption", "ターン",
+                new Vector2(640.0f, 22.0f), new Vector2(200.0f, 30.0f), 20, TextAnchor.MiddleCenter);
+            dateText.color = SubtleTextColor;
             turnText = ScreenUIFactory.CreateText(barTransform, "TurnValue", string.Empty,
                 new Vector2(640.0f, -16.0f), new Vector2(160.0f, 46.0f), 36, TextAnchor.MiddleCenter, true);
 
@@ -111,8 +124,8 @@ namespace TokyoDominion.UI
 
             var entries = new (string Label, UnityEngine.Events.UnityAction Action)[]
             {
-                ("内政", () => ShowComingSoon("内政")),
-                ("経済", () => ShowComingSoon("経済")),
+                ("内政", () => ShowPolicies(PolicyCategory.Domestic)),
+                ("経済", () => ShowPolicies(PolicyCategory.Economic)),
                 ("外交", () => ShowComingSoon("外交")),
                 ("軍事", () => ShowComingSoon("軍事")),
                 ("マップ", ShowMap),
@@ -129,17 +142,22 @@ namespace TokyoDominion.UI
             }
 
             noticeText = ScreenUIFactory.CreateText(menu.transform, "MenuNotice", string.Empty,
-                new Vector2(0.0f, -ContentHeight * 0.5f + 90.0f), new Vector2(MenuWidth - 24.0f, 150.0f), 20,
+                new Vector2(0.0f, -ContentHeight * 0.5f + 110.0f), new Vector2(MenuWidth - 24.0f, 190.0f), 20,
                 TextAnchor.LowerCenter);
             noticeText.color = SubtleTextColor;
         }
 
-        private void BuildMap(Transform parent, GameManager gameManager, MunicipalityData player)
+        private static void GetCenterArea(out Vector2 position, out Vector2 size)
         {
             float left = -ReferenceWidth * 0.5f + Margin * 2.0f + MenuWidth;
             float right = ReferenceWidth * 0.5f - Margin * 2.0f - PanelWidth;
-            var position = new Vector2((left + right) * 0.5f, ContentCenterY);
-            var size = new Vector2(right - left, ContentHeight);
+            position = new Vector2((left + right) * 0.5f, ContentCenterY);
+            size = new Vector2(right - left, ContentHeight);
+        }
+
+        private void BuildMap(Transform parent, GameManager gameManager, MunicipalityData player)
+        {
+            GetCenterArea(out Vector2 position, out Vector2 size);
 
             if (gameManager.MapShapes == null || gameManager.MapShapes.Count == 0)
             {
@@ -152,6 +170,14 @@ namespace TokyoDominion.UI
             mapView.MunicipalitySelected += ShowMunicipality;
             mapView.ShowRelations(player.Id, gameManager.Adjacency);
             mapView.FocusOn(player.Id);
+        }
+
+        private void BuildPolicyPanel(Transform parent)
+        {
+            GetCenterArea(out Vector2 position, out Vector2 size);
+            policyPanel = PolicyPanelView.Create(parent, position, size);
+            policyPanel.PolicyExecuted += OnPolicyExecuted;
+            policyPanel.Hide();
         }
 
         private void BuildDetailPanel(Transform parent)
@@ -199,7 +225,9 @@ namespace TokyoDominion.UI
                 string capturedLabel = label;
                 Button button = ScreenUIFactory.CreateButton(panelTransform, label,
                     new Vector2(actionX, bottom + 60.0f), new Vector2(actionWidth, 76.0f),
-                    () => ShowComingSoon(capturedLabel), 24);
+                    capturedLabel == "政策実行"
+                        ? (UnityEngine.Events.UnityAction)OpenPolicyFromDetail
+                        : () => ShowComingSoon(capturedLabel), 24);
                 ((Image)button.targetGraphic).color = color;
                 actionX += actionWidth + 10.0f;
             }
@@ -238,7 +266,59 @@ namespace TokyoDominion.UI
         {
             SelectMenu("マップ");
             noticeText.text = string.Empty;
-            mapView?.ShowWholeMainland();
+            policyPanel?.Hide();
+            if (mapView != null)
+            {
+                mapView.gameObject.SetActive(true);
+                mapView.ShowWholeMainland();
+            }
+        }
+
+        private void ShowPolicies(PolicyCategory category)
+        {
+            GameManager gameManager = GameManager.Instance;
+            if (gameManager == null || gameManager.Economy == null || policyPanel == null)
+            {
+                return;
+            }
+
+            SelectMenu(EconomyFormat.GetCategoryLabel(category));
+            noticeText.text = string.Empty;
+            if (mapView != null)
+            {
+                mapView.gameObject.SetActive(false);
+            }
+
+            policyPanel.Show(gameManager.Economy, category);
+        }
+
+        private void OpenPolicyFromDetail()
+        {
+            GameManager gameManager = GameManager.Instance;
+            if (gameManager == null)
+            {
+                return;
+            }
+
+            if (shownMunicipalityId != null && shownMunicipalityId != gameManager.PlayerMunicipalityId)
+            {
+                noticeText.text = "政策は自分の\n自治体でのみ\n実行できます";
+                return;
+            }
+
+            ShowPolicies(PolicyCategory.Domestic);
+        }
+
+        private void OnPolicyExecuted(PolicyResult result)
+        {
+            GameManager gameManager = GameManager.Instance;
+            if (gameManager == null)
+            {
+                return;
+            }
+
+            UpdateStatusBar(gameManager);
+            ShowMunicipality(shownMunicipalityId);
         }
 
         private void ShowComingSoon(string feature)
@@ -270,7 +350,24 @@ namespace TokyoDominion.UI
                 return;
             }
 
-            UpdateStatusBar(gameManager, null);
+            UpdateStatusBar(gameManager);
+            ShowTurnReport(gameManager.Economy.LastReport);
+            policyPanel?.Refresh();
+            ShowMunicipality(shownMunicipalityId);
+        }
+
+        private void ShowTurnReport(TurnReport report)
+        {
+            if (report == null)
+            {
+                return;
+            }
+
+            Color populationColor = report.PopulationChange >= 0 ? EconomyFormat.GainColor : EconomyFormat.LossColor;
+            noticeText.text =
+                $"<b>{EconomyBalance.FormatTurnDate(report.NewTurn)}になりました</b>\n" +
+                $"税収 {EconomyFormat.Colored(EconomyFormat.SignedMoney(report.Income), EconomyFormat.GainColor)}\n" +
+                $"人口 {EconomyFormat.Colored(EconomyFormat.SignedPeople(report.PopulationChange), populationColor)}";
         }
 
         private void ShowPlayerMunicipality()
@@ -298,27 +395,53 @@ namespace TokyoDominion.UI
             }
         }
 
-        private void UpdateStatusBar(GameManager gameManager, MunicipalityData player)
+        private void UpdateStatusBar(GameManager gameManager)
         {
-            if (player == null && !gameManager.TryGetPlayerMunicipality(out player))
+            EconomySystem economy = gameManager.Economy;
+            if (economy == null)
             {
-                Debug.LogError("Player municipality could not be found.");
+                Debug.LogError("The economy has not been set up for this game.");
                 return;
             }
 
+            MunicipalityState player = economy.Player;
+            MunicipalitySnapshot before = economy.DeltaBase;
             turnText.text = gameManager.CurrentTurn.ToString();
-            statusValues["人口"].text = FormatPopulation(player.Population);
-            statusValues["資金"].text = player.Finance.ToString("N0");
-            statusValues["治安"].text = player.Security.ToString("0");
-            statusValues["安定"].text = player.Stability.ToString("0");
+            dateText.text = $"ターン　{EconomyBalance.FormatTurnDate(gameManager.CurrentTurn)}";
+
+            int people = player.Population - before.Population;
+            SetStatus("人口", EconomyFormat.Population(player.Population),
+                EconomyFormat.Delta(EconomyFormat.SignedPeople(people), people, 1.0f));
+            float money = player.Treasury - before.Treasury;
+            SetStatus("資金", EconomyFormat.Money(player.Treasury),
+                EconomyFormat.Delta(EconomyFormat.SignedMoney(money), money, 0.05f));
+            SetRatingStatus("経済", player.Economy, before.Economy);
+            SetRatingStatus("治安", player.Security, before.Security);
+            SetRatingStatus("安定", player.Stability, before.Stability);
+        }
+
+        private void SetStatus(string label, string value, string delta)
+        {
+            statusValues[label].text = value;
+            statusDeltas[label].text = delta;
+        }
+
+        private void SetRatingStatus(string label, float value, float before)
+        {
+            float change = value - before;
+            SetStatus(label, $"{value:0.0}",
+                EconomyFormat.Delta(EconomyFormat.SignedRating(change), change, 0.05f));
         }
 
         private void ShowMunicipality(string municipalityId)
         {
             GameManager gameManager = GameManager.Instance;
             MunicipalityData municipality = null;
+            MunicipalityState state = null;
+            shownMunicipalityId = municipalityId;
             if (gameManager == null || municipalityId == null ||
-                !gameManager.Municipalities.TryGetById(municipalityId, out municipality))
+                !gameManager.Municipalities.TryGetById(municipalityId, out municipality) ||
+                gameManager.Economy == null || !gameManager.Economy.TryGetState(municipalityId, out state))
             {
                 selectedNameText.text = "未選択";
                 badgeText.text = string.Empty;
@@ -331,26 +454,22 @@ namespace TokyoDominion.UI
             selectedNameText.text = municipality.Name;
             badgeText.text = DescribeRelation(gameManager, municipality.Id);
             statsLeftText.text =
-                $"人口　　{FormatPopulation(municipality.Population)}\n" +
-                $"資金　　{municipality.Finance:N0}\n" +
-                $"経済　　{municipality.Economy:0}\n" +
-                $"産業　　{municipality.Industry:0}";
+                $"人口　　{EconomyFormat.Population(state.Population)}\n" +
+                $"資金　　{EconomyFormat.Money(state.Treasury)}\n" +
+                $"予算　　{EconomyFormat.Money(state.Revenue)}\n" +
+                $"経済　　{state.Economy:0}\n" +
+                $"産業　　{state.Industry:0}";
             statsRightText.text =
-                $"インフラ {municipality.Infrastructure:0}\n" +
-                $"治安　　{municipality.Security:0}\n" +
-                $"軍事　　{municipality.Military:0}\n" +
-                $"外交　　{municipality.Diplomacy:0}\n" +
-                $"安定　　{municipality.Stability:0}";
+                $"インフラ {state.Infrastructure:0}\n" +
+                $"治安　　{state.Security:0}\n" +
+                $"軍事　　{state.Military:0}\n" +
+                $"外交　　{state.Diplomacy:0}\n" +
+                $"安定　　{state.Stability:0}";
             detailText.text =
                 $"{MunicipalityLabels.GetRegionLabel(municipality.Region)}の{MunicipalityLabels.GetTypeLabel(municipality.Type)}・" +
-                $"人口 {municipality.Population:N0}人\n" +
+                $"人口 {state.Population:N0}人・毎ターン税収 {EconomyFormat.Money(EconomyBalance.MonthlyIncome(state))}\n" +
                 DescribeSeaRoute(gameManager, municipality.Id) +
                 DescribeNeighbors(gameManager, municipality.Id);
-        }
-
-        private static string FormatPopulation(int population)
-        {
-            return population >= 10000 ? $"{population / 10000.0f:0.0}万人" : $"{population:N0}人";
         }
 
         private static string DescribeRelation(GameManager gameManager, string municipalityId)
