@@ -9,10 +9,12 @@ namespace TokyoDominion.Municipality
     {
         [SerializeField] private string populationAsOf;
         [SerializeField] private string populationSource;
+        [SerializeField] private string statsSource;
         [SerializeField] private List<MunicipalityData> municipalities;
 
         public string PopulationAsOf => populationAsOf;
         public string PopulationSource => populationSource;
+        public string StatsSource => statsSource;
         public List<MunicipalityData> Municipalities => municipalities;
     }
 
@@ -26,6 +28,7 @@ namespace TokyoDominion.Municipality
         public int Count => municipalities.Count;
         public string PopulationAsOf { get; private set; }
         public string PopulationSource { get; private set; }
+        public string StatsSource { get; private set; }
 
         public bool LoadFromJson(string json, out string error)
         {
@@ -103,6 +106,7 @@ namespace TokyoDominion.Municipality
 
             PopulationAsOf = catalog.PopulationAsOf;
             PopulationSource = catalog.PopulationSource;
+            StatsSource = catalog.StatsSource;
             error = null;
             return true;
         }
