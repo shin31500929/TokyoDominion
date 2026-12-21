@@ -19,10 +19,20 @@ namespace TokyoDominion.Map
         private Color outlineColor = Color.black;
         private float outlineWidth = 1.0f;
 
+        // Effects for the invasion animation, drawn over the style above.
+        private Color flashColor = Color.white;
+        private float flashAmount;
+        private bool isRevealing;
+        private Color previousFill;
+        private Vector2 revealCenter;
+        private float revealRadius;
+        private float revealEdge;
+
         public event Action<string> Clicked;
 
         public MunicipalityShape Shape => shape;
         public string MunicipalityId => shape?.Id;
+        public Color FillColor => fillColor;
 
         /// <summary>
         /// Places the shape so that <paramref name="center"/> (map km) sits at this rect's pivot,
@@ -50,6 +60,44 @@ namespace TokyoDominion.Map
             SetVerticesDirty();
         }
 
+        /// <summary>Tints the land towards a colour, 0 (not at all) to 1.</summary>
+        public void SetFlash(Color flash, float amount)
+        {
+            flashColor = flash;
+            flashAmount = Mathf.Clamp01(amount);
+            SetVerticesDirty();
+        }
+
+        /// <summary>
+        /// Shows the fill colour only within a circle, and <paramref name="previous"/> outside it, so
+        /// that a new colour can spread over the land. The circle has a bright edge.
+        /// </summary>
+        /// <param name="center">Centre of the circle in map km.</param>
+        /// <param name="radius">Radius in km.</param>
+        /// <param name="edge">Width of the bright edge in km.</param>
+        public void SetReveal(Color previous, Vector2 center, float radius, float edge)
+        {
+            isRevealing = true;
+            previousFill = previous;
+            revealCenter = center;
+            revealRadius = Mathf.Max(0.0f, radius);
+            revealEdge = Mathf.Max(0.0f, edge);
+            SetVerticesDirty();
+        }
+
+        /// <summary>Ends the flash and the spreading colour, leaving the plain style.</summary>
+        public void ClearEffects()
+        {
+            if (!isRevealing && flashAmount <= 0.0f)
+            {
+                return;
+            }
+
+            isRevealing = false;
+            flashAmount = 0.0f;
+            SetVerticesDirty();
+        }
+
         public Vector2 MapToLocal(Vector2 mapPoint)
         {
             return (mapPoint - mapCenter) * pixelsPerKm;
@@ -69,7 +117,7 @@ namespace TokyoDominion.Map
             }
 
             UIVertex vertex = UIVertex.simpleVert;
-            vertex.color = fillColor;
+            vertex.color = Color.Lerp(isRevealing ? previousFill : fillColor, flashColor, flashAmount);
             int vertexCount = shape.VertexCount;
             for (int index = 0; index < vertexCount; index++)
             {
@@ -81,6 +129,14 @@ namespace TokyoDominion.Map
             for (int index = 0; index + 2 < triangles.Length; index += 3)
             {
                 vh.AddTriangle(triangles[index], triangles[index + 1], triangles[index + 2]);
+            }
+
+            if (isRevealing)
+            {
+                Vector2 center = MapToLocal(revealCenter);
+                ShapeCircleFill.Add(vh, shape, this, center, (revealRadius + revealEdge) * pixelsPerKm,
+                    Color.Lerp(fillColor, Color.white, 0.7f));
+                ShapeCircleFill.Add(vh, shape, this, center, revealRadius * pixelsPerKm, fillColor);
             }
 
             if (outlineWidth <= 0.0f || outlineColor.a <= 0.0f)

@@ -45,6 +45,7 @@ namespace TokyoDominion.UI
         private GameObject systemOverlay;
         private Text systemNoteText;
         private TokyoMapView mapView;
+        private InvasionAnimator invasionAnimator;
         private PolicyPanelView policyPanel;
         private MilitaryPanelView militaryPanel;
         private DiplomacyPanelView diplomacyPanel;
@@ -80,6 +81,10 @@ namespace TokyoDominion.UI
             BuildSystemOverlay(canvas.transform, gameManager);
             BuildResultOverlay(canvas.transform, gameManager);
             BuildRouletteDialog(canvas.transform);
+            if (mapView != null)
+            {
+                invasionAnimator = InvasionAnimator.Create(canvas.transform, mapView);
+            }
 
             UpdateStatusBar(gameManager);
             RefreshOfferBadge(gameManager);
@@ -202,6 +207,7 @@ namespace TokyoDominion.UI
             GetCenterArea(out Vector2 position, out Vector2 size);
             militaryPanel = MilitaryPanelView.Create(parent, position, size);
             militaryPanel.Changed += OnMilitaryChanged;
+            militaryPanel.InvasionFought += PlayPlayerInvasion;
             militaryPanel.Hide();
         }
 
@@ -585,10 +591,55 @@ namespace TokyoDominion.UI
                 return;
             }
 
-            ShowTurnReport(gameManager.Economy.LastReport, gameManager.Military.Diplomacy.Offers.Count);
-            RefreshAll(gameManager);
-            CheckGameOver(gameManager);
-            ShowPendingAssist(gameManager);
+            // The turn's news and values wait until the map has shown how they came about.
+            PlayInvasions(gameManager, gameManager.Military.TurnEndBattles, () =>
+            {
+                ShowTurnReport(gameManager.Economy.LastReport, gameManager.Military.Diplomacy.Offers.Count);
+                RefreshAll(gameManager);
+                CheckGameOver(gameManager);
+                ShowPendingAssist(gameManager);
+            });
+        }
+
+        private void PlayPlayerInvasion(BattleResult battle, System.Action onFinished)
+        {
+            PlayInvasions(GameManager.Instance, new[] { battle }, onFinished);
+        }
+
+        /// <summary>
+        /// Plays invasions on the map, which still shows how things stood before them. A panel that
+        /// covers the map makes way and comes back before <paramref name="onFinished"/>.
+        /// </summary>
+        private void PlayInvasions(GameManager gameManager, IReadOnlyList<BattleResult> battles,
+            System.Action onFinished)
+        {
+            if (invasionAnimator == null || battles.Count == 0)
+            {
+                onFinished();
+                return;
+            }
+
+            var covering = new List<GameObject>();
+            foreach (Component panel in new Component[] { policyPanel, militaryPanel, diplomacyPanel })
+            {
+                if (panel != null && panel.gameObject.activeSelf)
+                {
+                    covering.Add(panel.gameObject);
+                    panel.gameObject.SetActive(false);
+                }
+            }
+
+            mapView.gameObject.SetActive(true);
+            invasionAnimator.Play(gameManager.Military, gameManager.Economy, battles, () =>
+            {
+                foreach (GameObject panel in covering)
+                {
+                    panel.SetActive(true);
+                }
+
+                mapView.gameObject.SetActive(covering.Count == 0);
+                onFinished();
+            });
         }
 
         private void ShowTurnReport(TurnReport report, int offerCount)

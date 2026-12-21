@@ -25,6 +25,9 @@ namespace TokyoDominion.Map
         public float Zoom { get; private set; } = 1.0f;
         public bool IsDragging { get; private set; }
 
+        /// <summary>The point of the content, in content units, at the middle of the view.</summary>
+        public Vector2 ViewCenter => content == null ? Vector2.zero : -content.anchoredPosition / Zoom;
+
         /// <summary>Raised with the new zoom whenever the zoom changes.</summary>
         public event Action<float> ZoomChanged;
 

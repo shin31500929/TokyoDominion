@@ -10,6 +10,29 @@ using UnityEngine.UI;
 
 namespace TokyoDominion.UI
 {
+    /// <summary>What the mainland map shows: the content point in the middle, and the zoom.</summary>
+    internal readonly struct MapCamera
+    {
+        public MapCamera(Vector2 center, float zoom)
+        {
+            Center = center;
+            Zoom = zoom;
+        }
+
+        public Vector2 Center { get; }
+        public float Zoom { get; }
+
+        public bool IsSameAs(MapCamera other)
+        {
+            return Mathf.Approximately(Zoom, other.Zoom) && (Center - other.Center).sqrMagnitude < 1.0f;
+        }
+
+        public static MapCamera Lerp(MapCamera from, MapCamera to, float amount)
+        {
+            return new MapCamera(Vector2.Lerp(from.Center, to.Center, amount), Mathf.Lerp(from.Zoom, to.Zoom, amount));
+        }
+    }
+
     /// <summary>
     /// The map of Tokyo on the game screen: the mainland (wards and Tama) to scale with pan
     /// and zoom, and the 9 island municipalities in a strip below, each at its own scale.
@@ -62,6 +85,11 @@ namespace TokyoDominion.UI
         private const int LabelFontSize = 22;
         private const float FocusShapeSize = 280.0f;
 
+        /// <summary>How much of the map the two sides of a battle fill in the close view.</summary>
+        private const float BattleViewShare = 0.62f;
+        private const float BattleViewDrop = 60.0f;
+        private const float MaxBattleZoom = 5.0f;
+
         private readonly Dictionary<string, MunicipalityShapeGraphic> graphics =
             new Dictionary<string, MunicipalityShapeGraphic>(StringComparer.Ordinal);
         private readonly Dictionary<string, Text> labels = new Dictionary<string, Text>(StringComparer.Ordinal);
@@ -69,6 +97,9 @@ namespace TokyoDominion.UI
         private readonly Dictionary<string, Color> fillColors = new Dictionary<string, Color>(StringComparer.Ordinal);
         /// <summary>Outlines that mark a municipality's standing with the player.</summary>
         private readonly Dictionary<string, Color> standingBorders = new Dictionary<string, Color>(StringComparer.Ordinal);
+
+        /// <summary>The ruling faction of each municipality as the map shows it now.</summary>
+        private readonly Dictionary<string, string> shownOwners = new Dictionary<string, string>(StringComparer.Ordinal);
 
         private MunicipalityMapShapes shapes;
         private MunicipalityManager municipalities;
@@ -105,6 +136,7 @@ namespace TokyoDominion.UI
             playerId = economy.Player.Id;
             fillColors.Clear();
             standingBorders.Clear();
+            shownOwners.Clear();
             foreach (MunicipalityShape shape in shapes.AllShapes)
             {
                 if (!economy.TryGetState(shape.Id, out MunicipalityState state))
@@ -112,6 +144,7 @@ namespace TokyoDominion.UI
                     continue;
                 }
 
+                shownOwners[shape.Id] = state.OwnerId;
                 fillColors[shape.Id] = GetFactionColor(military, military.GetOwner(state));
                 PactKind pact = military.Diplomacy.GetPact(military.PlayerFaction.Id, state.OwnerId);
                 if (pact != PactKind.None)
@@ -129,19 +162,95 @@ namespace TokyoDominion.UI
 
         public static Color GetFactionColor(MilitarySystem military, Faction faction)
         {
-            if (faction == null)
-            {
-                return OtherColor;
-            }
-
-            if (faction.IsPlayer)
-            {
-                return PlayerColor;
-            }
-
-            return military.CountTerritories(faction.Id) >= 2
-                ? FactionPalette[faction.Index % FactionPalette.Length]
+            return faction != null && (faction.IsPlayer || military.CountTerritories(faction.Id) >= 2)
+                ? GetArmyColor(faction)
                 : OtherColor;
+        }
+
+        /// <summary>
+        /// The faction's own colour, however few territories it has: its troops have to stand out
+        /// even while its land is still slate.
+        /// </summary>
+        public static Color GetArmyColor(Faction faction)
+        {
+            return faction.IsPlayer ? PlayerColor : FactionPalette[faction.Index % FactionPalette.Length];
+        }
+
+        // ----- For the invasion animation -----
+
+        /// <summary>Hands one municipality to a new ruler on the map only, as a step of a replay.</summary>
+        internal void ShowConquest(MilitarySystem military, string municipalityId, string newOwnerId)
+        {
+            shownOwners[municipalityId] = newOwnerId;
+            standingBorders.Remove(municipalityId);
+
+            // One conquest can also change the colour of both factions' other land, which depends on
+            // how many territories they have at this point of the replay.
+            var counts = new Dictionary<string, int>(StringComparer.Ordinal);
+            foreach (string ownerId in shownOwners.Values)
+            {
+                counts.TryGetValue(ownerId, out int count);
+                counts[ownerId] = count + 1;
+            }
+
+            foreach (KeyValuePair<string, string> entry in shownOwners)
+            {
+                fillColors[entry.Key] = military.TryGetFaction(entry.Value, out Faction faction) &&
+                                        (faction.IsPlayer || counts[entry.Value] >= 2)
+                    ? GetArmyColor(faction)
+                    : OtherColor;
+            }
+
+            RefreshStyles();
+        }
+
+        internal bool TryGetGraphic(string municipalityId, out MunicipalityShapeGraphic graphic)
+        {
+            return graphics.TryGetValue(municipalityId, out graphic);
+        }
+
+        /// <summary>Where a municipality is on screen now, in this view's own units.</summary>
+        internal Vector2 GetPosition(string municipalityId)
+        {
+            MunicipalityShapeGraphic graphic = graphics[municipalityId];
+            Vector2 point = graphic.MapToLocal(graphic.Shape.IsMainland
+                ? graphic.Shape.LabelPoint
+                : graphic.Shape.Bounds.Center);
+            return transform.InverseTransformPoint(graphic.transform.TransformPoint(point));
+        }
+
+        internal MapCamera CurrentCamera
+        {
+            get => new MapCamera(panZoom.ViewCenter, panZoom.Zoom);
+            set => panZoom.SetView(value.Center, value.Zoom);
+        }
+
+        internal MapCamera WholeMainlandCamera => new MapCamera(Vector2.zero, panZoom.MinZoom);
+
+        /// <summary>
+        /// A close view of two mainland municipalities. An island has its own frame below the
+        /// mainland, so a battle there is shown with the whole map.
+        /// </summary>
+        internal MapCamera GetCameraFor(string firstId, string secondId)
+        {
+            MunicipalityShape first = graphics[firstId].Shape;
+            MunicipalityShape second = graphics[secondId].Shape;
+            if (!first.IsMainland || !second.IsMainland)
+            {
+                return WholeMainlandCamera;
+            }
+
+            var min = new Vector2(Mathf.Min(first.Bounds.XMin, second.Bounds.XMin),
+                Mathf.Min(first.Bounds.YMin, second.Bounds.YMin));
+            var max = new Vector2(Mathf.Max(first.Bounds.XMax, second.Bounds.XMax),
+                Mathf.Max(first.Bounds.YMax, second.Bounds.YMax));
+            Vector2 area = (max - min) * pixelsPerKm;
+            Vector2 viewport = ((RectTransform)panZoom.transform).rect.size * BattleViewShare;
+            float zoom = Mathf.Min(viewport.x / Mathf.Max(1.0f, area.x), viewport.y / Mathf.Max(1.0f, area.y));
+            zoom = Mathf.Clamp(zoom, panZoom.MinZoom, MaxBattleZoom);
+            // A little below the middle, clear of the banner at the top.
+            return new MapCamera(((min + max) * 0.5f - mainlandCenter) * pixelsPerKm +
+                                 new Vector2(0.0f, BattleViewDrop / zoom), zoom);
         }
 
         public void Select(string municipalityId)
