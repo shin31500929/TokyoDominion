@@ -1,0 +1,979 @@
+{
+  "landSource": "国土数値情報 行政区域データ（国土交通省）2025年1月1日時点の境界から算出",
+  "seaSource": "東海汽船・伊豆諸島開発・小笠原海運の定期旅客航路（東京都 GO TOKYO 2026年5月時点）",
+  "links": [
+    {
+      "a": "tokyo_chiyoda",
+      "b": "tokyo_chuo",
+      "kind": "land",
+      "boundaryMeters": 4484,
+      "route": ""
+    },
+    {
+      "a": "tokyo_chiyoda",
+      "b": "tokyo_minato",
+      "kind": "land",
+      "boundaryMeters": 3285,
+      "route": ""
+    },
+    {
+      "a": "tokyo_chiyoda",
+      "b": "tokyo_shinjuku",
+      "kind": "land",
+      "boundaryMeters": 3015,
+      "route": ""
+    },
+    {
+      "a": "tokyo_chiyoda",
+      "b": "tokyo_bunkyo",
+      "kind": "land",
+      "boundaryMeters": 3209,
+      "route": ""
+    },
+    {
+      "a": "tokyo_chiyoda",
+      "b": "tokyo_taito",
+      "kind": "land",
+      "boundaryMeters": 2023,
+      "route": ""
+    },
+    {
+      "a": "tokyo_chuo",
+      "b": "tokyo_minato",
+      "kind": "land",
+      "boundaryMeters": 1950,
+      "route": ""
+    },
+    {
+      "a": "tokyo_chuo",
+      "b": "tokyo_taito",
+      "kind": "land",
+      "boundaryMeters": 614,
+      "route": ""
+    },
+    {
+      "a": "tokyo_chuo",
+      "b": "tokyo_sumida",
+      "kind": "land",
+      "boundaryMeters": 640,
+      "route": ""
+    },
+    {
+      "a": "tokyo_chuo",
+      "b": "tokyo_koto",
+      "kind": "land",
+      "boundaryMeters": 3876,
+      "route": ""
+    },
+    {
+      "a": "tokyo_minato",
+      "b": "tokyo_shinjuku",
+      "kind": "land",
+      "boundaryMeters": 2544,
+      "route": ""
+    },
+    {
+      "a": "tokyo_minato",
+      "b": "tokyo_koto",
+      "kind": "land",
+      "boundaryMeters": 1224,
+      "route": ""
+    },
+    {
+      "a": "tokyo_minato",
+      "b": "tokyo_shinagawa",
+      "kind": "land",
+      "boundaryMeters": 7077,
+      "route": ""
+    },
+    {
+      "a": "tokyo_minato",
+      "b": "tokyo_shibuya",
+      "kind": "land",
+      "boundaryMeters": 5425,
+      "route": ""
+    },
+    {
+      "a": "tokyo_shinjuku",
+      "b": "tokyo_bunkyo",
+      "kind": "land",
+      "boundaryMeters": 3145,
+      "route": ""
+    },
+    {
+      "a": "tokyo_shinjuku",
+      "b": "tokyo_shibuya",
+      "kind": "land",
+      "boundaryMeters": 6177,
+      "route": ""
+    },
+    {
+      "a": "tokyo_shinjuku",
+      "b": "tokyo_nakano",
+      "kind": "land",
+      "boundaryMeters": 7387,
+      "route": ""
+    },
+    {
+      "a": "tokyo_shinjuku",
+      "b": "tokyo_toshima",
+      "kind": "land",
+      "boundaryMeters": 6221,
+      "route": ""
+    },
+    {
+      "a": "tokyo_bunkyo",
+      "b": "tokyo_taito",
+      "kind": "land",
+      "boundaryMeters": 5031,
+      "route": ""
+    },
+    {
+      "a": "tokyo_bunkyo",
+      "b": "tokyo_toshima",
+      "kind": "land",
+      "boundaryMeters": 7398,
+      "route": ""
+    },
+    {
+      "a": "tokyo_bunkyo",
+      "b": "tokyo_kita",
+      "kind": "land",
+      "boundaryMeters": 898,
+      "route": ""
+    },
+    {
+      "a": "tokyo_bunkyo",
+      "b": "tokyo_arakawa",
+      "kind": "land",
+      "boundaryMeters": 243,
+      "route": ""
+    },
+    {
+      "a": "tokyo_taito",
+      "b": "tokyo_sumida",
+      "kind": "land",
+      "boundaryMeters": 4252,
+      "route": ""
+    },
+    {
+      "a": "tokyo_taito",
+      "b": "tokyo_arakawa",
+      "kind": "land",
+      "boundaryMeters": 5285,
+      "route": ""
+    },
+    {
+      "a": "tokyo_sumida",
+      "b": "tokyo_koto",
+      "kind": "land",
+      "boundaryMeters": 7235,
+      "route": ""
+    },
+    {
+      "a": "tokyo_sumida",
+      "b": "tokyo_arakawa",
+      "kind": "land",
+      "boundaryMeters": 1296,
+      "route": ""
+    },
+    {
+      "a": "tokyo_sumida",
+      "b": "tokyo_adachi",
+      "kind": "land",
+      "boundaryMeters": 764,
+      "route": ""
+    },
+    {
+      "a": "tokyo_sumida",
+      "b": "tokyo_katsushika",
+      "kind": "land",
+      "boundaryMeters": 3340,
+      "route": ""
+    },
+    {
+      "a": "tokyo_sumida",
+      "b": "tokyo_edogawa",
+      "kind": "land",
+      "boundaryMeters": 2963,
+      "route": ""
+    },
+    {
+      "a": "tokyo_koto",
+      "b": "tokyo_shinagawa",
+      "kind": "land",
+      "boundaryMeters": 390,
+      "route": ""
+    },
+    {
+      "a": "tokyo_koto",
+      "b": "tokyo_ota",
+      "kind": "land",
+      "boundaryMeters": 1085,
+      "route": ""
+    },
+    {
+      "a": "tokyo_koto",
+      "b": "tokyo_edogawa",
+      "kind": "land",
+      "boundaryMeters": 5884,
+      "route": ""
+    },
+    {
+      "a": "tokyo_shinagawa",
+      "b": "tokyo_meguro",
+      "kind": "land",
+      "boundaryMeters": 6432,
+      "route": ""
+    },
+    {
+      "a": "tokyo_shinagawa",
+      "b": "tokyo_ota",
+      "kind": "land",
+      "boundaryMeters": 10921,
+      "route": ""
+    },
+    {
+      "a": "tokyo_shinagawa",
+      "b": "tokyo_shibuya",
+      "kind": "land",
+      "boundaryMeters": 148,
+      "route": ""
+    },
+    {
+      "a": "tokyo_meguro",
+      "b": "tokyo_ota",
+      "kind": "land",
+      "boundaryMeters": 3205,
+      "route": ""
+    },
+    {
+      "a": "tokyo_meguro",
+      "b": "tokyo_setagaya",
+      "kind": "land",
+      "boundaryMeters": 12304,
+      "route": ""
+    },
+    {
+      "a": "tokyo_meguro",
+      "b": "tokyo_shibuya",
+      "kind": "land",
+      "boundaryMeters": 5125,
+      "route": ""
+    },
+    {
+      "a": "tokyo_ota",
+      "b": "tokyo_setagaya",
+      "kind": "land",
+      "boundaryMeters": 5791,
+      "route": ""
+    },
+    {
+      "a": "tokyo_setagaya",
+      "b": "tokyo_shibuya",
+      "kind": "land",
+      "boundaryMeters": 2098,
+      "route": ""
+    },
+    {
+      "a": "tokyo_setagaya",
+      "b": "tokyo_suginami",
+      "kind": "land",
+      "boundaryMeters": 9897,
+      "route": ""
+    },
+    {
+      "a": "tokyo_setagaya",
+      "b": "tokyo_mitaka",
+      "kind": "land",
+      "boundaryMeters": 4464,
+      "route": ""
+    },
+    {
+      "a": "tokyo_setagaya",
+      "b": "tokyo_chofu",
+      "kind": "land",
+      "boundaryMeters": 3782,
+      "route": ""
+    },
+    {
+      "a": "tokyo_setagaya",
+      "b": "tokyo_komae",
+      "kind": "land",
+      "boundaryMeters": 4308,
+      "route": ""
+    },
+    {
+      "a": "tokyo_shibuya",
+      "b": "tokyo_nakano",
+      "kind": "land",
+      "boundaryMeters": 2564,
+      "route": ""
+    },
+    {
+      "a": "tokyo_shibuya",
+      "b": "tokyo_suginami",
+      "kind": "land",
+      "boundaryMeters": 599,
+      "route": ""
+    },
+    {
+      "a": "tokyo_nakano",
+      "b": "tokyo_suginami",
+      "kind": "land",
+      "boundaryMeters": 10748,
+      "route": ""
+    },
+    {
+      "a": "tokyo_nakano",
+      "b": "tokyo_toshima",
+      "kind": "land",
+      "boundaryMeters": 156,
+      "route": ""
+    },
+    {
+      "a": "tokyo_nakano",
+      "b": "tokyo_nerima",
+      "kind": "land",
+      "boundaryMeters": 6921,
+      "route": ""
+    },
+    {
+      "a": "tokyo_suginami",
+      "b": "tokyo_nerima",
+      "kind": "land",
+      "boundaryMeters": 5095,
+      "route": ""
+    },
+    {
+      "a": "tokyo_suginami",
+      "b": "tokyo_musashino",
+      "kind": "land",
+      "boundaryMeters": 2796,
+      "route": ""
+    },
+    {
+      "a": "tokyo_suginami",
+      "b": "tokyo_mitaka",
+      "kind": "land",
+      "boundaryMeters": 2081,
+      "route": ""
+    },
+    {
+      "a": "tokyo_toshima",
+      "b": "tokyo_kita",
+      "kind": "land",
+      "boundaryMeters": 5073,
+      "route": ""
+    },
+    {
+      "a": "tokyo_toshima",
+      "b": "tokyo_itabashi",
+      "kind": "land",
+      "boundaryMeters": 5123,
+      "route": ""
+    },
+    {
+      "a": "tokyo_toshima",
+      "b": "tokyo_nerima",
+      "kind": "land",
+      "boundaryMeters": 1108,
+      "route": ""
+    },
+    {
+      "a": "tokyo_kita",
+      "b": "tokyo_arakawa",
+      "kind": "land",
+      "boundaryMeters": 5815,
+      "route": ""
+    },
+    {
+      "a": "tokyo_kita",
+      "b": "tokyo_itabashi",
+      "kind": "land",
+      "boundaryMeters": 8528,
+      "route": ""
+    },
+    {
+      "a": "tokyo_kita",
+      "b": "tokyo_adachi",
+      "kind": "land",
+      "boundaryMeters": 6207,
+      "route": ""
+    },
+    {
+      "a": "tokyo_arakawa",
+      "b": "tokyo_adachi",
+      "kind": "land",
+      "boundaryMeters": 6670,
+      "route": ""
+    },
+    {
+      "a": "tokyo_itabashi",
+      "b": "tokyo_nerima",
+      "kind": "land",
+      "boundaryMeters": 9660,
+      "route": ""
+    },
+    {
+      "a": "tokyo_nerima",
+      "b": "tokyo_musashino",
+      "kind": "land",
+      "boundaryMeters": 2227,
+      "route": ""
+    },
+    {
+      "a": "tokyo_nerima",
+      "b": "tokyo_nishitokyo",
+      "kind": "land",
+      "boundaryMeters": 5276,
+      "route": ""
+    },
+    {
+      "a": "tokyo_adachi",
+      "b": "tokyo_katsushika",
+      "kind": "land",
+      "boundaryMeters": 13202,
+      "route": ""
+    },
+    {
+      "a": "tokyo_katsushika",
+      "b": "tokyo_edogawa",
+      "kind": "land",
+      "boundaryMeters": 10600,
+      "route": ""
+    },
+    {
+      "a": "tokyo_hachioji",
+      "b": "tokyo_akishima",
+      "kind": "land",
+      "boundaryMeters": 5975,
+      "route": ""
+    },
+    {
+      "a": "tokyo_hachioji",
+      "b": "tokyo_machida",
+      "kind": "land",
+      "boundaryMeters": 20637,
+      "route": ""
+    },
+    {
+      "a": "tokyo_hachioji",
+      "b": "tokyo_hino",
+      "kind": "land",
+      "boundaryMeters": 13839,
+      "route": ""
+    },
+    {
+      "a": "tokyo_hachioji",
+      "b": "tokyo_fussa",
+      "kind": "land",
+      "boundaryMeters": 268,
+      "route": ""
+    },
+    {
+      "a": "tokyo_hachioji",
+      "b": "tokyo_tama",
+      "kind": "land",
+      "boundaryMeters": 7571,
+      "route": ""
+    },
+    {
+      "a": "tokyo_hachioji",
+      "b": "tokyo_akiruno",
+      "kind": "land",
+      "boundaryMeters": 21420,
+      "route": ""
+    },
+    {
+      "a": "tokyo_hachioji",
+      "b": "tokyo_hinohara",
+      "kind": "land",
+      "boundaryMeters": 2695,
+      "route": ""
+    },
+    {
+      "a": "tokyo_tachikawa",
+      "b": "tokyo_akishima",
+      "kind": "land",
+      "boundaryMeters": 9709,
+      "route": ""
+    },
+    {
+      "a": "tokyo_tachikawa",
+      "b": "tokyo_kodaira",
+      "kind": "land",
+      "boundaryMeters": 2699,
+      "route": ""
+    },
+    {
+      "a": "tokyo_tachikawa",
+      "b": "tokyo_hino",
+      "kind": "land",
+      "boundaryMeters": 3105,
+      "route": ""
+    },
+    {
+      "a": "tokyo_tachikawa",
+      "b": "tokyo_kokubunji",
+      "kind": "land",
+      "boundaryMeters": 7224,
+      "route": ""
+    },
+    {
+      "a": "tokyo_tachikawa",
+      "b": "tokyo_kunitachi",
+      "kind": "land",
+      "boundaryMeters": 4986,
+      "route": ""
+    },
+    {
+      "a": "tokyo_tachikawa",
+      "b": "tokyo_fussa",
+      "kind": "land",
+      "boundaryMeters": 2298,
+      "route": ""
+    },
+    {
+      "a": "tokyo_tachikawa",
+      "b": "tokyo_higashiyamato",
+      "kind": "land",
+      "boundaryMeters": 1334,
+      "route": ""
+    },
+    {
+      "a": "tokyo_tachikawa",
+      "b": "tokyo_musashimurayama",
+      "kind": "land",
+      "boundaryMeters": 9609,
+      "route": ""
+    },
+    {
+      "a": "tokyo_musashino",
+      "b": "tokyo_mitaka",
+      "kind": "land",
+      "boundaryMeters": 7611,
+      "route": ""
+    },
+    {
+      "a": "tokyo_musashino",
+      "b": "tokyo_koganei",
+      "kind": "land",
+      "boundaryMeters": 2749,
+      "route": ""
+    },
+    {
+      "a": "tokyo_musashino",
+      "b": "tokyo_nishitokyo",
+      "kind": "land",
+      "boundaryMeters": 4629,
+      "route": ""
+    },
+    {
+      "a": "tokyo_mitaka",
+      "b": "tokyo_chofu",
+      "kind": "land",
+      "boundaryMeters": 17514,
+      "route": ""
+    },
+    {
+      "a": "tokyo_mitaka",
+      "b": "tokyo_koganei",
+      "kind": "land",
+      "boundaryMeters": 2947,
+      "route": ""
+    },
+    {
+      "a": "tokyo_ome",
+      "b": "tokyo_hamura",
+      "kind": "land",
+      "boundaryMeters": 6083,
+      "route": ""
+    },
+    {
+      "a": "tokyo_ome",
+      "b": "tokyo_akiruno",
+      "kind": "land",
+      "boundaryMeters": 8459,
+      "route": ""
+    },
+    {
+      "a": "tokyo_ome",
+      "b": "tokyo_mizuho",
+      "kind": "land",
+      "boundaryMeters": 4647,
+      "route": ""
+    },
+    {
+      "a": "tokyo_ome",
+      "b": "tokyo_hinode",
+      "kind": "land",
+      "boundaryMeters": 11250,
+      "route": ""
+    },
+    {
+      "a": "tokyo_ome",
+      "b": "tokyo_okutama",
+      "kind": "land",
+      "boundaryMeters": 12491,
+      "route": ""
+    },
+    {
+      "a": "tokyo_fuchu",
+      "b": "tokyo_chofu",
+      "kind": "land",
+      "boundaryMeters": 6159,
+      "route": ""
+    },
+    {
+      "a": "tokyo_fuchu",
+      "b": "tokyo_koganei",
+      "kind": "land",
+      "boundaryMeters": 6799,
+      "route": ""
+    },
+    {
+      "a": "tokyo_fuchu",
+      "b": "tokyo_hino",
+      "kind": "land",
+      "boundaryMeters": 1817,
+      "route": ""
+    },
+    {
+      "a": "tokyo_fuchu",
+      "b": "tokyo_kokubunji",
+      "kind": "land",
+      "boundaryMeters": 6023,
+      "route": ""
+    },
+    {
+      "a": "tokyo_fuchu",
+      "b": "tokyo_kunitachi",
+      "kind": "land",
+      "boundaryMeters": 6768,
+      "route": ""
+    },
+    {
+      "a": "tokyo_fuchu",
+      "b": "tokyo_tama",
+      "kind": "land",
+      "boundaryMeters": 3047,
+      "route": ""
+    },
+    {
+      "a": "tokyo_fuchu",
+      "b": "tokyo_inagi",
+      "kind": "land",
+      "boundaryMeters": 4942,
+      "route": ""
+    },
+    {
+      "a": "tokyo_akishima",
+      "b": "tokyo_hino",
+      "kind": "land",
+      "boundaryMeters": 801,
+      "route": ""
+    },
+    {
+      "a": "tokyo_akishima",
+      "b": "tokyo_fussa",
+      "kind": "land",
+      "boundaryMeters": 3227,
+      "route": ""
+    },
+    {
+      "a": "tokyo_chofu",
+      "b": "tokyo_koganei",
+      "kind": "land",
+      "boundaryMeters": 807,
+      "route": ""
+    },
+    {
+      "a": "tokyo_chofu",
+      "b": "tokyo_komae",
+      "kind": "land",
+      "boundaryMeters": 5139,
+      "route": ""
+    },
+    {
+      "a": "tokyo_chofu",
+      "b": "tokyo_inagi",
+      "kind": "land",
+      "boundaryMeters": 575,
+      "route": ""
+    },
+    {
+      "a": "tokyo_machida",
+      "b": "tokyo_tama",
+      "kind": "land",
+      "boundaryMeters": 7359,
+      "route": ""
+    },
+    {
+      "a": "tokyo_koganei",
+      "b": "tokyo_kodaira",
+      "kind": "land",
+      "boundaryMeters": 4390,
+      "route": ""
+    },
+    {
+      "a": "tokyo_koganei",
+      "b": "tokyo_kokubunji",
+      "kind": "land",
+      "boundaryMeters": 2184,
+      "route": ""
+    },
+    {
+      "a": "tokyo_koganei",
+      "b": "tokyo_nishitokyo",
+      "kind": "land",
+      "boundaryMeters": 483,
+      "route": ""
+    },
+    {
+      "a": "tokyo_kodaira",
+      "b": "tokyo_higashimurayama",
+      "kind": "land",
+      "boundaryMeters": 5459,
+      "route": ""
+    },
+    {
+      "a": "tokyo_kodaira",
+      "b": "tokyo_kokubunji",
+      "kind": "land",
+      "boundaryMeters": 5289,
+      "route": ""
+    },
+    {
+      "a": "tokyo_kodaira",
+      "b": "tokyo_higashiyamato",
+      "kind": "land",
+      "boundaryMeters": 2501,
+      "route": ""
+    },
+    {
+      "a": "tokyo_kodaira",
+      "b": "tokyo_higashikurume",
+      "kind": "land",
+      "boundaryMeters": 8694,
+      "route": ""
+    },
+    {
+      "a": "tokyo_kodaira",
+      "b": "tokyo_nishitokyo",
+      "kind": "land",
+      "boundaryMeters": 2104,
+      "route": ""
+    },
+    {
+      "a": "tokyo_hino",
+      "b": "tokyo_kunitachi",
+      "kind": "land",
+      "boundaryMeters": 1756,
+      "route": ""
+    },
+    {
+      "a": "tokyo_hino",
+      "b": "tokyo_tama",
+      "kind": "land",
+      "boundaryMeters": 4392,
+      "route": ""
+    },
+    {
+      "a": "tokyo_higashimurayama",
+      "b": "tokyo_higashiyamato",
+      "kind": "land",
+      "boundaryMeters": 4657,
+      "route": ""
+    },
+    {
+      "a": "tokyo_higashimurayama",
+      "b": "tokyo_kiyose",
+      "kind": "land",
+      "boundaryMeters": 2896,
+      "route": ""
+    },
+    {
+      "a": "tokyo_higashimurayama",
+      "b": "tokyo_higashikurume",
+      "kind": "land",
+      "boundaryMeters": 3638,
+      "route": ""
+    },
+    {
+      "a": "tokyo_kokubunji",
+      "b": "tokyo_kunitachi",
+      "kind": "land",
+      "boundaryMeters": 3288,
+      "route": ""
+    },
+    {
+      "a": "tokyo_fussa",
+      "b": "tokyo_musashimurayama",
+      "kind": "land",
+      "boundaryMeters": 1069,
+      "route": ""
+    },
+    {
+      "a": "tokyo_fussa",
+      "b": "tokyo_hamura",
+      "kind": "land",
+      "boundaryMeters": 4134,
+      "route": ""
+    },
+    {
+      "a": "tokyo_fussa",
+      "b": "tokyo_akiruno",
+      "kind": "land",
+      "boundaryMeters": 4270,
+      "route": ""
+    },
+    {
+      "a": "tokyo_fussa",
+      "b": "tokyo_mizuho",
+      "kind": "land",
+      "boundaryMeters": 2959,
+      "route": ""
+    },
+    {
+      "a": "tokyo_higashiyamato",
+      "b": "tokyo_musashimurayama",
+      "kind": "land",
+      "boundaryMeters": 5532,
+      "route": ""
+    },
+    {
+      "a": "tokyo_kiyose",
+      "b": "tokyo_higashikurume",
+      "kind": "land",
+      "boundaryMeters": 1167,
+      "route": ""
+    },
+    {
+      "a": "tokyo_higashikurume",
+      "b": "tokyo_nishitokyo",
+      "kind": "land",
+      "boundaryMeters": 3932,
+      "route": ""
+    },
+    {
+      "a": "tokyo_musashimurayama",
+      "b": "tokyo_mizuho",
+      "kind": "land",
+      "boundaryMeters": 8716,
+      "route": ""
+    },
+    {
+      "a": "tokyo_tama",
+      "b": "tokyo_inagi",
+      "kind": "land",
+      "boundaryMeters": 3662,
+      "route": ""
+    },
+    {
+      "a": "tokyo_hamura",
+      "b": "tokyo_akiruno",
+      "kind": "land",
+      "boundaryMeters": 1993,
+      "route": ""
+    },
+    {
+      "a": "tokyo_hamura",
+      "b": "tokyo_mizuho",
+      "kind": "land",
+      "boundaryMeters": 5038,
+      "route": ""
+    },
+    {
+      "a": "tokyo_akiruno",
+      "b": "tokyo_hinode",
+      "kind": "land",
+      "boundaryMeters": 19774,
+      "route": ""
+    },
+    {
+      "a": "tokyo_akiruno",
+      "b": "tokyo_hinohara",
+      "kind": "land",
+      "boundaryMeters": 12375,
+      "route": ""
+    },
+    {
+      "a": "tokyo_akiruno",
+      "b": "tokyo_okutama",
+      "kind": "land",
+      "boundaryMeters": 288,
+      "route": ""
+    },
+    {
+      "a": "tokyo_hinohara",
+      "b": "tokyo_okutama",
+      "kind": "land",
+      "boundaryMeters": 15576,
+      "route": ""
+    },
+    {
+      "a": "tokyo_minato",
+      "b": "tokyo_oshima",
+      "kind": "sea",
+      "boundaryMeters": 0,
+      "route": "東海汽船 竹芝〜大島〜利島〜新島・式根島〜神津島"
+    },
+    {
+      "a": "tokyo_oshima",
+      "b": "tokyo_toshima_village",
+      "kind": "sea",
+      "boundaryMeters": 0,
+      "route": "東海汽船 竹芝〜大島〜利島〜新島・式根島〜神津島"
+    },
+    {
+      "a": "tokyo_toshima_village",
+      "b": "tokyo_niijima",
+      "kind": "sea",
+      "boundaryMeters": 0,
+      "route": "東海汽船 竹芝〜大島〜利島〜新島・式根島〜神津島"
+    },
+    {
+      "a": "tokyo_niijima",
+      "b": "tokyo_kozushima",
+      "kind": "sea",
+      "boundaryMeters": 0,
+      "route": "東海汽船 竹芝〜大島〜利島〜新島・式根島〜神津島"
+    },
+    {
+      "a": "tokyo_minato",
+      "b": "tokyo_miyake",
+      "kind": "sea",
+      "boundaryMeters": 0,
+      "route": "東海汽船 竹芝〜三宅島〜御蔵島〜八丈島"
+    },
+    {
+      "a": "tokyo_miyake",
+      "b": "tokyo_mikurashima",
+      "kind": "sea",
+      "boundaryMeters": 0,
+      "route": "東海汽船 竹芝〜三宅島〜御蔵島〜八丈島"
+    },
+    {
+      "a": "tokyo_mikurashima",
+      "b": "tokyo_hachijo",
+      "kind": "sea",
+      "boundaryMeters": 0,
+      "route": "東海汽船 竹芝〜三宅島〜御蔵島〜八丈島"
+    },
+    {
+      "a": "tokyo_hachijo",
+      "b": "tokyo_aogashima",
+      "kind": "sea",
+      "boundaryMeters": 0,
+      "route": "伊豆諸島開発 八丈島〜青ヶ島"
+    },
+    {
+      "a": "tokyo_minato",
+      "b": "tokyo_ogasawara",
+      "kind": "sea",
+      "boundaryMeters": 0,
+      "route": "小笠原海運 竹芝〜父島"
+    }
+  ]
+}
