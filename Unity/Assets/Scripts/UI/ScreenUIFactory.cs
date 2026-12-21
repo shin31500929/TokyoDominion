@@ -9,8 +9,52 @@ namespace TokyoDominion.UI
         private static readonly Color BackgroundColor = new Color(0.055f, 0.075f, 0.12f);
         public static readonly Color PanelColor = new Color(0.09f, 0.13f, 0.20f);
         public static readonly Color AccentColor = new Color(0.20f, 0.68f, 0.78f);
-        private static readonly Color MutedButtonColor = new Color(0.16f, 0.24f, 0.34f);
+        public static readonly Color MutedButtonColor = new Color(0.16f, 0.24f, 0.34f);
         public static readonly Color HighlightColor = new Color(0.93f, 0.62f, 0.20f);
+
+        private const string RegularFontPath = "Fonts/BIZUDPGothic-Regular";
+        private const string BoldFontPath = "Fonts/BIZUDPGothic-Bold";
+        private static Font regularFont;
+        private static Font boldFont;
+        private static Font builtinFont;
+
+        /// <summary>
+        /// The bundled Japanese font (BIZ UDPGothic), or Unity's built-in font if it is missing.
+        /// </summary>
+        public static Font GetFont(bool bold)
+        {
+            if (HasBundledFont(bold))
+            {
+                return bold ? boldFont : regularFont;
+            }
+
+            if (builtinFont == null)
+            {
+                builtinFont = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+            }
+
+            return builtinFont;
+        }
+
+        private static bool HasBundledFont(bool bold)
+        {
+            if (bold)
+            {
+                if (boldFont == null)
+                {
+                    boldFont = Resources.Load<Font>(BoldFontPath);
+                }
+
+                return boldFont != null;
+            }
+
+            if (regularFont == null)
+            {
+                regularFont = Resources.Load<Font>(RegularFontPath);
+            }
+
+            return regularFont != null;
+        }
 
         public static Canvas CreateCanvas(string name)
         {
@@ -22,8 +66,9 @@ namespace TokyoDominion.UI
             CanvasScaler scaler = canvasObject.GetComponent<CanvasScaler>();
             scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
             scaler.referenceResolution = new Vector2(1920.0f, 1080.0f);
-            scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.MatchWidthOrHeight;
-            scaler.matchWidthOrHeight = 0.5f;
+            // Expand keeps the whole 1920x1080 layout on screen at any aspect ratio
+            // (wider screens get side margins, narrower ones get top and bottom margins).
+            scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.Expand;
 
             Image background = canvasObject.AddComponent<Image>();
             background.color = BackgroundColor;
@@ -38,19 +83,20 @@ namespace TokyoDominion.UI
         {
             GameObject textObject = CreateRectObject(name, parent, position, size);
             Text text = textObject.AddComponent<Text>();
-            text.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+            text.font = GetFont(bold);
             text.text = value;
             text.fontSize = fontSize;
             text.alignment = alignment;
             text.color = Color.white;
-            text.fontStyle = bold ? FontStyle.Bold : FontStyle.Normal;
+            // The bundled bold font is drawn as is; only the built-in fallback needs synthetic bold.
+            text.fontStyle = bold && !HasBundledFont(bold) ? FontStyle.Bold : FontStyle.Normal;
             text.horizontalOverflow = HorizontalWrapMode.Wrap;
             text.verticalOverflow = VerticalWrapMode.Overflow;
             return text;
         }
 
         public static Button CreateButton(Transform parent, string label, Vector2 position,
-            Vector2 size, UnityEngine.Events.UnityAction onClick)
+            Vector2 size, UnityEngine.Events.UnityAction onClick, int fontSize = 30)
         {
             GameObject buttonObject = CreateRectObject(label + "Button", parent, position, size);
             Image image = buttonObject.AddComponent<Image>();
@@ -61,7 +107,7 @@ namespace TokyoDominion.UI
             button.onClick.AddListener(onClick);
 
             Text text = CreateText(buttonObject.transform, label + "Label", label, Vector2.zero,
-                size, 30, TextAnchor.MiddleCenter, true);
+                size, fontSize, TextAnchor.MiddleCenter, true);
             text.raycastTarget = false;
             return button;
         }
