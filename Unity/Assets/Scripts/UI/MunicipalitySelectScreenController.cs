@@ -69,11 +69,19 @@ namespace TokyoDominion.UI
             statsText = ScreenUIFactory.CreateText(detailPanel.transform, "SelectedStats", string.Empty,
                 new Vector2(0.0f, 20.0f), new Vector2(560.0f, 420.0f), 28, TextAnchor.UpperLeft);
 
-            string sourceLabel = string.IsNullOrEmpty(municipalities.PopulationSource)
-                ? string.Empty
-                : $"人口: {municipalities.PopulationSource}";
-            ScreenUIFactory.CreateText(detailPanel.transform, "PopulationSource", sourceLabel,
-                new Vector2(0.0f, -230.0f), new Vector2(640.0f, 60.0f), 20, TextAnchor.MiddleCenter);
+            var sourceLines = new List<string>();
+            if (!string.IsNullOrEmpty(municipalities.PopulationSource))
+            {
+                sourceLines.Add($"人口: {municipalities.PopulationSource}");
+            }
+
+            if (!string.IsNullOrEmpty(municipalities.StatsSource))
+            {
+                sourceLines.Add($"能力値: {municipalities.StatsSource}");
+            }
+
+            ScreenUIFactory.CreateText(detailPanel.transform, "DataSources", string.Join("\n", sourceLines),
+                new Vector2(0.0f, -225.0f), new Vector2(660.0f, 70.0f), 18, TextAnchor.MiddleCenter);
 
             startButton = ScreenUIFactory.CreateButton(detailPanel.transform, "この自治体で開始",
                 new Vector2(0.0f, -320.0f), new Vector2(460.0f, 86.0f), StartSelectedGame);
