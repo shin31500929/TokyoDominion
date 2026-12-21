@@ -4,6 +4,7 @@ using System.Text;
 using TokyoDominion.Diplomacy;
 using TokyoDominion.Economy;
 using TokyoDominion.Military;
+using TokyoDominion.Roulette;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -49,6 +50,9 @@ namespace TokyoDominion.UI
 
         /// <summary>Raised after a proposal, an answer or a broken pact.</summary>
         public event Action Changed;
+
+        /// <summary>Raised when the player makes a proposal, to open the roulette window.</summary>
+        internal event Action<RouletteRequest> RouletteRequested;
 
         public static DiplomacyPanelView Create(Transform parent, Vector2 position, Vector2 size)
         {
@@ -428,18 +432,40 @@ namespace TokyoDominion.UI
 
         private void Propose(PactKind pact)
         {
-            if (!diplomacy.TryPropose(selectedId, pact, out bool accepted, out string error))
-            {
-                ShowResult($"実行できません: {error}", EconomyFormat.LossColor);
-                return;
-            }
-
+            string playerId = military.PlayerFaction.Id;
+            string targetId = selectedId;
             string label = DiplomacySystem.GetPactLabel(pact);
-            ShowResult(accepted
-                    ? $"{SelectedName()}が{label}の提案を受け入れました"
-                    : $"{SelectedName()}に{label}の提案を断られました",
-                accepted ? EconomyFormat.GainColor : EconomyFormat.LossColor);
-            AfterAction();
+            RouletteOutcome outcome = null;
+            RouletteRequested?.Invoke(new RouletteRequest
+            {
+                Title = $"{SelectedName()}に{label}を提案",
+                Description = "追加資金で贈り物をすると、受け入れてもらいやすくなります",
+                BoostEffect = $"成功率 +{RouletteBalance.BoostChance * 100.0f:0}%",
+                GetChance = boost => RouletteBalance.BoostedChance(
+                    diplomacy.EstimateAcceptance(playerId, targetId, pact).Chance, boost),
+                GetCost = boost => diplomacy.GetProposalCost(playerId, boost),
+                GetBlocker = boost => diplomacy.GetProposalBlocker(targetId, pact, boost),
+                Execute = boost =>
+                {
+                    if (!diplomacy.TryPropose(targetId, pact, boost, out RouletteRoll roll, out string error))
+                    {
+                        ShowResult($"実行できません: {error}", EconomyFormat.LossColor);
+                        return null;
+                    }
+
+                    string answer = roll.Success
+                        ? $"{SelectedName()}が{label}の提案を受け入れました"
+                        : $"{SelectedName()}に{label}の提案を断られました";
+                    outcome = new RouletteOutcome(roll, roll.Success ? "成功！" : "失敗…", answer);
+                    return outcome;
+                },
+                Finished = () =>
+                {
+                    ShowResult(outcome.Detail,
+                        outcome.Roll.Success ? EconomyFormat.GainColor : EconomyFormat.LossColor);
+                    AfterAction();
+                },
+            });
         }
 
         /// <summary>Breaking a pact cannot be taken back, so the button asks once more.</summary>

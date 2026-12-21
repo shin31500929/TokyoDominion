@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using TokyoDominion.Municipality;
+using TokyoDominion.Roulette;
 
 namespace TokyoDominion.Economy
 {
@@ -77,16 +78,20 @@ namespace TokyoDominion.Economy
 
     public readonly struct PolicyResult
     {
-        public PolicyResult(PolicyDefinition policy, float cost, int populationGain,
+        public PolicyResult(PolicyDefinition policy, RouletteRoll roll, float cost, int populationGain,
             IReadOnlyList<KeyValuePair<PolicyStat, float>> gains)
         {
             Policy = policy;
+            Roll = roll;
             Cost = cost;
             PopulationGain = populationGain;
             Gains = gains;
         }
 
         public PolicyDefinition Policy { get; }
+
+        /// <summary>The roulette that decided it. After a failure the money is gone and nothing is gained.</summary>
+        public RouletteRoll Roll { get; }
         public float Cost { get; }
         public int PopulationGain { get; }
         public IReadOnlyList<KeyValuePair<PolicyStat, float>> Gains { get; }
@@ -139,6 +144,10 @@ namespace TokyoDominion.Economy
         /// without it every municipality keeps its own money.
         /// </summary>
         internal Func<MunicipalityState, MunicipalityState> TreasuryHolder { get; set; }
+
+        /// <summary>The game's dice. The military system shares its own, which are saved with the game.</summary>
+        internal Random Dice { get; set; } = new Random();
+
         public IReadOnlyList<MunicipalityState> AllStates => states;
 
         /// <summary>
@@ -166,13 +175,14 @@ namespace TokyoDominion.Economy
             return Math.Max(0, EconomyBalance.PoliciesPerCategoryPerTurn - used);
         }
 
-        public float GetPolicyCost(PolicyDefinition policy)
+        /// <summary>The policy's cost with <paramref name="boost"/> steps of extra money.</summary>
+        public float GetPolicyCost(PolicyDefinition policy, int boost = 0)
         {
-            return EconomyBalance.PolicyCost(policy, Player);
+            return RouletteBalance.BoostedCost(EconomyBalance.PolicyCost(policy, Player), boost);
         }
 
         /// <summary>Why the player cannot carry out the policy now, or null when they can.</summary>
-        public string GetPolicyBlocker(PolicyDefinition policy)
+        public string GetPolicyBlocker(PolicyDefinition policy, int boost = 0)
         {
             if (policy == null)
             {
@@ -184,7 +194,7 @@ namespace TokyoDominion.Economy
                 return "このターンは実行済み";
             }
 
-            if (Player.Treasury + 0.0001f < GetPolicyCost(policy))
+            if (Player.Treasury + 0.0001f < GetPolicyCost(policy, boost))
             {
                 return "資金が足りません";
             }
@@ -192,28 +202,41 @@ namespace TokyoDominion.Economy
             return null;
         }
 
-        public bool TryExecutePolicy(PolicyDefinition policy, out PolicyResult result, out string error)
+        /// <summary>
+        /// Spins the roulette for a policy. Returns false when it cannot be tried at all; otherwise
+        /// the result tells whether it succeeded. Either way it is paid for and used up this turn.
+        /// </summary>
+        public bool TryExecutePolicy(PolicyDefinition policy, int boost, out PolicyResult result, out string error)
         {
-            error = GetPolicyBlocker(policy);
+            error = GetPolicyBlocker(policy, boost);
             if (error != null)
             {
                 result = default;
                 return false;
             }
 
-            result = ApplyPolicy(Player, policy);
+            result = CarryOutPolicy(Player, policy, boost);
             policiesUsedThisTurn.TryGetValue(policy.Category, out int used);
             policiesUsedThisTurn[policy.Category] = used + 1;
             return true;
         }
 
-        /// <summary>Pays for a policy from the municipality's money and applies it. No checks.</summary>
-        internal PolicyResult ApplyPolicy(MunicipalityState state, PolicyDefinition policy)
+        /// <summary>
+        /// Pays for a policy from the municipality's money and applies it if the roulette allows. No checks.
+        /// </summary>
+        internal PolicyResult CarryOutPolicy(MunicipalityState state, PolicyDefinition policy, int boost)
         {
-            float cost = EconomyBalance.PolicyCost(policy, state);
+            float cost = RouletteBalance.BoostedCost(EconomyBalance.PolicyCost(policy, state), boost);
             state.Treasury = (float)Math.Round(state.Treasury - cost, 1);
 
             var gains = new List<KeyValuePair<PolicyStat, float>>();
+            RouletteRoll roll = RouletteRoll.Spin(Dice,
+                RouletteBalance.BoostedChance(RouletteBalance.PolicyChance, boost));
+            if (!roll.Success)
+            {
+                return new PolicyResult(policy, roll, cost, 0, gains);
+            }
+
             foreach (PolicyEffect effect in policy.Effects)
             {
                 float before = state.GetRating(effect.Stat);
@@ -224,7 +247,7 @@ namespace TokyoDominion.Economy
             int populationBefore = state.Population;
             state.ExactPopulation *= 1.0 + policy.PopulationRate;
             state.Revenue = EconomyBalance.Revenue(state);
-            return new PolicyResult(policy, cost, state.Population - populationBefore, gains);
+            return new PolicyResult(policy, roll, cost, state.Population - populationBefore, gains);
         }
 
         /// <summary>Ends the turn for every municipality and returns what happened to the player.</summary>

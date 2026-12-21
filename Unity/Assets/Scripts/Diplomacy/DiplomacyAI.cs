@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using TokyoDominion.Economy;
 using TokyoDominion.Military;
+using TokyoDominion.Roulette;
 
 namespace TokyoDominion.Diplomacy
 {
@@ -148,7 +149,16 @@ namespace TokyoDominion.Diplomacy
             }
             else
             {
-                diplomacy.Propose(faction.Id, best.Id, pact);
+                // Gifts only from money that is not needed to pay the troops.
+                float reserve = military.GetUpkeep(faction.Id) * MilitaryBalance.AiReserveMonths;
+                int boost = RouletteBalance.MaxBoost;
+                while (boost > 0 && military.GetTreasury(faction.Id) - diplomacy.GetProposalCost(faction.Id, boost) <
+                       reserve * RouletteBalance.AiBoostReserveFactor)
+                {
+                    boost--;
+                }
+
+                diplomacy.Propose(faction.Id, best.Id, pact, boost);
             }
         }
     }

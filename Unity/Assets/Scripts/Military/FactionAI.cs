@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using TokyoDominion.Economy;
 using TokyoDominion.Municipality;
+using TokyoDominion.Roulette;
 
 namespace TokyoDominion.Military
 {
@@ -166,8 +167,7 @@ namespace TokyoDominion.Military
                 foreach (AdjacencyLink link in military.GetEnemyLinks(territory))
                 {
                     if (economy.TryGetState(link.GetOther(territory.Id), out MunicipalityState enemy) &&
-                        MilitaryBalance.AttackStrength(MilitaryBalance.AttackForce(enemy), enemy, link.IsSea) >
-                        defense * 0.8f)
+                        military.GetSortieStrength(enemy, link.IsSea) > defense * 0.8f)
                     {
                         return true;
                     }
@@ -206,7 +206,8 @@ namespace TokyoDominion.Military
 
                 if (best != null)
                 {
-                    economy.ApplyPolicy(capital, best);
+                    float cost = EconomyBalance.PolicyCost(best, capital);
+                    economy.CarryOutPolicy(capital, best, ChooseBoost(capital.Treasury, cost, reserve));
                 }
             }
         }
@@ -229,7 +230,8 @@ namespace TokyoDominion.Military
                     continue;
                 }
 
-                military.TryRecruit(territory, out _, out _);
+                int boost = ChooseBoost(military.GetTreasury(faction.Id), military.GetRecruitCost(territory), reserve);
+                military.TryRecruit(territory, boost, out _, out _, out _);
             }
         }
 
@@ -241,9 +243,23 @@ namespace TokyoDominion.Military
                 float cost = MilitaryBalance.TrainingCost(territory);
                 if (military.GetTreasury(faction.Id) - cost * 2.0f >= reserve)
                 {
-                    military.TryTrain(territory, out _, out _);
+                    int boost = ChooseBoost(military.GetTreasury(faction.Id), cost, reserve);
+                    military.TryTrain(territory, boost, out _, out _, out _);
                 }
             }
+        }
+
+        /// <summary>The most extra money for an action that still leaves a comfortable reserve.</summary>
+        private static int ChooseBoost(float treasury, float cost, float reserve)
+        {
+            int boost = RouletteBalance.MaxBoost;
+            while (boost > 0 && treasury - RouletteBalance.BoostedCost(cost, boost) <
+                   reserve * RouletteBalance.AiBoostReserveFactor)
+            {
+                boost--;
+            }
+
+            return boost;
         }
 
         /// <summary>Attacks the most favourable target if the advantage is clear. True if it attacked.</summary>
@@ -268,8 +284,8 @@ namespace TokyoDominion.Military
                         continue;
                     }
 
-                    float attack = MilitaryBalance.AttackStrength(MilitaryBalance.AttackForce(source), source, link.IsSea);
-                    float ratio = attack / military.GetDefenseStrength(target, source.OwnerId);
+                    float ratio = military.GetSortieStrength(source, link.IsSea) /
+                                  military.GetDefenseStrength(target, source.OwnerId);
                     if (ratio > bestRatio)
                     {
                         bestSource = source;
@@ -280,7 +296,7 @@ namespace TokyoDominion.Military
             }
 
             return bestSource != null && bestRatio >= MilitaryBalance.AiAttackMargin &&
-                   military.TryInvade(bestSource, bestTarget, out _, out _);
+                   military.TryInvade(bestSource, bestTarget, 0, out _, out _);
         }
 
         private static float TroopShare(MunicipalityState territory)

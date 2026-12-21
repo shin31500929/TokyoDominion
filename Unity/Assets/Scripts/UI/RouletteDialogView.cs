@@ -1,0 +1,468 @@
+using System;
+using System.Collections.Generic;
+using TokyoDominion.Military;
+using TokyoDominion.Roulette;
+using UnityEngine;
+using UnityEngine.UI;
+
+namespace TokyoDominion.UI
+{
+    /// <summary>How a roulette ended, for the dialog to show once the wheel has stopped.</summary>
+    internal sealed class RouletteOutcome
+    {
+        public RouletteOutcome(RouletteRoll roll, string headline, string detail)
+        {
+            Roll = roll;
+            Headline = headline;
+            Detail = detail;
+        }
+
+        public RouletteRoll Roll { get; }
+        public string Headline { get; }
+        public string Detail { get; }
+    }
+
+    /// <summary>
+    /// An action the player wants to try. The functions take the number of boost steps (0 to
+    /// <see cref="RouletteBalance.MaxBoost"/>), so the dialog can show what more money would change.
+    /// </summary>
+    internal sealed class RouletteRequest
+    {
+        public string Title { get; set; }
+        public string Description { get; set; }
+
+        /// <summary>What the extra money buys, e.g. "成功率 +10%".</summary>
+        public string BoostEffect { get; set; }
+        public Func<int, float> GetChance { get; set; }
+        public Func<int, float> GetCost { get; set; }
+
+        /// <summary>Why the action cannot be done with this much extra money, or null when it can.</summary>
+        public Func<int, string> GetBlocker { get; set; }
+
+        /// <summary>Carries out the action. Null when it turned out to be impossible.</summary>
+        public Func<int, RouletteOutcome> Execute { get; set; }
+
+        /// <summary>Called when the player closes the result, to refresh the screen behind.</summary>
+        public Action Finished { get; set; }
+    }
+
+    /// <summary>
+    /// The roulette window, used for actions (success or failure) and for the special assist. The
+    /// game decides the result the moment the player presses 回す; the wheel then turns to where
+    /// that draw landed.
+    /// </summary>
+    internal sealed class RouletteDialogView : MonoBehaviour
+    {
+        private static readonly Color SubtleTextColor = new Color(0.70f, 0.76f, 0.85f);
+        private static readonly Color BoxColor = new Color(0.12f, 0.17f, 0.26f);
+        private static readonly Color SuccessColor = new Color(0.18f, 0.58f, 0.36f);
+        private static readonly Color FailureColor = new Color(0.62f, 0.22f, 0.24f);
+        private static readonly Color LargeColor = new Color(0.78f, 0.50f, 0.10f);
+        private static readonly Color MediumColor = new Color(0.45f, 0.32f, 0.70f);
+        private static readonly Color SmallColor = new Color(0.16f, 0.42f, 0.70f);
+        private static readonly Color MissColor = new Color(0.26f, 0.30f, 0.37f);
+
+        private const float DialogWidth = 1120.0f;
+        private const float DialogHeight = 720.0f;
+        private const float WheelSize = 480.0f;
+        private const float WheelX = -280.0f;
+        private const float WheelY = -50.0f;
+        private const float ColumnX = 275.0f;
+        private const float ColumnWidth = 480.0f;
+
+        /// <summary>The success and failure shares are each split into this many slices around the wheel.</summary>
+        private const int Repeats = 4;
+        private const float SpinSeconds = 2.6f;
+        private const int SpinTurns = 5;
+
+        private enum Phase
+        {
+            Ready,
+            Spinning,
+            Done,
+        }
+
+        private readonly List<GameObject> wheelLabels = new List<GameObject>();
+
+        private Phase phase;
+        private RouletteRequest request;
+        private AssistSystem assist;
+        private Action finished;
+        private int boost;
+        private float spinTime;
+        private float targetAngle;
+        private string resultHeadline;
+        private string resultDetail;
+        private Color resultColor;
+
+        private Text titleText;
+        private Text descriptionText;
+        private Text hubText;
+        private Text resultText;
+        private Text resultDetailText;
+        private GameObject boostBox;
+        private Text boostText;
+        private Text costText;
+        private Button lessButton;
+        private Button moreButton;
+        private Button mainButton;
+        private Button cancelButton;
+        private RouletteWheelGraphic wheel;
+
+        public static RouletteDialogView Create(Transform parent)
+        {
+            Image shade = ScreenUIFactory.CreateImage(parent, "RouletteOverlay", Vector2.zero,
+                new Vector2(3840.0f, 2160.0f), new Color(0.0f, 0.0f, 0.0f, 0.7f), true);
+            RouletteDialogView view = shade.gameObject.AddComponent<RouletteDialogView>();
+            view.Build();
+            shade.gameObject.SetActive(false);
+            return view;
+        }
+
+        /// <summary>Opens the window for an action, where extra money can be added before the spin.</summary>
+        public void ShowAction(RouletteRequest newRequest)
+        {
+            request = newRequest;
+            assist = null;
+            finished = newRequest.Finished;
+            boost = 0;
+            boostBox.SetActive(true);
+            Open(newRequest.Title, newRequest.Description);
+            RefreshAction();
+        }
+
+        /// <summary>Opens the player's waiting special assist roulette. It has to be spun.</summary>
+        public void ShowAssist(MilitarySystem military, Action onFinished)
+        {
+            request = null;
+            assist = military.Assist;
+            finished = onFinished;
+            boostBox.SetActive(false);
+
+            StrengthTier tier = assist.GetTier(military.PlayerFaction.Id);
+            Open(EconomyFormat.Colored("特別アシストルーレット発生！", ScreenUIFactory.HighlightColor),
+                $"勢力の強さ: <b>{AssistSystem.GetTierLabel(tier)}</b>　弱い勢力ほど強いアシストが多くなります");
+            ShowAssistWheel(assist.GetWheel(military.PlayerFaction.Id));
+            resultDetailText.text =
+                Legend(LargeColor, "強いアシスト", tier, AssistGrade.Large) + "\n" +
+                Legend(MediumColor, "中くらいのアシスト", tier, AssistGrade.Medium) + "\n" +
+                Legend(SmallColor, "小さなアシスト", tier, AssistGrade.Small) + "\n" +
+                Legend(MissColor, "ハズレ", tier, AssistGrade.Miss);
+            cancelButton.gameObject.SetActive(false);
+            SetMainButton("回す", null);
+        }
+
+        private static string Legend(Color color, string label, StrengthTier tier, AssistGrade grade)
+        {
+            return $"{EconomyFormat.Colored("■", color)} {label}　{AssistCatalog.CountSlots(tier, grade)}枠";
+        }
+
+        private void Build()
+        {
+            Image dialog = ScreenUIFactory.CreatePanel(transform, "RouletteDialog", Vector2.zero,
+                new Vector2(DialogWidth, DialogHeight));
+            Transform root = dialog.transform;
+            float top = DialogHeight * 0.5f;
+
+            titleText = ScreenUIFactory.CreateText(root, "RouletteTitle", string.Empty,
+                new Vector2(0.0f, top - 48.0f), new Vector2(DialogWidth - 80.0f, 56.0f), 36,
+                TextAnchor.MiddleCenter, true);
+            descriptionText = ScreenUIFactory.CreateText(root, "RouletteDescription", string.Empty,
+                new Vector2(0.0f, top - 98.0f), new Vector2(DialogWidth - 80.0f, 40.0f), 22, TextAnchor.MiddleCenter);
+            descriptionText.color = SubtleTextColor;
+
+            GameObject wheelObject = ScreenUIFactory.CreateRectObject("Wheel", root, new Vector2(WheelX, WheelY),
+                new Vector2(WheelSize, WheelSize));
+            wheel = wheelObject.AddComponent<RouletteWheelGraphic>();
+            wheel.raycastTarget = false;
+            hubText = ScreenUIFactory.CreateText(root, "WheelHub", string.Empty, new Vector2(WheelX, WheelY),
+                new Vector2(160.0f, 100.0f), 24, TextAnchor.MiddleCenter, true);
+            ScreenUIFactory.CreateText(root, "WheelPointer", "▼", new Vector2(WheelX, WheelY + WheelSize * 0.5f + 6.0f),
+                new Vector2(80.0f, 60.0f), 48, TextAnchor.MiddleCenter, true);
+
+            BuildBoostBox(root);
+            resultText = ScreenUIFactory.CreateText(root, "RouletteResult", string.Empty,
+                new Vector2(ColumnX, 175.0f), new Vector2(ColumnWidth, 70.0f), 44, TextAnchor.MiddleCenter, true);
+            resultDetailText = ScreenUIFactory.CreateText(root, "RouletteResultDetail", string.Empty,
+                new Vector2(ColumnX, 30.0f), new Vector2(ColumnWidth, 200.0f), 25, TextAnchor.MiddleCenter);
+
+            mainButton = ScreenUIFactory.CreateButton(root, "回す", new Vector2(ColumnX, -190.0f),
+                new Vector2(ColumnWidth, 84.0f), PressMain, 32);
+            cancelButton = ScreenUIFactory.CreateButton(root, "やめる", new Vector2(ColumnX, -286.0f),
+                new Vector2(ColumnWidth, 64.0f), Close, 24);
+            ScreenUIFactory.SetButtonState(cancelButton, false, true);
+        }
+
+        private void BuildBoostBox(Transform root)
+        {
+            Image box = ScreenUIFactory.CreateImage(root, "BoostBox", new Vector2(ColumnX, 65.0f),
+                new Vector2(ColumnWidth, 330.0f), BoxColor);
+            boostBox = box.gameObject;
+            ScreenUIFactory.CreateText(box.transform, "BoostTitle", "追加資金で成功率アップ", new Vector2(0.0f, 130.0f),
+                new Vector2(ColumnWidth - 40.0f, 44.0f), 26, TextAnchor.MiddleCenter, true);
+            lessButton = ScreenUIFactory.CreateButton(box.transform, "−", new Vector2(-185.0f, 45.0f),
+                new Vector2(76.0f, 76.0f), () => ChangeBoost(-1), 40);
+            moreButton = ScreenUIFactory.CreateButton(box.transform, "＋", new Vector2(185.0f, 45.0f),
+                new Vector2(76.0f, 76.0f), () => ChangeBoost(1), 40);
+            boostText = ScreenUIFactory.CreateText(box.transform, "BoostLevel", string.Empty, new Vector2(0.0f, 45.0f),
+                new Vector2(280.0f, 100.0f), 24, TextAnchor.MiddleCenter);
+            costText = ScreenUIFactory.CreateText(box.transform, "BoostCost", string.Empty, new Vector2(0.0f, -85.0f),
+                new Vector2(ColumnWidth - 40.0f, 120.0f), 26, TextAnchor.MiddleCenter);
+        }
+
+        private void Open(string title, string description)
+        {
+            phase = Phase.Ready;
+            titleText.text = title;
+            descriptionText.text = description;
+            resultText.text = string.Empty;
+            resultDetailText.text = string.Empty;
+            hubText.text = string.Empty;
+            wheel.rectTransform.localEulerAngles = Vector3.zero;
+            cancelButton.gameObject.SetActive(true);
+            gameObject.SetActive(true);
+            transform.SetAsLastSibling();
+        }
+
+        // ----- Before the spin -----
+
+        private void ChangeBoost(int step)
+        {
+            if (phase == Phase.Ready && request != null)
+            {
+                boost = RouletteBalance.ClampBoost(boost + step);
+                RefreshAction();
+            }
+        }
+
+        private void RefreshAction()
+        {
+            float chance = request.GetChance(boost);
+            ShowActionWheel(chance);
+            hubText.text = $"<size=20>成功率</size>\n<size=40>{chance * 100.0f:0}%</size>";
+            boostText.text = $"<b>{boost} / {RouletteBalance.MaxBoost}段階</b>\n<size=20>1段階ごとに{request.BoostEffect}</size>";
+
+            float cost = request.GetCost(boost);
+            string change = boost > 0
+                ? $"\n<size=20>成功率 {request.GetChance(0) * 100.0f:0}% → {chance * 100.0f:0}%　" +
+                  $"追加 {EconomyFormat.Money(cost - request.GetCost(0))}</size>"
+                : cost > 0.0f ? "\n<size=20>失敗しても費用は戻りません</size>" : string.Empty;
+            costText.text = $"費用 <b>{(cost > 0.0f ? EconomyFormat.Money(cost) : "なし")}</b>{change}";
+
+            SetStepButton(lessButton, boost > 0);
+            // Beyond the highest chance more money would buy nothing.
+            SetStepButton(moreButton, boost < RouletteBalance.MaxBoost && chance < RouletteBalance.MaxChance &&
+                                      request.GetBlocker(boost + 1) == null);
+            SetMainButton("回す", request.GetBlocker(boost));
+        }
+
+        private static void SetStepButton(Button button, bool enabled)
+        {
+            button.interactable = enabled;
+            ScreenUIFactory.SetButtonState(button, false, !enabled);
+        }
+
+        private void SetMainButton(string label, string blocker)
+        {
+            mainButton.interactable = blocker == null;
+            mainButton.GetComponentInChildren<Text>().text = blocker ?? label;
+            ScreenUIFactory.SetButtonState(mainButton, blocker == null, true);
+        }
+
+        // ----- Drawing the wheel -----
+
+        private void ShowActionWheel(float chance)
+        {
+            ClearLabels();
+            var slices = new List<WheelSlice>();
+            for (int index = 0; index < Repeats; index++)
+            {
+                float start = (float)index / Repeats;
+                float middle = start + chance / Repeats;
+                float end = (index + 1.0f) / Repeats;
+                AddActionSlice(slices, start, middle, "○", SuccessColor);
+                AddActionSlice(slices, middle, end, "×", FailureColor);
+            }
+
+            wheel.SetSlices(slices);
+        }
+
+        private void AddActionSlice(List<WheelSlice> slices, float start, float end, string mark, Color color)
+        {
+            if (end <= start)
+            {
+                return;
+            }
+
+            slices.Add(new WheelSlice(start, end, color));
+            // A mark needs room; thin slices are told apart by colour alone.
+            if (end - start >= 0.03f)
+            {
+                AddLabel((start + end) * 0.5f, mark, 36, 60.0f);
+            }
+        }
+
+        private void ShowAssistWheel(IReadOnlyList<AssistDefinition> slots)
+        {
+            ClearLabels();
+            var slices = new List<WheelSlice>();
+            for (int index = 0; index < slots.Count; index++)
+            {
+                slices.Add(new WheelSlice((float)index / slots.Count, (index + 1.0f) / slots.Count,
+                    GetGradeColor(slots[index].Grade)));
+                AddLabel((index + 0.5f) / slots.Count, slots[index].ShortName, 20, 100.0f);
+            }
+
+            wheel.SetSlices(slices);
+        }
+
+        private static Color GetGradeColor(AssistGrade grade)
+        {
+            switch (grade)
+            {
+                case AssistGrade.Large: return LargeColor;
+                case AssistGrade.Medium: return MediumColor;
+                case AssistGrade.Small: return SmallColor;
+                default: return MissColor;
+            }
+        }
+
+        private void AddLabel(float position, string value, int fontSize, float width)
+        {
+            Text label = ScreenUIFactory.CreateText(wheel.transform, "WheelLabel", value,
+                RouletteWheelGraphic.GetDirection(position) * (WheelSize * 0.385f), new Vector2(width, 44.0f), fontSize,
+                TextAnchor.MiddleCenter, true);
+            label.raycastTarget = false;
+            label.rectTransform.localEulerAngles = new Vector3(0.0f, 0.0f, -360.0f * position);
+            wheelLabels.Add(label.gameObject);
+        }
+
+        private void ClearLabels()
+        {
+            foreach (GameObject label in wheelLabels)
+            {
+                Destroy(label);
+            }
+
+            wheelLabels.Clear();
+        }
+
+        // ----- Spinning -----
+
+        private void PressMain()
+        {
+            switch (phase)
+            {
+                case Phase.Ready:
+                    if (request != null)
+                    {
+                        SpinAction();
+                    }
+                    else
+                    {
+                        SpinAssist();
+                    }
+
+                    break;
+                case Phase.Spinning:
+                    Stop();
+                    break;
+                default:
+                    Close();
+                    break;
+            }
+        }
+
+        private void SpinAction()
+        {
+            RouletteOutcome outcome = request.Execute(boost);
+            if (outcome == null)
+            {
+                Close();
+                return;
+            }
+
+            resultHeadline = outcome.Headline;
+            resultDetail = outcome.Detail;
+            resultColor = outcome.Roll.Success ? EconomyFormat.GainColor : EconomyFormat.LossColor;
+            boostBox.SetActive(false);
+            StartSpin(GetWheelPosition(outcome.Roll));
+        }
+
+        /// <summary>Where a draw lies on a wheel whose shares are split into <see cref="Repeats"/> slices.</summary>
+        private static float GetWheelPosition(RouletteRoll roll)
+        {
+            float share = roll.Success ? roll.Chance : 1.0f - roll.Chance;
+            float offset = roll.Success ? roll.Position : roll.Position - roll.Chance;
+            float slice = offset / share * Repeats;
+            int index = Mathf.Min(Repeats - 1, Mathf.FloorToInt(slice));
+            // Stay clear of the lines, so that it is plain which side the wheel stopped on.
+            float inside = Mathf.Lerp(0.04f, 0.96f, slice - index) * share;
+            return (index + (roll.Success ? 0.0f : roll.Chance) + inside) / Repeats;
+        }
+
+        private void SpinAssist()
+        {
+            if (!assist.TrySpin(out AssistResult result))
+            {
+                Close();
+                return;
+            }
+
+            bool miss = result.Assist.Grade == AssistGrade.Miss;
+            resultHeadline = miss ? "ハズレ…" : $"{result.Assist.Name}！";
+            resultDetail = result.Effect;
+            resultColor = miss ? SubtleTextColor : ScreenUIFactory.HighlightColor;
+            StartSpin((result.Slot + 0.5f) / AssistCatalog.SlotCount);
+        }
+
+        private void StartSpin(float position)
+        {
+            phase = Phase.Spinning;
+            spinTime = 0.0f;
+            // Turning clockwise is a negative angle; the last part brings the position to the top.
+            targetAngle = 360.0f * (position - SpinTurns);
+            cancelButton.gameObject.SetActive(false);
+            SetMainButton("結果を見る", null);
+        }
+
+        private void Update()
+        {
+            if (phase != Phase.Spinning)
+            {
+                return;
+            }
+
+            spinTime += Time.unscaledDeltaTime;
+            float remaining = 1.0f - Mathf.Clamp01(spinTime / SpinSeconds);
+            if (remaining <= 0.0f)
+            {
+                Stop();
+                return;
+            }
+
+            float eased = 1.0f - remaining * remaining * remaining;
+            wheel.rectTransform.localEulerAngles = new Vector3(0.0f, 0.0f, targetAngle * eased);
+        }
+
+        private void Stop()
+        {
+            phase = Phase.Done;
+            wheel.rectTransform.localEulerAngles = new Vector3(0.0f, 0.0f, targetAngle);
+            resultText.text = EconomyFormat.Colored(resultHeadline, resultColor);
+            resultDetailText.text = resultDetail;
+            SetMainButton("閉じる", null);
+        }
+
+        private void Close()
+        {
+            bool spun = phase != Phase.Ready;
+            phase = Phase.Ready;
+            gameObject.SetActive(false);
+            if (spun)
+            {
+                finished?.Invoke();
+            }
+        }
+    }
+}

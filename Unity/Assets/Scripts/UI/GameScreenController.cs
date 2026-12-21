@@ -48,6 +48,7 @@ namespace TokyoDominion.UI
         private PolicyPanelView policyPanel;
         private MilitaryPanelView militaryPanel;
         private DiplomacyPanelView diplomacyPanel;
+        private RouletteDialogView rouletteDialog;
         private GameObject resultOverlay;
         private Text resultTitleText;
         private Text resultBodyText;
@@ -78,11 +79,14 @@ namespace TokyoDominion.UI
             BuildDetailPanel(canvas.transform);
             BuildSystemOverlay(canvas.transform, gameManager);
             BuildResultOverlay(canvas.transform, gameManager);
+            BuildRouletteDialog(canvas.transform);
 
             UpdateStatusBar(gameManager);
             RefreshOfferBadge(gameManager);
             SelectMenu("マップ");
             SelectMunicipality(player.Id);
+            // A loaded game may have been saved before the player spun.
+            ShowPendingAssist(gameManager);
         }
 
         private void BuildTopBar(Transform parent)
@@ -299,6 +303,35 @@ namespace TokyoDominion.UI
             ScreenUIFactory.CreateButton(dialog.transform, "地図を見る", new Vector2(170.0f, -130.0f),
                 new Vector2(300.0f, 70.0f), () => resultOverlay.SetActive(false), 26);
             resultOverlay.SetActive(false);
+        }
+
+        private void BuildRouletteDialog(Transform parent)
+        {
+            rouletteDialog = RouletteDialogView.Create(parent);
+            policyPanel.RouletteRequested += rouletteDialog.ShowAction;
+            militaryPanel.RouletteRequested += rouletteDialog.ShowAction;
+            diplomacyPanel.RouletteRequested += rouletteDialog.ShowAction;
+        }
+
+        /// <summary>Opens the special assist roulette when the player has a spin waiting.</summary>
+        private void ShowPendingAssist(GameManager gameManager)
+        {
+            if (gameManager.Military != null && !gameManager.IsGameOver &&
+                gameManager.Military.Assist.IsPlayerSpinPending)
+            {
+                rouletteDialog.ShowAssist(gameManager.Military, () => RefreshAll(gameManager));
+            }
+        }
+
+        private void RefreshAll(GameManager gameManager)
+        {
+            UpdateStatusBar(gameManager);
+            RefreshOfferBadge(gameManager);
+            policyPanel?.Refresh();
+            militaryPanel?.Refresh();
+            diplomacyPanel?.RefreshForNewTurn();
+            mapView?.ShowFactions(gameManager.Military, gameManager.Economy);
+            ShowMunicipality(shownMunicipalityId);
         }
 
         /// <summary>Shows the victory or defeat screen once the game has ended.</summary>
@@ -552,15 +585,10 @@ namespace TokyoDominion.UI
                 return;
             }
 
-            UpdateStatusBar(gameManager);
             ShowTurnReport(gameManager.Economy.LastReport, gameManager.Military.Diplomacy.Offers.Count);
-            RefreshOfferBadge(gameManager);
-            policyPanel?.Refresh();
-            militaryPanel?.Refresh();
-            diplomacyPanel?.RefreshForNewTurn();
-            mapView?.ShowFactions(gameManager.Military, gameManager.Economy);
-            ShowMunicipality(shownMunicipalityId);
+            RefreshAll(gameManager);
             CheckGameOver(gameManager);
+            ShowPendingAssist(gameManager);
         }
 
         private void ShowTurnReport(TurnReport report, int offerCount)
@@ -766,7 +794,17 @@ namespace TokyoDominion.UI
                 label = ownerLabel + DescribePact(military, owner) + attack;
             }
 
-            return $"<color=#{ColorUtility.ToHtmlStringRGB(color)}>{label}</color>";
+            return $"<color=#{ColorUtility.ToHtmlStringRGB(color)}>{label}{DescribeAssist(military, owner)}</color>";
+        }
+
+        /// <summary>The truce or guard that the ruler got from a special assist, with the time left.</summary>
+        private static string DescribeAssist(MilitarySystem military, Faction owner)
+        {
+            int turn = military.Diplomacy.CurrentTurn;
+            string text = military.IsUnderTruce(owner) ? $"・停戦（あと{owner.TruceUntilTurn - turn}か月）" : string.Empty;
+            return military.IsGuarded(owner)
+                ? text + $"・防御{owner.GuardFactor:0.0}倍（あと{owner.GuardUntilTurn - turn}か月）"
+                : text;
         }
 
         private static string DescribePact(MilitarySystem military, Faction owner)
