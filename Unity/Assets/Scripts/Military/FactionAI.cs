@@ -262,13 +262,14 @@ namespace TokyoDominion.Military
                 foreach (AdjacencyLink link in military.GetEnemyLinks(source))
                 {
                     if (!economy.TryGetState(link.GetOther(source.Id), out MunicipalityState target) ||
-                        (!mayAttackPlayer && target.OwnerId == military.PlayerFaction.Id))
+                        (!mayAttackPlayer && target.OwnerId == military.PlayerFaction.Id) ||
+                        military.Diplomacy.GetInvasionBlocker(source.OwnerId, target.OwnerId) != null)
                     {
                         continue;
                     }
 
                     float attack = MilitaryBalance.AttackStrength(MilitaryBalance.AttackForce(source), source, link.IsSea);
-                    float ratio = attack / military.GetDefenseStrength(target);
+                    float ratio = attack / military.GetDefenseStrength(target, source.OwnerId);
                     if (ratio > bestRatio)
                     {
                         bestSource = source;

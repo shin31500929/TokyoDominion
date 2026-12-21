@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using TokyoDominion.Diplomacy;
 using TokyoDominion.Economy;
 using TokyoDominion.Municipality;
 
@@ -21,12 +22,14 @@ namespace TokyoDominion.Military
         private readonly HashSet<string> trainedThisTurn = new HashSet<string>(StringComparer.Ordinal);
         private readonly HashSet<string> movedThisTurn = new HashSet<string>(StringComparer.Ordinal);
         private readonly List<string> newsLog = new List<string>();
+        private readonly List<string> turnNews = new List<string>();
         private FactionAI ai;
 
         public MilitarySystem(EconomySystem economy, MunicipalityAdjacency adjacency, int seed)
         {
             this.economy = economy ?? throw new ArgumentNullException(nameof(economy));
             this.adjacency = adjacency;
+            Diplomacy = new DiplomacySystem(this, economy);
             Reseed(seed);
 
             for (int index = 0; index < economy.AllStates.Count; index++)
@@ -45,6 +48,9 @@ namespace TokyoDominion.Military
         }
 
         public Faction PlayerFaction { get; }
+
+        /// <summary>Alliances and non-aggression pacts between the factions.</summary>
+        public DiplomacySystem Diplomacy { get; }
         public IReadOnlyList<Faction> Factions => factions;
         public MunicipalityAdjacency Adjacency => adjacency;
 
@@ -134,6 +140,21 @@ namespace TokyoDominion.Military
             return total;
         }
 
+        /// <summary>A faction's whole army weighted by how well it fights, for comparing factions.</summary>
+        public float GetStrength(string factionId)
+        {
+            float total = 0.0f;
+            foreach (MunicipalityState state in economy.AllStates)
+            {
+                if (state.OwnerId == factionId)
+                {
+                    total += state.Troops * MilitaryBalance.Quality(state.Military);
+                }
+            }
+
+            return total;
+        }
+
         public long GetTotalPopulation(string factionId)
         {
             long total = 0;
@@ -185,7 +206,10 @@ namespace TokyoDominion.Military
             return capital == null ? 0.0f : capital.Treasury;
         }
 
-        /// <summary>Municipalities next to <paramref name="source"/> that another faction rules.</summary>
+        /// <summary>
+        /// Municipalities next to <paramref name="source"/> ruled by another faction that has no pact
+        /// with its owner.
+        /// </summary>
         public List<AdjacencyLink> GetEnemyLinks(MunicipalityState source)
         {
             var result = new List<AdjacencyLink>();
@@ -197,7 +221,7 @@ namespace TokyoDominion.Military
             foreach (AdjacencyLink link in adjacency.GetLinks(source.Id))
             {
                 if (economy.TryGetState(link.GetOther(source.Id), out MunicipalityState other) &&
-                    other.OwnerId != source.OwnerId)
+                    other.OwnerId != source.OwnerId && !Diplomacy.HasPact(source.OwnerId, other.OwnerId))
                 {
                     result.Add(link);
                 }
@@ -208,14 +232,15 @@ namespace TokyoDominion.Military
 
         /// <summary>
         /// The player's territory best placed to attack <paramref name="targetId"/>: the one with the
-        /// strongest attack that can still move this turn. Null when none borders it.
+        /// strongest attack that can still move this turn. Null when none borders it or a pact forbids it.
         /// </summary>
         public MunicipalityState FindBestPlayerSource(string targetId)
         {
             MunicipalityState best = null;
             float bestStrength = -1.0f;
             if (adjacency == null || !economy.TryGetState(targetId, out MunicipalityState target) ||
-                target.OwnerId == PlayerFaction.Id)
+                target.OwnerId == PlayerFaction.Id ||
+                Diplomacy.GetInvasionBlocker(PlayerFaction.Id, target.OwnerId) != null)
             {
                 return null;
             }
@@ -393,6 +418,12 @@ namespace TokyoDominion.Military
                 return "隣接していません";
             }
 
+            string pactBlocker = Diplomacy.GetInvasionBlocker(source.OwnerId, target.OwnerId);
+            if (pactBlocker != null)
+            {
+                return pactBlocker;
+            }
+
             if (movedThisTurn.Contains(source.Id))
             {
                 return "このターンは出撃済み";
@@ -411,12 +442,18 @@ namespace TokyoDominion.Military
             }
 
             float attack = MilitaryBalance.AttackStrength(MilitaryBalance.AttackForce(source), source, link.IsSea);
-            return MilitaryBalance.WinChance(attack, GetDefenseStrength(target));
+            return MilitaryBalance.WinChance(attack, GetDefenseStrength(target, source.OwnerId));
         }
 
         public float GetDefenseStrength(MunicipalityState target)
         {
             return MilitaryBalance.DefenseStrength(target, IsCapital(target));
+        }
+
+        /// <summary>Defence against a certain attacker, with the help of the defender's allies.</summary>
+        public float GetDefenseStrength(MunicipalityState target, string attackerId)
+        {
+            return GetDefenseStrength(target) + Diplomacy.GetAllySupport(target, attackerId);
         }
 
         public bool TryInvade(MunicipalityState source, MunicipalityState target, out BattleResult result,
@@ -442,7 +479,7 @@ namespace TokyoDominion.Military
             int defenders = target.Troops;
 
             float attack = MilitaryBalance.AttackStrength(attackers, source, link.IsSea) * Luck();
-            float defense = GetDefenseStrength(target) * Luck();
+            float defense = GetDefenseStrength(target, attacker.Id) * Luck();
             float ratio = attack / Math.Max(0.0001f, defense);
 
             var result = new BattleResult
@@ -517,6 +554,7 @@ namespace TokyoDominion.Military
             {
                 defender.CapitalId = null;
                 result.DefenderEliminated = true;
+                Diplomacy.RemoveFaction(defender.Id);
                 return;
             }
 
@@ -555,8 +593,9 @@ namespace TokyoDominion.Military
             return 1.0f - MilitaryBalance.LuckSpread + 2.0f * MilitaryBalance.LuckSpread * (float)random.NextDouble();
         }
 
-        private void AddNews(string text)
+        internal void AddNews(string text)
         {
+            turnNews.Add(text);
             newsLog.Add(text);
             const int maxNews = 40;
             if (newsLog.Count > maxNews)
@@ -618,6 +657,7 @@ namespace TokyoDominion.Military
         {
             random = new Random(seed);
             ai = new FactionAI(this, economy, random);
+            Diplomacy.Reseed(random);
         }
 
         internal bool HasMovedThisTurn(string municipalityId)
@@ -629,25 +669,23 @@ namespace TokyoDominion.Military
 
         /// <summary>
         /// Ends the turn: the other factions act, then every municipality collects tax and grows,
-        /// then each faction pays its troops. Returns the player's report with this turn's news.
+        /// then each faction pays its troops. Diplomacy comes after the battles. Returns the player's report with this turn's news.
         /// </summary>
         public TurnReport ProcessTurnEnd(int newTurn)
         {
             var before = new MunicipalitySnapshot(economy.Player);
             int troopsBefore = GetTotalTroops(PlayerFaction.Id);
-            int newsStart = newsLog.Count;
+            turnNews.Clear();
 
             // The player has acted during the turn; now the others take theirs.
             ai.TakeTurns(newTurn - 1);
+            Diplomacy.ProcessTurnEnd(newTurn);
 
             MunicipalitySnapshot reportBase = economy.Player.Id == before.Id ? before : new MunicipalitySnapshot(economy.Player);
             TurnReport report = economy.ProcessTurnEnd(newTurn, reportBase);
             report.Upkeep = PayUpkeep();
 
-            for (int index = newsStart; index < newsLog.Count; index++)
-            {
-                report.News.Add(newsLog[index]);
-            }
+            report.News.AddRange(turnNews);
 
             recruitedThisTurn.Clear();
             trainedThisTurn.Clear();
