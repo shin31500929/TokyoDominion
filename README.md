@@ -31,6 +31,7 @@ Unity/
       Municipality/         自治体モデル、JSON検証・検索
       UI/                   画面表示と共通UI生成
       Save/                 セーブデータ（JSON）の作成・読み込み
+    Icons/                  アプリアイコン（共通・iOS用と、Androidのアダプティブ／丸型用）
     Resources/Data/         起動時に読み込むJSON
   Tools/                    自治体データの元CSVと生成スクリプト（Unityにはインポートされません）
   Packages/                 Unityパッケージ定義
