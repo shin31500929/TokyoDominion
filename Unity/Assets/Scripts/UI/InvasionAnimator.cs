@@ -106,7 +106,14 @@ namespace TokyoDominion.UI
         private const float GoodChance = 0.3f;
 
         private const float MinTargetSize = 0.32f;
-        private const float TargetsSeconds = 2.8f;
+
+        /// <summary>The sight takes this long for each target, or less when there are many.</summary>
+        private const float MaxTargetStep = 0.65f;
+        private const float MaxAimingSeconds = 9.0f;
+
+        /// <summary>The share of that time in which the sight flies to the target.</summary>
+        private const float AimShare = 0.55f;
+        private const float TargetsHoldSeconds = 1.8f;
         private const float RankingSeconds = 2.6f;
         private const int RankingPlaces = 5;
 
@@ -128,6 +135,8 @@ namespace TokyoDominion.UI
 
         /// <summary>When the battles are over and the next targets or the ranking come up.</summary>
         private float epilogueStart;
+        private float targetStep;
+        private int aimedTarget;
         private MapCamera epilogueCamera;
         private FactionRanking rankingBefore;
         private bool isEpilogueShown;
@@ -333,6 +342,7 @@ namespace TokyoDominion.UI
         {
             nextTargets.Clear();
             isEpilogueShown = false;
+            aimedTarget = -1;
             epilogueStart = endTime;
             epilogueCamera = clips.Count > 0 ? clips[clips.Count - 1].Camera : cameraBefore;
             if (rankingBefore != null)
@@ -361,10 +371,11 @@ namespace TokyoDominion.UI
 
             epilogueCamera = map.GetCameraForTargets(ids);
             epilogueStart += CameraSeconds;
-            endTime = epilogueStart + TargetsSeconds;
+            targetStep = Mathf.Min(MaxTargetStep, MaxAimingSeconds / nextTargets.Count);
+            endTime = epilogueStart + targetStep * nextTargets.Count + TargetsHoldSeconds;
         }
 
-        /// <summary>Finds every municipality that the player can attack from any territory, the easiest first.</summary>
+        /// <summary>Finds every municipality that the player can attack from any territory, the easiest last.</summary>
         private void FindNextTargets(EconomySystem economy)
         {
             foreach (MunicipalityState target in economy.AllStates)
@@ -390,7 +401,7 @@ namespace TokyoDominion.UI
 
             nextTargets.Sort((a, b) =>
             {
-                int chance = b.WinChance.CompareTo(a.WinChance);
+                int chance = a.WinChance.CompareTo(b.WinChance);
                 return chance != 0 ? chance : string.CompareOrdinal(a.Id, b.Id);
             });
         }
@@ -539,36 +550,59 @@ namespace TokyoDominion.UI
                 else
                 {
                     map.SetStrengthsVisible(false);
-                    NextTarget best = nextTargets[0];
-                    string chance = $"勝率 {best.WinChance * 100.0f:0}%";
-                    ShowCaption(best.WinChance >= GoodChance
-                        ? $"狙える標的は{nextTargets.Count}か所！　一番は{best.Name}（{chance}）"
-                        : $"標的{nextTargets.Count}か所は強敵ぞろい…　狙うなら{best.Name}（{chance}）");
                 }
             }
 
-            float grown = InvasionEffects.EaseOutBack(time / 0.3f);
             if (rankingBefore != null)
             {
-                float size = Mathf.Lerp(0.85f, 1.0f, grown);
+                float size = Mathf.Lerp(0.85f, 1.0f, InvasionEffects.EaseOutBack(time / 0.3f));
                 rankingView.transform.localScale = new Vector3(size, size, 1.0f);
                 return;
             }
 
-            float pulse = 0.5f + 0.5f * Mathf.Sin(time * 7.0f);
-            for (int index = 0; index < nextTargets.Count; index++)
+            DrawNextTargets(time);
+        }
+
+        /// <summary>
+        /// One sight goes from target to target. Each that it has hit keeps its own sight and win
+        /// chance, and once all are hit the caption names the best one.
+        /// </summary>
+        private void DrawNextTargets(float time)
+        {
+            int current = Mathf.Min(Mathf.FloorToInt(time / targetStep), nextTargets.Count);
+            for (int index = 0; index < nextTargets.Count && index <= current; index++)
             {
                 NextTarget target = nextTargets[index];
-                if (map.TryGetGraphic(target.Id, out MunicipalityShapeGraphic graphic))
+                Vector2 position = map.GetPosition(target.Id);
+                float size = GetSightSize(target);
+                float sinceHit = time - targetStep * (index + AimShare);
+                if (sinceHit < 0.0f)
                 {
-                    graphic.SetFlash(TargetColor, 0.30f + 0.35f * pulse);
+                    // Still on its way here, from the last target or, for the first, from far out.
+                    float way = Mathf.SmoothStep(0.0f, 1.0f, 1.0f + sinceHit / (targetStep * AimShare));
+                    Vector2 from = index == 0 ? Vector2.zero : map.GetPosition(nextTargets[index - 1].Id);
+                    float fromSize = index == 0 ? 2.5f : GetSightSize(nextTargets[index - 1]);
+                    InvasionEffects.DrawTarget(effects, Vector2.Lerp(from, position, way),
+                        Mathf.Lerp(fromSize, size, way) * 1.2f, Color.white, time);
+                    continue;
                 }
 
-                Vector2 position = map.GetPosition(target.Id);
-                // The sight fits the land, so that those of small neighbours stay apart.
-                float size = Mathf.Clamp(map.GetShownSize(target.Id) * 0.34f / InvasionEffects.TargetRadius,
-                    MinTargetSize, 1.0f);
-                InvasionEffects.DrawTarget(effects, position, size * grown, TargetColor, time);
+                if (index > aimedTarget)
+                {
+                    aimedTarget = index;
+                    ShowCaption($"標的 {index + 1}/{nextTargets.Count}　{target.Name}（勝率 {target.WinChance * 100.0f:0}%）");
+                }
+
+                // A white flash as it hits, then a steady glow.
+                float hit = Mathf.Clamp01(1.0f - sinceHit / 0.25f);
+                if (map.TryGetGraphic(target.Id, out MunicipalityShapeGraphic graphic))
+                {
+                    graphic.SetFlash(Color.Lerp(TargetColor, Color.white, hit),
+                        Mathf.Lerp(0.42f + 0.10f * Mathf.Sin(sinceHit * 6.0f), 0.95f, hit));
+                }
+
+                InvasionEffects.DrawTarget(effects, position, size * (1.0f + 0.35f * hit),
+                    Color.Lerp(TargetColor, Color.white, hit), time);
 
                 Text tag = GetTargetTag(index);
                 tag.fontSize = Mathf.RoundToInt(Mathf.Lerp(18.0f, 26.0f, size));
@@ -576,6 +610,22 @@ namespace TokyoDominion.UI
                 tag.rectTransform.anchoredPosition = position + new Vector2(0.0f, 20.0f + 10.0f * size);
                 tag.gameObject.SetActive(true);
             }
+
+            if (current == nextTargets.Count && aimedTarget < current)
+            {
+                aimedTarget = current;
+                NextTarget best = nextTargets[nextTargets.Count - 1];
+                string chance = $"勝率 {best.WinChance * 100.0f:0}%";
+                ShowCaption(best.WinChance >= GoodChance
+                    ? $"狙える標的は{nextTargets.Count}か所！　一番は{best.Name}（{chance}）"
+                    : $"標的{nextTargets.Count}か所は強敵ぞろい…　狙うなら{best.Name}（{chance}）");
+            }
+        }
+
+        /// <summary>The sight fits the land, so that those of small neighbours stay apart.</summary>
+        private float GetSightSize(NextTarget target)
+        {
+            return Mathf.Clamp(map.GetShownSize(target.Id) * 0.34f / InvasionEffects.TargetRadius, MinTargetSize, 1.0f);
         }
 
         private void DrawClip(Clip clip, float time)
