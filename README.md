@@ -231,6 +231,12 @@ python3 Unity/Tools/build_title_art.py <エンブレム画像.png>  # 画面の�
 
 画面の文字には、日本語の読みやすさを重視したユニバーサルデザインフォント「BIZ UDPゴシック」（Regular / Bold、モリサワ、SIL Open Font License 1.1）を`Unity/Assets/Resources/Fonts/`に同梱して使っています。ライセンス本文は同じフォルダの`BIZUDPGothic-OFL.txt`です。取得元: https://github.com/google/fonts/tree/main/ofl/bizudpgothic
 
+### BGM
+
+起動中は全画面を通して1曲をループ再生します（`Scripts/Audio/BgmPlayer.cs`）。曲はH/MIX GALLERY（秋山裕和）の「荒野を歩む者」です。
+
+[利用規約](https://www.hmix.net/terms.html)で素材ファイルの再配布が禁止されているため、公開リポジトリには音声を含めていません。`Unity/Assets/Resources/Audio/Bgm.ogg`に置くと再生され、ない場合は無音で動きます。個人・同人のゲームでは無料で使えますが、それ以外の商用ゲーム・アプリには有料ライセンスが必要です。
+
 Unity Editor上でのシーン実行、各プラットフォームへのビルドはまだ確認していません。
 
 ## Gitブランチ運用
