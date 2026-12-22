@@ -339,11 +339,16 @@ namespace TokyoDominion.UI
         {
             UpdateStatusBar(gameManager);
             RefreshOfferBadge(gameManager);
-            policyPanel?.Refresh();
             militaryPanel?.Refresh();
             diplomacyPanel?.RefreshForNewTurn();
             mapView?.ShowFactions(gameManager.Military, gameManager.Economy);
             ShowMunicipality(shownMunicipalityId);
+            if (policyPanel != null && policyPanel.gameObject.activeSelf)
+            {
+                // The territory may have been lost since the last turn.
+                EnsurePlayerTerritoryShown(gameManager);
+                policyPanel.Refresh();
+            }
         }
 
         /// <summary>Shows the victory or defeat screen once the game has ended.</summary>
@@ -395,6 +400,10 @@ namespace TokyoDominion.UI
             }
         }
 
+        /// <summary>
+        /// Opens the 内政 or 経済 screen for the municipality shown on the right. If it is not the
+        /// player's, both change to the player's capital, so that they always show the same place.
+        /// </summary>
         private void ShowPolicies(PolicyCategory category)
         {
             GameManager gameManager = GameManager.Instance;
@@ -412,7 +421,19 @@ namespace TokyoDominion.UI
                 mapView.gameObject.SetActive(false);
             }
 
-            policyPanel.Show(gameManager.Economy, category);
+            EnsurePlayerTerritoryShown(gameManager);
+            gameManager.Economy.TryGetState(shownMunicipalityId, out MunicipalityState target);
+            policyPanel.Show(gameManager.Economy, category, target ?? gameManager.Economy.Player);
+        }
+
+        private void EnsurePlayerTerritoryShown(GameManager gameManager)
+        {
+            EconomySystem economy = gameManager.Economy;
+            if (!economy.TryGetState(shownMunicipalityId, out MunicipalityState shown) ||
+                !economy.IsPlayerTerritory(shown))
+            {
+                SelectMunicipality(economy.Player.Id);
+            }
         }
 
         /// <summary>
@@ -695,8 +716,10 @@ namespace TokyoDominion.UI
                 return;
             }
 
-            mapView?.FocusOn(gameManager.PlayerMunicipalityId);
-            SelectMunicipality(gameManager.PlayerMunicipalityId);
+            // The capital, because the municipality chosen at the start may have been lost.
+            string capitalId = gameManager.Economy?.Player.Id ?? gameManager.PlayerMunicipalityId;
+            mapView?.FocusOn(capitalId);
+            SelectMunicipality(capitalId);
         }
 
         private void SelectMunicipality(string municipalityId)
@@ -792,6 +815,11 @@ namespace TokyoDominion.UI
                 $"毎ターン税収 {EconomyFormat.Money(EconomyBalance.MonthlyIncome(state))}\n" +
                 DescribeSeaRoute(gameManager, municipality.Id) +
                 DescribeNeighbors(gameManager, municipality.Id);
+
+            if (policyPanel != null && gameManager.Economy.IsPlayerTerritory(state))
+            {
+                policyPanel.SetTarget(state);
+            }
         }
 
         private static string DescribeRelation(GameManager gameManager, string municipalityId)
