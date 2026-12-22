@@ -65,6 +65,9 @@ namespace TokyoDominion.Economy
         /// <summary>Upkeep paid for the player's troops this turn, in 億円.</summary>
         public float Upkeep { get; internal set; }
 
+        /// <summary>Troops the player lost to the cost of governing its territories (統治コスト).</summary>
+        public int GoverningLosses { get; internal set; }
+
         /// <summary>Battles and other news of the turn, newest last.</summary>
         public List<string> News { get; } = new List<string>();
 

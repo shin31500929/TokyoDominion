@@ -121,7 +121,9 @@ namespace TokyoDominion.UI
                     return new List<string>
                     {
                         "多いほど侵攻の勝率が上がり、攻め込まれても守りやすくなる",
-                        $"侵攻では、その自治体の兵の{Percent(MilitaryBalance.AttackShare)}が出撃する",
+                        $"侵攻では、その自治体の兵の{Percent(MilitaryBalance.AttackShare)}と、他の領土の兵の" +
+                        $"{Percent(MilitaryBalance.SupportShare)}が出撃する。守るときも他の領土から" +
+                        $"{Percent(MilitaryBalance.SupportShare)}が駆けつける",
                         "勢力の戦力が大きいほど、同盟や不可侵条約の提案を受け入れてもらいやすい",
                         "多いほど毎ターンの維持費が増える",
                     };
@@ -200,14 +202,18 @@ namespace TokyoDominion.UI
                     {
                         $"開始時は予算の{Percent(EconomyBalance.StartingTreasuryRate)}。毎ターン、全領土の税収で増え、兵の維持費で減る",
                         "侵攻すると出撃費がかかる（区から出るときが最も高い）",
-                        $"他の勢力の首都を占領すると、その資金の{Percent(MilitaryBalance.PlunderRate)}を奪える",
+                        $"他の勢力に勝つと、その資金の{Percent(MilitaryBalance.PlunderRate)}を奪える",
                     };
                 case StatTopic.Troops:
                     return new List<string>
                     {
                         $"軍事の「部隊編成」で、上限の{Percent(MilitaryBalance.RecruitShare)}まで一度に増やせる",
                         "隣り合う自分の領土から移動できる",
-                        "戦いで減る",
+                        "戦いで減る。攻めて敗れると、反撃を受けてさらに減ることがある",
+                        $"領土が2つ以上あると、統治コストで毎ターン減る（1つ増えるごとに" +
+                        $"{Percent(MilitaryBalance.GoverningRate)}、最大{Percent(MilitaryBalance.MaxGoverningRate)}）",
+                        $"侵攻の失敗や維持費の不足で上限の{Percent(MilitaryBalance.CollapseTroopShare)}を下回ると" +
+                        "帝国崩壊。領土が独立し、元の自治体だけで再出発する",
                     };
                 case StatTopic.Budget:
                     return new List<string> { "人口と経済が上がると増え、下がると減る" };

@@ -8,11 +8,11 @@ using TokyoDominion.Roulette;
 namespace TokyoDominion.Military
 {
     /// <summary>
-    /// Factions, territories and troops: raising troops (部隊編成), training, invading a neighbouring
-    /// municipality and taking it over when the attack wins. The other factions are run by
-    /// <see cref="FactionAI"/> at the end of each turn.
+    /// Factions, territories and troops: raising troops (部隊編成), training and moving them. The rules of
+    /// invasions are in MilitarySystem.Invasion.cs, those of holding many territories in
+    /// MilitarySystem.Empire.cs. The other factions are run by <see cref="FactionAI"/> at the end of each turn.
     /// </summary>
-    public sealed class MilitarySystem
+    public sealed partial class MilitarySystem
     {
         private readonly EconomySystem economy;
         private readonly MunicipalityAdjacency adjacency;
@@ -25,6 +25,7 @@ namespace TokyoDominion.Military
         private readonly List<string> newsLog = new List<string>();
         private readonly List<string> turnNews = new List<string>();
         private readonly List<BattleResult> turnEndBattles = new List<BattleResult>();
+        private readonly List<CollapseResult> turnEndCollapses = new List<CollapseResult>();
         private FactionAI ai;
 
         public MilitarySystem(EconomySystem economy, MunicipalityAdjacency adjacency, int seed)
@@ -71,6 +72,9 @@ namespace TokyoDominion.Military
         /// map to replay. Not saved.
         /// </summary>
         public IReadOnlyList<BattleResult> TurnEndBattles => turnEndBattles;
+
+        /// <summary>Empires that fell apart when the last turn was settled, after its battles. Not saved.</summary>
+        public IReadOnlyList<CollapseResult> TurnEndCollapses => turnEndCollapses;
 
         public bool IsPlayerDefeated => !PlayerFaction.IsAlive;
         public bool HasPlayerWon => PlayerFaction.IsAlive && CountTerritories(PlayerFaction.Id) == economy.AllStates.Count;
@@ -226,17 +230,6 @@ namespace TokyoDominion.Military
             float supplies = RouletteBalance.InvasionBoostCost(source.Revenue, boost);
             float left = Math.Max(0.0f, GetTreasury(source.OwnerId) - supplies);
             return supplies + (float)Math.Round(left * RouletteBalance.SortieFinanceRate(source.Data.Type), 1);
-        }
-
-        /// <summary>
-        /// Attack strength of the troops a territory can send, after the loss that its type of
-        /// municipality takes for a sortie and with any extra supplies.
-        /// </summary>
-        public float GetSortieStrength(MunicipalityState source, bool bySea, int boost = 0)
-        {
-            return MilitaryBalance.AttackStrength(MilitaryBalance.AttackForce(source), source, bySea) *
-                   (1.0f - RouletteBalance.SortieMilitaryRate(source.Data.Type)) *
-                   (1.0f + RouletteBalance.InvasionBoostStrength * RouletteBalance.ClampBoost(boost));
         }
 
         /// <summary>True while an assist keeps everyone from invading the faction.</summary>
@@ -472,252 +465,6 @@ namespace TokyoDominion.Military
             return true;
         }
 
-        // ----- Invasion -----
-
-        public string GetInvasionBlocker(MunicipalityState source, MunicipalityState target, int boost = 0)
-        {
-            if (source == null || target == null)
-            {
-                return "自治体が見つかりません";
-            }
-
-            if (source.OwnerId == target.OwnerId)
-            {
-                return "自勢力の領土です";
-            }
-
-            if (adjacency == null || !adjacency.AreAdjacent(source.Id, target.Id))
-            {
-                return "隣接していません";
-            }
-
-            string pactBlocker = Diplomacy.GetInvasionBlocker(source.OwnerId, target.OwnerId);
-            if (pactBlocker != null)
-            {
-                return pactBlocker;
-            }
-
-            if (movedThisTurn.Contains(source.Id))
-            {
-                return "このターンは出撃済み";
-            }
-
-            if (boost > 0 && GetTreasury(source.OwnerId) + 0.0001f <
-                RouletteBalance.InvasionBoostCost(source.Revenue, boost))
-            {
-                return "資金が足りません";
-            }
-
-            return MilitaryBalance.AttackForce(source) <= 0 ? "兵力が足りません" : null;
-        }
-
-        /// <summary>
-        /// Chance (0-1) that an attack from source on target now would win: the winning share of the
-        /// roulette that decides the battle.
-        /// </summary>
-        public float EstimateWinChance(MunicipalityState source, MunicipalityState target, int boost = 0)
-        {
-            if (source == null || target == null || adjacency == null ||
-                !adjacency.TryGetLink(source.Id, target.Id, out AdjacencyLink link))
-            {
-                return 0.0f;
-            }
-
-            return Math.Min(RouletteBalance.MaxChance, MilitaryBalance.WinChance(
-                GetSortieStrength(source, link.IsSea, boost), GetDefenseStrength(target, source.OwnerId)));
-        }
-
-        public float GetDefenseStrength(MunicipalityState target)
-        {
-            Faction owner = GetOwner(target);
-            return MilitaryBalance.DefenseStrength(target, IsCapital(target)) *
-                   (IsGuarded(owner) ? owner.GuardFactor : 1.0f);
-        }
-
-        /// <summary>Defence against a certain attacker, with the help of the defender's allies.</summary>
-        public float GetDefenseStrength(MunicipalityState target, string attackerId)
-        {
-            return GetDefenseStrength(target) + Diplomacy.GetAllySupport(target, attackerId);
-        }
-
-        public bool TryInvade(MunicipalityState source, MunicipalityState target, int boost, out BattleResult result,
-            out string error)
-        {
-            error = GetInvasionBlocker(source, target, boost);
-            if (error != null)
-            {
-                result = null;
-                return false;
-            }
-
-            result = ResolveBattle(source, target, boost);
-            return true;
-        }
-
-        private BattleResult ResolveBattle(MunicipalityState source, MunicipalityState target, int boost)
-        {
-            adjacency.TryGetLink(source.Id, target.Id, out AdjacencyLink link);
-            Faction attacker = GetOwner(source);
-            Faction defender = GetOwner(target);
-            int attackers = MilitaryBalance.AttackForce(source);
-            int defenders = target.Troops;
-
-            float attackStrength = GetSortieStrength(source, link.IsSea, boost);
-            float ownDefense = GetDefenseStrength(target);
-            float defenseStrength = GetDefenseStrength(target, attacker.Id);
-            float advantage = attackStrength / Math.Max(0.0001f, defenseStrength);
-            RouletteRoll roll = RouletteRoll.Spin(random, EstimateWinChance(source, target, boost));
-            float ratio = DrawBattleRatio(advantage, roll.Success);
-
-            // Setting out takes its toll on the attacker's finances, win or lose, and ends its truce.
-            float sortieCost = GetSortieCost(source, boost);
-            Pay(attacker.Id, sortieCost);
-            attacker.TruceUntilTurn = 0;
-
-            var result = new BattleResult
-            {
-                AttackerFactionId = attacker.Id,
-                DefenderFactionId = defender.Id,
-                SourceId = source.Id,
-                TargetId = target.Id,
-                BySea = link.IsSea,
-                AttackingTroops = attackers,
-                DefendingTroops = defenders,
-                AttackerWon = roll.Success,
-                AttackStrength = attackStrength,
-                DefenseStrength = defenseStrength,
-                AllySupport = defenseStrength - ownDefense,
-                Roll = roll,
-                SortieCost = sortieCost,
-            };
-
-            source.Troops -= attackers;
-            movedThisTurn.Add(source.Id);
-            if (result.AttackerWon)
-            {
-                result.AttackerLosses = Math.Min(attackers,
-                    (int)Math.Round(attackers * MilitaryBalance.WinnerLossRate / ratio));
-                result.DefenderLosses = defenders;
-                Conquer(target, attacker, defender, attackers - result.AttackerLosses, result);
-                movedThisTurn.Add(target.Id);
-            }
-            else
-            {
-                result.AttackerLosses = (int)Math.Round(attackers * MilitaryBalance.BeatenAttackerLossRate);
-                result.DefenderLosses = Math.Min(defenders,
-                    (int)Math.Round(defenders * MilitaryBalance.WinnerLossRate * ratio));
-                source.Troops += attackers - result.AttackerLosses;
-                target.Troops -= result.DefenderLosses;
-            }
-
-            // Allies only lend their strength, so the losses come out of the defender's own part.
-            result.AttackStrengthLeft = attackStrength * (1.0f - (float)result.AttackerLosses / Math.Max(1, attackers));
-            result.DefenseStrengthLeft = result.AttackerWon
-                ? 0.0f
-                : defenseStrength - ownDefense * result.DefenderLosses / Math.Max(1, defenders);
-            result.AttackerTotalStrength = GetStrength(attacker.Id);
-            result.DefenderTotalStrength = GetStrength(defender.Id);
-            result.Summary = Describe(result, source, target, attacker, defender);
-            AddNews(result.Summary);
-            turnEndBattles.Add(result);
-            return result;
-        }
-
-        private void Conquer(MunicipalityState target, Faction attacker, Faction defender, int occupyingTroops,
-            BattleResult result)
-        {
-            MunicipalityState attackerCapital = GetCapital(attacker.Id);
-            bool capitalFell = defender.CapitalId == target.Id;
-
-            // The winner takes part of the money; a fallen capital's remaining money goes with the government.
-            float plunder = (float)Math.Round(target.Treasury * MilitaryBalance.PlunderRate, 1);
-            float remaining = target.Treasury - plunder;
-            attackerCapital.Treasury = (float)Math.Round(attackerCapital.Treasury + plunder, 1);
-            target.Treasury = 0.0f;
-            result.Plunder = plunder;
-
-            target.OwnerId = attacker.Id;
-            target.Troops = occupyingTroops;
-            target.Stability = MunicipalityState.Clamp(target.Stability - MilitaryBalance.ConquestStabilityLoss);
-            target.Economy = MunicipalityState.Clamp(target.Economy - MilitaryBalance.ConquestEconomyLoss);
-
-            if (!capitalFell)
-            {
-                return;
-            }
-
-            MunicipalityState newCapital = null;
-            foreach (MunicipalityState state in GetTerritories(defender.Id))
-            {
-                if (newCapital == null || state.Population > newCapital.Population)
-                {
-                    newCapital = state;
-                }
-            }
-
-            if (newCapital == null)
-            {
-                defender.CapitalId = null;
-                result.DefenderEliminated = true;
-                Diplomacy.RemoveFaction(defender.Id);
-                return;
-            }
-
-            defender.CapitalId = newCapital.Id;
-            newCapital.Treasury = (float)Math.Round(newCapital.Treasury + remaining, 1);
-            result.DefenderNewCapitalId = newCapital.Id;
-            if (defender.IsPlayer)
-            {
-                economy.Player = newCapital;
-                economy.ResetDeltaBase();
-            }
-        }
-
-        private string Describe(BattleResult result, MunicipalityState source, MunicipalityState target,
-            Faction attacker, Faction defender)
-        {
-            string route = result.BySea ? "海路で" : string.Empty;
-            string text = result.AttackerWon
-                ? $"{attacker.DisplayName}が{source.Name}から{route}{target.Name}を占領"
-                : $"{attacker.DisplayName}の{route}{target.Name}侵攻を{defender.DisplayName}が撃退";
-            if (result.DefenderEliminated)
-            {
-                text += $"。{defender.DisplayName}は滅亡";
-            }
-            else if (result.DefenderNewCapitalId != null &&
-                     economy.TryGetState(result.DefenderNewCapitalId, out MunicipalityState capital))
-            {
-                text += $"。{defender.DisplayName}は{capital.Name}へ移転";
-            }
-
-            return text;
-        }
-
-        /// <summary>
-        /// How one-sided a battle was, which sets the losses: both sides' luck is drawn until it
-        /// agrees with what the roulette decided. Above 1 the attacker was stronger.
-        /// </summary>
-        private float DrawBattleRatio(float advantage, bool attackerWon)
-        {
-            const int tries = 30;
-            for (int attempt = 0; attempt < tries; attempt++)
-            {
-                float ratio = advantage * Luck() / Luck();
-                if (ratio > 1.0f == attackerWon)
-                {
-                    return ratio;
-                }
-            }
-
-            // The roulette chose the all but impossible, so call it a close battle.
-            return attackerWon ? 1.01f : 0.99f;
-        }
-
-        private float Luck()
-        {
-            return 1.0f - MilitaryBalance.LuckSpread + 2.0f * MilitaryBalance.LuckSpread * (float)random.NextDouble();
-        }
-
         internal void AddNews(string text)
         {
             turnNews.Add(text);
@@ -796,7 +543,8 @@ namespace TokyoDominion.Military
 
         /// <summary>
         /// Ends the turn: the other factions act, then every municipality collects tax and grows,
-        /// then each faction pays its troops. Diplomacy comes after the battles. Returns the player's report with this turn's news.
+        /// then each faction pays its troops and the cost of governing its territories. Diplomacy comes
+        /// after the battles. Returns the player's report with this turn's news.
         /// </summary>
         public TurnReport ProcessTurnEnd(int newTurn)
         {
@@ -805,6 +553,8 @@ namespace TokyoDominion.Military
             turnNews.Clear();
             // Drops the player's own invasions, which were shown when they were made.
             turnEndBattles.Clear();
+            turnEndCollapses.Clear();
+            PendingInvasion = null;
 
             // The player has acted during the turn; now the others take theirs.
             Assist.SpinForOthers();
@@ -815,6 +565,7 @@ namespace TokyoDominion.Military
             MunicipalitySnapshot reportBase = economy.Player.Id == before.Id ? before : new MunicipalitySnapshot(economy.Player);
             TurnReport report = economy.ProcessTurnEnd(newTurn, reportBase);
             report.Upkeep = PayUpkeep();
+            report.GoverningLosses = PayGoverningCosts();
 
             report.News.AddRange(turnNews);
 
@@ -855,6 +606,13 @@ namespace TokyoDominion.Military
                     if (faction.IsPlayer)
                     {
                         AddNews("資金不足で兵の一部が離脱しました");
+                    }
+
+                    CollapseResult collapse = CollapseIfTooWeak(faction);
+                    if (collapse != null)
+                    {
+                        turnEndCollapses.Add(collapse);
+                        AddNews(DescribeCollapse(collapse));
                     }
                 }
             }

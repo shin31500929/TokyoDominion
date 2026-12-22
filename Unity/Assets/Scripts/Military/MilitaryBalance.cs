@@ -55,13 +55,75 @@ namespace TokyoDominion.Military
         /// <summary>Share of a territory's troops sent in an invasion. The rest stay as a garrison.</summary>
         public const float AttackShare = 0.8f;
 
-        /// <summary>Losses of the winner at even strength; they shrink as the advantage grows.</summary>
-        public const float WinnerLossRate = 0.35f;
+        /// <summary>
+        /// Share of each other territory's troops that joins an attack or a defence. With it a battle
+        /// is between whole factions, as it has to be when the winner takes everything.
+        /// </summary>
+        public const float SupportShare = 0.5f;
+
+        /// <summary>The winner loses this share of the loser's strength, so an even battle costs the most.</summary>
+        public const float WinnerLossRate = 0.25f;
 
         /// <summary>Losses of an attacker that is beaten back.</summary>
         public const float BeatenAttackerLossRate = 0.6f;
 
-        /// <summary>Share of a captured territory's (or capital's) money that the winner takes.</summary>
+        /// <summary>Losses of an attacker that turns back before the battle (撤退).</summary>
+        public const float RetreatLossRate = 0.05f;
+
+        /// <summary>Share of the troops in a beaten faction's other territories that joins the winner.</summary>
+        public const float SurrenderShare = 0.5f;
+
+        // ----- Coalition (連合軍): a neighbour that fears the attacker joins the defender -----
+
+        public const float CoalitionBaseChance = 0.15f;
+        public const float CoalitionChancePerTerritory = 0.05f;
+
+        /// <summary>Added when the attacker is this many times stronger: nobody likes to see the weak swallowed.</summary>
+        public const float CoalitionUnderdogRatio = 3.0f;
+        public const float CoalitionUnderdogChance = 0.25f;
+        public const float CoalitionMaxChance = 0.6f;
+
+        /// <summary>Share of its whole strength that the neighbour brings.</summary>
+        public const float CoalitionSupportShare = 0.35f;
+
+        // ----- Counterattack (反撃) after a failed invasion -----
+
+        /// <summary>The chance follows both sides' remaining strength, within these limits.</summary>
+        public const float CounterMinChance = 0.1f;
+        public const float CounterMaxChance = 0.6f;
+
+        /// <summary>Losses of all the attacker's territories when the counterattack succeeds.</summary>
+        public const float CounterLossRate = 0.25f;
+
+        /// <summary>Share of the defending territory's troops that occupies the land it takes.</summary>
+        public const float CounterOccupyShare = 0.3f;
+
+        // ----- Holding an empire -----
+
+        /// <summary>
+        /// 統治コスト: share of its troops a faction loses every turn for each territory beyond the first,
+        /// up to a limit that still lets a well-run faction unite Tokyo.
+        /// </summary>
+        public const float GoverningRate = 0.03f;
+        public const float MaxGoverningRate = 0.12f;
+
+        /// <summary>
+        /// 帝国崩壊: an empire falls apart when a failed invasion or unpaid soldiers leave it less than this
+        /// share of the troops it can keep. Losses are shares, so troops never reach zero by themselves.
+        /// </summary>
+        public const float CollapseTroopShare = 0.25f;
+
+        /// <summary>Share of the cap that the home municipality and those that break away have afterwards.</summary>
+        public const float CollapseHomeTroopShare = 0.4f;
+        public const float FreedTroopShare = 0.3f;
+
+        /// <summary>Money of a municipality that breaks away, as a share of its annual budget.</summary>
+        public const float FreedTreasuryRate = 0.05f;
+
+        /// <summary>Nobody invades the pieces of a fallen empire for this long, unless they attack first.</summary>
+        public const int CollapseTruceTurns = 4;
+
+        /// <summary>Share of a beaten faction's money that the winner takes.</summary>
         public const float PlunderRate = 0.5f;
 
         /// <summary>Rating loss of a conquered territory: unrest and damage.</summary>
@@ -80,11 +142,24 @@ namespace TokyoDominion.Military
         /// </summary>
         public const int AiAttackPlayerStartTurn = 13;
 
+        /// <summary>The other factions turn back when the event and a coalition leave them less chance than this.</summary>
+        public const float AiRetreatChance = 0.4f;
+
         /// <summary>The other factions only attack when they expect at least this much advantage.</summary>
-        public const float AiAttackMargin = 1.25f;
+        public const float AiAttackMargin = 1.4f;
+
+        /// <summary>Advantage beyond this makes a target no more attractive: it is as good as won.</summary>
+        public const float AiSafeAdvantage = 1.6f;
+
+        /// <summary>
+        /// The other factions pass up a target smaller than this share of their own size the more often the
+        /// smaller it is, down to the chance below. It gives towns and villages time to grow.
+        /// </summary>
+        public const float AiWorthwhileShare = 0.5f;
+        public const float AiMinorTargetChance = 0.1f;
 
         /// <summary>Chance that a faction with a good target attacks in a turn.</summary>
-        public const float AiAggression = 0.45f;
+        public const float AiAggression = 0.35f;
 
         /// <summary>The other factions keep this many months of upkeep in reserve before spending.</summary>
         public const float AiReserveMonths = 3.0f;
@@ -144,6 +219,18 @@ namespace TokyoDominion.Military
         public static int AttackForce(MunicipalityState source)
         {
             return (int)Math.Floor(source.Troops * AttackShare);
+        }
+
+        /// <summary>Troops a territory sends to help another one of its faction in battle.</summary>
+        public static int SupportForce(MunicipalityState territory)
+        {
+            return (int)Math.Floor(territory.Troops * SupportShare);
+        }
+
+        /// <summary>Share of its troops that a faction with this many territories loses every turn.</summary>
+        public static float GoverningCost(int territories)
+        {
+            return Math.Min(MaxGoverningRate, Math.Max(0, territories - 1) * GoverningRate);
         }
 
         public static float AttackStrength(int troops, MunicipalityState source, bool bySea)

@@ -44,7 +44,12 @@ namespace TokyoDominion.UI
             public Faction Defender;
             public string SourceName;
             public string TargetName;
-            public string NewCapitalName;
+            public Faction Coalition;
+
+            /// <summary>More happens after the battle: a counterattack that succeeds, or the attacker's fall.</summary>
+            public bool HasAftermath;
+            public bool AftermathShown;
+            public float StampTime;
             public bool Featured;
             public MapCamera Camera;
             public float Start;
@@ -66,12 +71,18 @@ namespace TokyoDominion.UI
 
         private static readonly Timing FeaturedTiming = new Timing(0.45f, 0.95f, 1.6f, 0.9f, 1.1f);
         private static readonly Timing QuickTiming = new Timing(0.22f, 0.36f, 0.42f, 0.4f, 0.25f);
+
+        /// <summary>The same, held longer for what follows the battle.</summary>
+        private static readonly Timing AftermathTiming = new Timing(0.45f, 0.95f, 1.6f, 0.9f, 3.0f);
         private static readonly Color BannerColor = new Color(0.020f, 0.022f, 0.050f, 0.92f);
         private static readonly Color TargetColor = new Color(1.0f, 0.83f, 0.20f);
         private static readonly Color WonStampColor = new Color(0.72f, 0.06f, 0.10f, 0.96f);
         private static readonly Color LostStampColor = new Color(0.10f, 0.12f, 0.22f, 0.96f);
 
         private const float CameraSeconds = 0.4f;
+
+        /// <summary>From the end of the battle's outcome until a counterattack or a fall is shown.</summary>
+        private const float AftermathDelay = 0.6f;
 
         /// <summary>Quick invasions start this far apart, or closer when there are many.</summary>
         private const float QuickInterval = 0.3f;
@@ -294,10 +305,8 @@ namespace TokyoDominion.UI
                     Defender = defender,
                     SourceName = source.Name,
                     TargetName = target.Name,
-                    NewCapitalName = economy.TryGetState(battle.DefenderNewCapitalId ?? string.Empty,
-                        out MunicipalityState newCapital)
-                        ? newCapital.Name
-                        : null,
+                    Coalition = military.TryGetFaction(battle.CoalitionFactionId, out Faction coalition) ? coalition : null,
+                    HasAftermath = battle.Collapse != null || battle.CounterRoll?.Success == true,
                     Featured = attacker.IsPlayer || defender.IsPlayer,
                     Seed = clips.Count * 100 + attacker.Index,
                 };
@@ -408,7 +417,7 @@ namespace TokyoDominion.UI
 
         private static Timing GetTiming(Clip clip)
         {
-            return clip.Featured ? FeaturedTiming : QuickTiming;
+            return !clip.Featured ? QuickTiming : clip.HasAftermath ? AftermathTiming : FeaturedTiming;
         }
 
         // ----- Playing -----
@@ -435,7 +444,7 @@ namespace TokyoDominion.UI
 
             foreach (Clip clip in clips)
             {
-                if (clip.Featured && clock >= clip.Start && clock < clip.Start + FeaturedTiming.End)
+                if (clip.Featured && clock >= clip.Start && clock < clip.Start + GetTiming(clip).End)
                 {
                     return true;
                 }
@@ -643,6 +652,12 @@ namespace TokyoDominion.UI
                 Resolve(clip);
             }
 
+            if (clip.HasAftermath && !clip.AftermathShown &&
+                time >= (clip.Featured ? timing.OutcomeEnd + AftermathDelay : timing.ClashEnd))
+            {
+                ShowAftermath(clip, time);
+            }
+
             UpdateLand(clip, time, timing);
             if (time >= timing.End)
             {
@@ -683,7 +698,7 @@ namespace TokyoDominion.UI
 
             if (clip.Featured)
             {
-                UpdateStamp(clip, path.End, time - timing.ClashEnd, fade);
+                UpdateStamp(clip, path.End, time - clip.StampTime, fade);
             }
         }
 
@@ -754,12 +769,73 @@ namespace TokyoDominion.UI
                 {
                     clip.PreviousFill = graphic.FillColor;
                     SetRevealArea(clip, graphic);
-                    map.ShowConquest(military, battle.TargetId, battle.AttackerFactionId);
+                    // The rest of the beaten faction's land changes hands at the same moment.
+                    var newOwners = new Dictionary<string, string>(StringComparer.Ordinal)
+                    {
+                        [battle.TargetId] = battle.AttackerFactionId,
+                    };
+                    foreach (string id in battle.AbsorbedIds)
+                    {
+                        newOwners[id] = battle.AttackerFactionId;
+                    }
+
+                    map.ShowNewOwners(military, newOwners);
                 }
             }
 
-            map.ShowStrengthsAfter(battle);
+            clip.StampTime = GetTiming(clip).ClashEnd;
+            if (!clip.HasAftermath)
+            {
+                map.ShowStrengthsAfter(battle);
+            }
+
             ShowResult(clip);
+        }
+
+        /// <summary>The counterattack took its toll, and perhaps the attacker's whole empire fell with it.</summary>
+        private void ShowAftermath(Clip clip, float time)
+        {
+            clip.AftermathShown = true;
+            BattleResult battle = clip.Battle;
+            var newOwners = new Dictionary<string, string>(StringComparer.Ordinal);
+            if (battle.CounterTookSource)
+            {
+                newOwners[battle.SourceId] = battle.DefenderFactionId;
+            }
+
+            if (battle.Collapse != null)
+            {
+                foreach (string id in battle.Collapse.FreedIds)
+                {
+                    // Every municipality goes back to the faction it founded, which has its id.
+                    newOwners[id] = id;
+                }
+            }
+
+            map.ShowNewOwners(military, newOwners);
+            map.ShowStrengthsAfter(battle);
+            bool isPlayerHit = clip.Attacker.IsPlayer;
+            string text = battle.Collapse != null
+                ? $"{clip.Attacker.DisplayName}が崩壊、{battle.Collapse.FreedIds.Count}自治体が独立！"
+                : battle.CounterTookSource ? $"{clip.Defender.DisplayName}が反撃、{clip.SourceName}を奪取！"
+                : $"{clip.Defender.DisplayName}の反撃！　兵 −{battle.CounterLosses:N0}人";
+            if (!clip.Featured)
+            {
+                frontNews.Add(text);
+                bannerDetail.text = DescribeFrontNews();
+                return;
+            }
+
+            if (bannerClip != clip)
+            {
+                return;
+            }
+
+            ShowCaption(EconomyFormat.Colored(text, isPlayerHit ? EconomyFormat.LossColor : UITheme.Notice));
+            ShowStamp(battle.Collapse != null ? isPlayerHit ? "帝国崩壊…" : "敵国崩壊！"
+                : battle.CounterTookSource ? isPlayerHit ? $"{clip.SourceName} 陥落…" : $"{clip.SourceName} GET！"
+                : isPlayerHit ? "反撃された…" : "反撃成功！", !isPlayerHit);
+            clip.StampTime = time;
         }
 
         /// <summary>The colour spreads from the border that the attackers crossed to the far end.</summary>
@@ -837,10 +913,12 @@ namespace TokyoDominion.UI
 
             BattleResult battle = clip.Battle;
             string route = battle.BySea ? "海路で" : string.Empty;
-            scoreboard.Show(battle, clip.Attacker, clip.Defender, clip.Attacker.IsPlayer
+            scoreboard.Show(battle, clip.Attacker, clip.Defender, clip.Coalition, clip.Attacker.IsPlayer
                 ? $"{clip.SourceName}　→　{clip.TargetName}"
                 : EconomyFormat.Colored($"敵襲！　{clip.TargetName}防衛戦", EconomyFormat.LossColor));
-            ShowCaption(clip.Attacker.IsPlayer
+            string conditions = DescribeConditions(clip);
+            ShowCaption(conditions.Length > 0 ? conditions
+                : clip.Attacker.IsPlayer
                 ? $"{clip.SourceName}から{route}{clip.TargetName}へ進軍開始！"
                 : $"{clip.Attacker.DisplayName}が{route}{clip.TargetName}に迫る！");
         }
@@ -851,9 +929,11 @@ namespace TokyoDominion.UI
             if (!clip.Featured)
             {
                 string news = battle.AttackerWon
-                    ? $"{ColoredName(clip.Attacker)}が{clip.TargetName}を占領"
-                    : $"{ColoredName(clip.Defender)}が{clip.TargetName}を守り切る";
-                frontNews.Add(battle.DefenderEliminated ? $"{news}　{clip.Defender.DisplayName}は滅亡" : news);
+                    ? battle.AbsorbedIds.Count > 0
+                        ? $"{ColoredName(clip.Attacker)}が{clip.Defender.DisplayName}の{battle.AbsorbedIds.Count + 1}自治体を吸収"
+                        : $"{ColoredName(clip.Attacker)}が{clip.TargetName}を占領　{clip.Defender.DisplayName}は滅亡"
+                    : $"{ColoredName(clip.Defender)}{(clip.Coalition != null ? "の連合軍" : string.Empty)}が{clip.TargetName}を守り切る";
+                frontNews.Add(news);
                 bannerDetail.text = DescribeFrontNews();
                 return;
             }
@@ -868,13 +948,29 @@ namespace TokyoDominion.UI
             ShowCaption(EconomyFormat.Colored(DescribeOutcome(clip, playerWon),
                 playerWon ? UITheme.Notice : EconomyFormat.LossColor));
 
-            stampText.text = clip.Attacker.IsPlayer
-                ? playerWon ? $"{clip.TargetName} GET！" : "撤退…"
-                : playerWon ? "防衛成功！" : $"{clip.TargetName} 陥落…";
+            ShowStamp(clip.Attacker.IsPlayer
+                ? !playerWon ? "敗北…"
+                : battle.AbsorbedIds.Count > 0 ? $"{battle.AbsorbedIds.Count + 1}領土 GET！" : $"{clip.TargetName} GET！"
+                : playerWon ? "防衛成功！" : $"{clip.TargetName} 陥落…", playerWon);
+        }
+
+        private void ShowStamp(string text, bool playerWon)
+        {
+            stampText.text = text;
             stampText.color = playerWon ? new Color(1.0f, 0.88f, 0.42f) : new Color(0.80f, 0.85f, 0.95f);
             stamp.color = playerWon ? WonStampColor : LostStampColor;
             stamp.rectTransform.sizeDelta = new Vector2(MeasureStamp(stampText.text) + 80.0f, 116.0f);
             stamp.gameObject.SetActive(true);
+        }
+
+        /// <summary>The event on the way and the coalition, or an empty text when there were neither.</summary>
+        private static string DescribeConditions(Clip clip)
+        {
+            float change = clip.Battle.Event.StrengthChange;
+            string text = change == 0.0f ? string.Empty
+                : $"{clip.Battle.Event.Name}で攻撃側{(change > 0.0f ? "+" : "−")}{Mathf.Abs(change) * 100.0f:0}%！";
+            return clip.Coalition == null ? text
+                : (text.Length > 0 ? text + "　" : string.Empty) + $"{clip.Coalition.DisplayName}が守備側に参戦！";
         }
 
         private static string DescribeOutcome(Clip clip, bool playerWon)
@@ -884,12 +980,8 @@ namespace TokyoDominion.UI
             {
                 return playerWon
                     ? $"{clip.Attacker.DisplayName}を撃退し、{clip.TargetName}を守り切った！"
-                    : $"{clip.TargetName}の守りを崩せず撤退…";
-            }
-
-            if (battle.DefenderEliminated)
-            {
-                return $"{clip.TargetName}が陥落、{clip.Defender.DisplayName}は滅亡！";
+                    : $"{clip.TargetName}の守りを崩せず敗北…" +
+                      (battle.CounterRoll?.Success == false ? "　反撃は食い止めた" : string.Empty);
             }
 
             if (playerWon && battle.Roll.Chance < ComebackChance)
@@ -897,14 +989,9 @@ namespace TokyoDominion.UI
                 return $"勝率{battle.Roll.Chance * 100.0f:0}%からの大逆転勝利！";
             }
 
-            if (clip.NewCapitalName != null)
-            {
-                return $"首都が陥落！　{clip.Defender.DisplayName}は{clip.NewCapitalName}へ移転";
-            }
-
-            return playerWon
-                ? $"{clip.TargetName}の守りを打ち破った！"
-                : $"{clip.TargetName}を奪われた…";
+            return battle.AbsorbedIds.Count > 0
+                ? $"{clip.Defender.DisplayName}の{battle.AbsorbedIds.Count + 1}領土をまるごと吸収！"
+                : $"{clip.TargetName}が陥落、{clip.Defender.DisplayName}は滅亡！";
         }
 
         private string DescribeFrontNews()
