@@ -764,6 +764,7 @@ namespace TokyoDominion.UI
             ratingTable.ShowRatings(state.Economy, state.Industry, state.Infrastructure, state.Security, state.Military,
                 state.Diplomacy, state.Stability);
             detailText.text =
+                DescribeAssist(gameManager.Military, state) +
                 $"{MunicipalityLabels.GetRegionLabel(municipality.Region)}の{MunicipalityLabels.GetTypeLabel(municipality.Type)}・" +
                 $"毎ターン税収 {EconomyFormat.Money(EconomyBalance.MonthlyIncome(state))}\n" +
                 DescribeSeaRoute(gameManager, municipality.Id) +
@@ -799,17 +800,36 @@ namespace TokyoDominion.UI
                 label = ownerLabel + DescribePact(military, owner) + attack;
             }
 
-            return $"<color=#{ColorUtility.ToHtmlStringRGB(color)}>{label}{DescribeAssist(military, owner)}</color>";
+            return $"<color=#{ColorUtility.ToHtmlStringRGB(color)}>{label}</color>";
         }
 
-        /// <summary>The truce or guard that the ruler got from a special assist, with the time left.</summary>
-        private static string DescribeAssist(MilitarySystem military, Faction owner)
+        /// <summary>
+        /// The truce or guard that the municipality's ruler got from a special assist, with the time
+        /// left, as a line of the detail text (empty for none).
+        /// </summary>
+        private static string DescribeAssist(MilitarySystem military, MunicipalityState state)
         {
+            Faction owner = military?.GetOwner(state);
+            if (owner == null)
+            {
+                return string.Empty;
+            }
+
             int turn = military.Diplomacy.CurrentTurn;
-            string text = military.IsUnderTruce(owner) ? $"・停戦（あと{owner.TruceUntilTurn - turn}か月）" : string.Empty;
-            return military.IsGuarded(owner)
-                ? text + $"・防御{owner.GuardFactor:0.0}倍（あと{owner.GuardUntilTurn - turn}か月）"
-                : text;
+            var effects = new List<string>();
+            if (military.IsUnderTruce(owner))
+            {
+                effects.Add($"停戦（あと{owner.TruceUntilTurn - turn}か月）");
+            }
+
+            if (military.IsGuarded(owner))
+            {
+                effects.Add($"防御{owner.GuardFactor:0.0}倍（あと{owner.GuardUntilTurn - turn}か月）");
+            }
+
+            return effects.Count == 0
+                ? string.Empty
+                : EconomyFormat.Colored(string.Join("・", effects), UITheme.Notice) + "\n";
         }
 
         private static string DescribePact(MilitarySystem military, Faction owner)
