@@ -1,5 +1,7 @@
 using System.Collections.Generic;
 using TokyoDominion.Core;
+using TokyoDominion.Economy;
+using TokyoDominion.Map;
 using TokyoDominion.Military;
 using TokyoDominion.Municipality;
 using UnityEngine;
@@ -12,13 +14,18 @@ namespace TokyoDominion.UI
     {
         public const string SceneName = "MunicipalitySelectScene";
 
+        private static readonly Vector2 ListButtonSize = new Vector2(158.0f, 60.0f);
+        private const int ListColumns = 6;
+
         private readonly Dictionary<string, Button> regionButtons = new Dictionary<string, Button>();
         private readonly Dictionary<string, Button> municipalityButtons = new Dictionary<string, Button>();
 
         private RectTransform listContent;
+        private MunicipalityLocatorMap locatorMap;
         private Text nameText;
         private Text summaryText;
-        private Text statsText;
+        private StatTableView factTable;
+        private StatTableView ratingTable;
         private Button startButton;
         private string currentRegion;
         private string selectedMunicipalityId;
@@ -33,19 +40,22 @@ namespace TokyoDominion.UI
                 return;
             }
 
-            BuildLayout(gameManager.Municipalities);
+            BuildLayout(gameManager.Municipalities, gameManager.MapShapes);
             ShowRegion(MunicipalityData.RegionWards);
             SelectMunicipality(null);
         }
 
-        private void BuildLayout(MunicipalityManager municipalities)
+        private void BuildLayout(MunicipalityManager municipalities, MunicipalityMapShapes mapShapes)
         {
             Canvas canvas = ScreenUIFactory.CreateCanvas("MunicipalitySelectCanvas");
+            ScreenUIFactory.CreateBackdrop(canvas.transform, 1.0f);
+            ScreenUIFactory.CreateImage(canvas.transform, "SelectTitleAccent", new Vector2(-896.0f, 470.0f),
+                new Vector2(8.0f, 54.0f), UITheme.Primary);
             ScreenUIFactory.CreateText(canvas.transform, "SelectTitle", "自治体を選択",
-                new Vector2(-380.0f, 470.0f), new Vector2(1040.0f, 80.0f), 46,
+                new Vector2(-360.0f, 470.0f), new Vector2(1040.0f, 80.0f), 46,
                 TextAnchor.MiddleLeft, true);
 
-            float tabX = -720.0f;
+            float tabX = -740.0f;
             foreach (string region in MunicipalityLabels.RegionOrder)
             {
                 string capturedRegion = region;
@@ -54,21 +64,30 @@ namespace TokyoDominion.UI
                 Button tab = ScreenUIFactory.CreateButton(canvas.transform, label, new Vector2(tabX, 375.0f),
                     new Vector2(320.0f, 72.0f), () => ShowRegion(capturedRegion));
                 regionButtons[region] = tab;
-                tabX += 340.0f;
+                tabX += 360.0f;
             }
 
             listContent = ScreenUIFactory.CreateScrollGrid(canvas.transform, "MunicipalityList",
-                new Vector2(-380.0f, -90.0f), new Vector2(1040.0f, 820.0f), new Vector2(232.0f, 72.0f),
-                new Vector2(14.0f, 14.0f), 4);
+                new Vector2(-380.0f, 132.0f), new Vector2(1040.0f, 376.0f), ListButtonSize,
+                new Vector2(10.0f, 10.0f), ListColumns);
+            if (mapShapes != null && mapShapes.Count > 0)
+            {
+                locatorMap = MunicipalityLocatorMap.Create(canvas.transform, new Vector2(-380.0f, -285.0f),
+                    new Vector2(1040.0f, 430.0f), mapShapes, municipalities);
+                locatorMap.MunicipalityTapped += SelectFromMap;
+            }
 
             Image detailPanel = ScreenUIFactory.CreatePanel(canvas.transform, "DetailPanel",
                 new Vector2(560.0f, -10.0f), new Vector2(700.0f, 980.0f));
             nameText = ScreenUIFactory.CreateText(detailPanel.transform, "SelectedName", string.Empty,
                 new Vector2(0.0f, 400.0f), new Vector2(620.0f, 80.0f), 48, TextAnchor.MiddleCenter, true);
             summaryText = ScreenUIFactory.CreateText(detailPanel.transform, "SelectedSummary", string.Empty,
-                new Vector2(0.0f, 300.0f), new Vector2(620.0f, 110.0f), 26, TextAnchor.MiddleCenter);
-            statsText = ScreenUIFactory.CreateText(detailPanel.transform, "SelectedStats", string.Empty,
-                new Vector2(0.0f, 20.0f), new Vector2(560.0f, 420.0f), 28, TextAnchor.UpperLeft);
+                new Vector2(0.0f, 338.0f), new Vector2(620.0f, 40.0f), 26, TextAnchor.MiddleCenter);
+            summaryText.color = UITheme.SubtleText;
+            factTable = StatTableView.CreateFacts(detailPanel.transform, "Facts", new Vector2(0.0f, 304.0f), 560.0f,
+                37.0f, 25, 1, "人口", "年間予算", "開始時の資金", "兵力上限", "難易度");
+            ratingTable = StatTableView.CreateRatings(detailPanel.transform, "Ratings", new Vector2(0.0f, 97.0f),
+                560.0f, 38.0f, 25, "経済", "産業", "インフラ", "治安", "練度", "外交", "安定");
 
             var sourceLines = new List<string>();
             if (!string.IsNullOrEmpty(municipalities.PopulationSource))
@@ -82,7 +101,7 @@ namespace TokyoDominion.UI
             }
 
             ScreenUIFactory.CreateText(detailPanel.transform, "DataSources", string.Join("\n", sourceLines),
-                new Vector2(0.0f, -225.0f), new Vector2(660.0f, 70.0f), 18, TextAnchor.MiddleCenter);
+                new Vector2(0.0f, -225.0f), new Vector2(670.0f, 70.0f), 17, TextAnchor.MiddleCenter);
 
             startButton = ScreenUIFactory.CreateButton(detailPanel.transform, "この自治体で開始",
                 new Vector2(0.0f, -320.0f), new Vector2(460.0f, 86.0f), StartSelectedGame);
@@ -114,12 +133,30 @@ namespace TokyoDominion.UI
             {
                 string municipalityId = municipality.Id;
                 Button button = ScreenUIFactory.CreateButton(listContent, municipality.Name, Vector2.zero,
-                    new Vector2(232.0f, 72.0f), () => SelectMunicipality(municipalityId));
+                    ListButtonSize, () => SelectMunicipality(municipalityId), 26);
                 municipalityButtons[municipalityId] = button;
             }
 
             listContent.anchoredPosition = Vector2.zero;
             RefreshMunicipalityButtons();
+        }
+
+        /// <summary>Selects a municipality tapped on the map, opening the tab that lists it.</summary>
+        private void SelectFromMap(string municipalityId)
+        {
+            GameManager gameManager = GameManager.Instance;
+            if (gameManager == null ||
+                !gameManager.Municipalities.TryGetById(municipalityId, out MunicipalityData municipality))
+            {
+                return;
+            }
+
+            if (municipality.Region != currentRegion)
+            {
+                ShowRegion(municipality.Region);
+            }
+
+            SelectMunicipality(municipalityId);
         }
 
         private void SelectMunicipality(string municipalityId)
@@ -133,32 +170,31 @@ namespace TokyoDominion.UI
 
             selectedMunicipalityId = municipality?.Id;
             startButton.interactable = municipality != null;
-            ScreenUIFactory.SetButtonState(startButton, false, municipality == null);
+            ScreenUIFactory.SetButtonState(startButton, municipality != null, municipality == null);
             RefreshMunicipalityButtons();
 
             if (municipality == null)
             {
                 nameText.text = "未選択";
-                summaryText.text = "左の一覧から\nプレイする自治体を選んでください";
-                statsText.text = string.Empty;
+                summaryText.text = "左の一覧か地図から自治体を選んでください";
+                factTable.Hide();
+                ratingTable.Hide();
                 return;
             }
 
             nameText.text = municipality.Name;
-            int troopCap = MilitaryBalance.TroopCap(municipality.WorkingAgePopulation);
             summaryText.text =
-                $"{MunicipalityLabels.GetRegionLabel(municipality.Region)} / {MunicipalityLabels.GetTypeLabel(municipality.Type)}\n" +
-                $"人口 {municipality.Population:N0}人\n" +
-                $"兵力上限 {troopCap:N0}人・難易度 {MilitaryBalance.GetDifficultyLabel(troopCap)}";
-            statsText.text =
-                $"資金　　　{municipality.Finance:N0}\n" +
-                $"経済　　　{municipality.Economy:0}\n" +
-                $"産業　　　{municipality.Industry:0}\n" +
-                $"インフラ　{municipality.Infrastructure:0}\n" +
-                $"治安　　　{municipality.Security:0}\n" +
-                $"軍事　　　{municipality.Military:0}\n" +
-                $"外交　　　{municipality.Diplomacy:0}\n" +
-                $"安定　　　{municipality.Stability:0}";
+                $"{MunicipalityLabels.GetRegionLabel(municipality.Region)} / {MunicipalityLabels.GetTypeLabel(municipality.Type)}";
+
+            int troopCap = MilitaryBalance.TroopCap(municipality.WorkingAgePopulation);
+            factTable.ShowFacts(
+                $"{municipality.Population:N0}人",
+                EconomyFormat.Money(municipality.Finance),
+                EconomyFormat.Money(municipality.Finance * EconomyBalance.StartingTreasuryRate),
+                $"{troopCap:N0}人",
+                MilitaryBalance.GetDifficultyLabel(troopCap));
+            ratingTable.ShowRatings(municipality.Economy, municipality.Industry, municipality.Infrastructure,
+                municipality.Security, municipality.Military, municipality.Diplomacy, municipality.Stability);
         }
 
         private void RefreshMunicipalityButtons()
@@ -167,6 +203,8 @@ namespace TokyoDominion.UI
             {
                 ScreenUIFactory.SetButtonState(entry.Value, entry.Key == selectedMunicipalityId, true);
             }
+
+            locatorMap?.Show(currentRegion, selectedMunicipalityId);
         }
 
         private void StartSelectedGame()

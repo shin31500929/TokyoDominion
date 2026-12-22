@@ -16,12 +16,12 @@ namespace TokyoDominion.UI
     /// </summary>
     public sealed class MilitaryPanelView : MonoBehaviour
     {
-        private static readonly Color CardColor = new Color(0.12f, 0.17f, 0.26f);
-        private static readonly Color TargetRowColor = new Color(0.20f, 0.27f, 0.38f);
-        private static readonly Color SubtleTextColor = new Color(0.70f, 0.76f, 0.85f);
-        private static readonly Color MilitaryColor = new Color(0.20f, 0.55f, 0.32f);
-        private static readonly Color InvadeColor = new Color(0.78f, 0.30f, 0.28f);
-        private static readonly Color MoveColor = new Color(0.30f, 0.45f, 0.70f);
+        private static readonly Color CardColor = UITheme.Card;
+        private static readonly Color TargetRowColor = UITheme.SelectedCard;
+        private static readonly Color SubtleTextColor = UITheme.SubtleText;
+        private static readonly Color MilitaryColor = UITheme.Military;
+        private static readonly Color InvadeColor = UITheme.Danger;
+        private static readonly Color MoveColor = UITheme.Neutral;
 
         private const float RowHeight = 66.0f;
 
@@ -149,7 +149,7 @@ namespace TokyoDominion.UI
             float innerWidth = size.x - 48.0f;
 
             ScreenUIFactory.CreateImage(transform, "MilitaryTitleAccent",
-                new Vector2(-innerWidth * 0.5f + 4.0f, top - 50.0f), new Vector2(8.0f, 48.0f), MilitaryColor);
+                new Vector2(-innerWidth * 0.5f + 4.0f, top - 50.0f), new Vector2(8.0f, 48.0f), UITheme.Primary);
             titleText = ScreenUIFactory.CreateText(transform, "MilitaryTitle", string.Empty,
                 new Vector2(16.0f, top - 50.0f), new Vector2(innerWidth - 24.0f, 56.0f), 38, TextAnchor.MiddleLeft,
                 true);
@@ -157,7 +157,7 @@ namespace TokyoDominion.UI
                 new Vector2(0.0f, top - 118.0f), new Vector2(innerWidth, 70.0f), 24, TextAnchor.MiddleLeft);
 
             // Base selector: the arrows step through the player's territories, front line first.
-            Image baseRow = ScreenUIFactory.CreateImage(transform, "BaseRow", new Vector2(0.0f, top - 192.0f),
+            Image baseRow = ScreenUIFactory.CreateCard(transform, "BaseRow", new Vector2(0.0f, top - 192.0f),
                 new Vector2(innerWidth, 60.0f), CardColor);
             ScreenUIFactory.CreateButton(baseRow.transform, "◀", new Vector2(-innerWidth * 0.5f + 40.0f, 0.0f),
                 new Vector2(64.0f, 52.0f), () => StepBase(-1), 26);
@@ -190,7 +190,7 @@ namespace TokyoDominion.UI
         private void BuildActionCard(string title, Vector2 position, Vector2 cardSize,
             UnityEngine.Events.UnityAction action, out Text body, out Button button)
         {
-            Image card = ScreenUIFactory.CreateImage(transform, title + "Card", position, cardSize, CardColor);
+            Image card = ScreenUIFactory.CreateCard(transform, title + "Card", position, cardSize, CardColor);
             float innerWidth = cardSize.x - 32.0f;
             ScreenUIFactory.CreateText(card.transform, "Title", title, new Vector2(0.0f, cardSize.y * 0.5f - 30.0f),
                 new Vector2(innerWidth, 40.0f), 28, TextAnchor.MiddleLeft, true);
@@ -225,7 +225,7 @@ namespace TokyoDominion.UI
         private static void SetActionButton(Button button, string blocker, string label, Color color)
         {
             button.interactable = blocker == null;
-            ((Image)button.targetGraphic).color = blocker == null ? color : ScreenUIFactory.MutedButtonColor;
+            ((Image)button.targetGraphic).color = blocker == null ? color : UITheme.MutedButton;
             button.GetComponentInChildren<Text>().text = blocker ?? label;
         }
 
@@ -270,10 +270,8 @@ namespace TokyoDominion.UI
             // The list's cell width (see Build); the grid sets the row's size and position.
             float width = size.x - 80.0f;
 
-            GameObject row = ScreenUIFactory.CreateRectObject(neighbor.Id + "Row", rowArea, Vector2.zero,
-                new Vector2(width, RowHeight));
-            Image background = row.AddComponent<Image>();
-            background.color = neighbor.Id == targetId ? TargetRowColor : CardColor;
+            GameObject row = ScreenUIFactory.CreateCard(rowArea, neighbor.Id + "Row", Vector2.zero,
+                new Vector2(width, RowHeight), neighbor.Id == targetId ? TargetRowColor : CardColor).gameObject;
 
             Faction owner = military.GetOwner(neighbor);
             bool own = owner != null && owner.IsPlayer;
@@ -305,7 +303,7 @@ namespace TokyoDominion.UI
             {
                 float chance = military.EstimateWinChance(territory, neighbor);
                 Color chanceColor = chance >= 0.6f ? EconomyFormat.GainColor
-                    : chance >= 0.3f ? new Color(0.95f, 0.80f, 0.35f) : EconomyFormat.LossColor;
+                    : chance >= 0.3f ? UITheme.Warning : EconomyFormat.LossColor;
                 string capital = military.IsCapital(neighbor) ? "首都・" : string.Empty;
                 string support = military.Diplomacy.GetAllySupport(neighbor, territory.OwnerId) > 0.0f ? "＋同盟軍" : string.Empty;
                 info = $"{capital}守備 {neighbor.Troops:N0}人{support}　出撃 {MilitaryBalance.AttackForce(territory):N0}人　" +
@@ -316,8 +314,8 @@ namespace TokyoDominion.UI
                 action = () => Invade(neighbor.Id);
             }
 
-            ScreenUIFactory.CreateText(row.transform, "Info", info, new Vector2(width * 0.12f, 0.0f),
-                new Vector2(width * 0.42f, RowHeight), 22, TextAnchor.MiddleLeft);
+            ScreenUIFactory.CreateText(row.transform, "Info", info, new Vector2(width * 0.075f, 0.0f),
+                new Vector2(width * 0.48f, RowHeight), 21, TextAnchor.MiddleLeft);
             Button button = ScreenUIFactory.CreateButton(row.transform, buttonLabel,
                 new Vector2(width * 0.5f - 105.0f, 0.0f), new Vector2(190.0f, RowHeight - 14.0f), action, 22);
             SetActionButton(button, blocker, buttonLabel, buttonColor);

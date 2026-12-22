@@ -42,11 +42,9 @@ namespace TokyoDominion.UI
     /// </summary>
     public sealed class TokyoMapView : MonoBehaviour
     {
-        public static readonly Color SeaColor = new Color(0.05f, 0.09f, 0.15f);
-        public static readonly Color PlayerColor = ScreenUIFactory.HighlightColor;
-        public static readonly Color LandNeighborColor = ScreenUIFactory.AccentColor;
-        public static readonly Color SeaNeighborColor = new Color(0.40f, 0.50f, 0.90f);
-        public static readonly Color OtherColor = new Color(0.25f, 0.32f, 0.43f);
+        public static readonly Color SeaColor = new Color(0.020f, 0.024f, 0.052f);
+        public static readonly Color PlayerColor = new Color(0.76f, 0.10f, 0.145f);
+        public static readonly Color OtherColor = new Color(0.205f, 0.215f, 0.330f);
         public static readonly Color AttackableBorderColor = new Color(0.35f, 0.90f, 0.95f);
 
         public static readonly Color AllyBorderColor = new Color(0.45f, 0.95f, 0.45f);
@@ -55,24 +53,24 @@ namespace TokyoDominion.UI
         /// <summary>Colours of the other factions once they rule two or more municipalities.</summary>
         private static readonly Color[] FactionPalette =
         {
-            new Color(0.72f, 0.30f, 0.34f),
+            new Color(0.52f, 0.78f, 0.66f),
             new Color(0.30f, 0.55f, 0.82f),
             new Color(0.38f, 0.66f, 0.38f),
             new Color(0.62f, 0.42f, 0.78f),
             new Color(0.80f, 0.72f, 0.30f),
             new Color(0.25f, 0.65f, 0.62f),
-            new Color(0.82f, 0.45f, 0.62f),
+            new Color(0.78f, 0.52f, 0.74f),
             new Color(0.55f, 0.48f, 0.30f),
             new Color(0.45f, 0.40f, 0.85f),
             new Color(0.66f, 0.62f, 0.58f),
-            new Color(0.85f, 0.40f, 0.20f),
+            new Color(0.86f, 0.56f, 0.24f),
             new Color(0.30f, 0.45f, 0.55f),
         };
 
-        private static readonly Color BorderColor = new Color(0.04f, 0.06f, 0.10f);
+        private static readonly Color BorderColor = new Color(0.020f, 0.024f, 0.052f);
         private static readonly Color SelectedBorderColor = Color.white;
-        private static readonly Color IslandCellColor = new Color(0.08f, 0.12f, 0.19f);
-        private static readonly Color SelectedIslandCellColor = new Color(0.17f, 0.24f, 0.35f);
+        private static readonly Color IslandCellColor = UITheme.Card;
+        private static readonly Color SelectedIslandCellColor = UITheme.SelectedCard;
 
         private const float MapPadding = 24.0f;
         private const float MaxZoom = 10.0f;
@@ -128,7 +126,7 @@ namespace TokyoDominion.UI
         }
 
         /// <summary>
-        /// Colours every municipality by the faction that rules it: the player orange, factions
+        /// Colours every municipality by the faction that rules it: the player red, factions
         /// with two or more territories in their own colour, and lone municipalities slate.
         /// </summary>
         public void ShowFactions(MilitarySystem military, EconomySystem economy)
@@ -342,6 +340,7 @@ namespace TokyoDominion.UI
 
             BuildMapControls(viewport.transform, size);
             BuildLegend(viewport.transform, size);
+            ScreenUIFactory.CreateFrame(viewport.transform, "MapFrame", Vector2.zero, size);
         }
 
         private void BuildMapControls(Transform viewport, Vector2 size)
@@ -369,9 +368,9 @@ namespace TokyoDominion.UI
             };
 
             var legendSize = new Vector2(210.0f, 36.0f * entries.Length + 20.0f);
-            Image legend = ScreenUIFactory.CreateImage(viewport, "Legend",
+            Image legend = ScreenUIFactory.CreateCard(viewport, "Legend",
                 new Vector2(-size.x * 0.5f + legendSize.x * 0.5f + 14.0f, -size.y * 0.5f + legendSize.y * 0.5f + 14.0f),
-                legendSize, new Color(0.0f, 0.0f, 0.0f, 0.45f));
+                legendSize, UITheme.Inset);
             float y = legendSize.y * 0.5f - 28.0f;
             foreach ((Color color, string label) in entries)
             {
@@ -386,11 +385,10 @@ namespace TokyoDominion.UI
 
         private void BuildIslandStrip(Vector2 position, Vector2 size)
         {
-            Image strip = ScreenUIFactory.CreateImage(transform, "IslandStrip", position, size,
-                ScreenUIFactory.PanelColor);
+            Image strip = ScreenUIFactory.CreatePanel(transform, "IslandStrip", position, size);
             Text caption = ScreenUIFactory.CreateText(strip.transform, "IslandCaption",
-                "島しょ部（島ごとに縮尺が異なります。竹芝桟橋のある港区と航路で結ばれています）",
-                new Vector2(0.0f, (size.y - IslandCaptionHeight) * 0.5f), new Vector2(size.x - 24.0f, IslandCaptionHeight),
+                "島部（島ごとに縮尺が異なります。竹芝桟橋のある港区と航路で結ばれています）",
+                new Vector2(8.0f, (size.y - IslandCaptionHeight) * 0.5f - 2.0f), new Vector2(size.x - 44.0f, IslandCaptionHeight),
                 18, TextAnchor.MiddleLeft);
             caption.raycastTarget = false;
 
@@ -410,12 +408,13 @@ namespace TokyoDominion.UI
                 string municipalityId = shape.Id;
                 municipalities.TryGetById(municipalityId, out MunicipalityData municipality);
 
-                GameObject cellObject = ScreenUIFactory.CreateRectObject(municipalityId + "Cell", strip.transform,
-                    new Vector2(x, cellY), new Vector2(cellWidth, cellHeight));
-                Image cell = cellObject.AddComponent<Image>();
-                cell.color = IslandCellColor;
+                Image cell = ScreenUIFactory.CreateCard(strip.transform, municipalityId + "Cell",
+                    new Vector2(x, cellY), new Vector2(cellWidth, cellHeight), IslandCellColor);
+                cell.raycastTarget = true;
+                GameObject cellObject = cell.gameObject;
                 Button button = cellObject.AddComponent<Button>();
                 button.targetGraphic = cell;
+                ScreenUIFactory.SetTints(button);
                 button.onClick.AddListener(() => Select(municipalityId));
                 islandCells[municipalityId] = cell;
 

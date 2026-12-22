@@ -55,8 +55,8 @@ namespace TokyoDominion.UI
 
         private static readonly Timing FeaturedTiming = new Timing(0.45f, 0.95f, 1.15f, 0.9f, 0.9f);
         private static readonly Timing QuickTiming = new Timing(0.22f, 0.36f, 0.42f, 0.4f, 0.25f);
-        private static readonly Color BannerColor = new Color(0.03f, 0.05f, 0.09f, 0.88f);
-        private static readonly Color SubtleTextColor = new Color(0.78f, 0.83f, 0.90f);
+        private static readonly Color BannerColor = new Color(0.020f, 0.022f, 0.050f, 0.92f);
+        private static readonly Color SubtleTextColor = UITheme.SubtleText;
 
         private const float CameraSeconds = 0.4f;
 
@@ -158,10 +158,10 @@ namespace TokyoDominion.UI
                 new Vector2(700.0f, 110.0f), 76, TextAnchor.MiddleCenter, true);
             stamp.raycastTarget = false;
             Outline outline = stamp.gameObject.AddComponent<Outline>();
-            outline.effectColor = new Color(0.03f, 0.05f, 0.09f, 0.95f);
+            outline.effectColor = new Color(0.01f, 0.012f, 0.03f, 0.95f);
             outline.effectDistance = new Vector2(4.0f, -4.0f);
 
-            Image banner = ScreenUIFactory.CreateImage(overlay.transform, "InvasionBanner",
+            Image banner = ScreenUIFactory.CreateCard(overlay.transform, "InvasionBanner",
                 new Vector2(0.0f, size.y * 0.5f - BannerHeight * 0.5f - 12.0f), new Vector2(BannerWidth, BannerHeight),
                 BannerColor);
             bannerStripe = ScreenUIFactory.CreateImage(banner.transform, "BannerStripe",
@@ -172,7 +172,7 @@ namespace TokyoDominion.UI
                 new Vector2(6.0f, -24.0f), new Vector2(BannerWidth - 48.0f, 34.0f), 21, TextAnchor.MiddleCenter);
             bannerDetail.color = SubtleTextColor;
 
-            Image hint = ScreenUIFactory.CreateImage(overlay.transform, "SkipHint",
+            Image hint = ScreenUIFactory.CreateCard(overlay.transform, "SkipHint",
                 new Vector2(size.x * 0.5f - 98.0f, size.y * 0.5f - 40.0f), new Vector2(172.0f, 52.0f), BannerColor);
             ScreenUIFactory.CreateText(hint.transform, "SkipHintText", "タップでスキップ", Vector2.zero,
                 new Vector2(166.0f, 48.0f), 19, TextAnchor.MiddleCenter, true);
