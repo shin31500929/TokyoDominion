@@ -562,8 +562,10 @@ namespace TokyoDominion.Military
             int attackers = MilitaryBalance.AttackForce(source);
             int defenders = target.Troops;
 
-            float advantage = GetSortieStrength(source, link.IsSea, boost) /
-                              Math.Max(0.0001f, GetDefenseStrength(target, attacker.Id));
+            float attackStrength = GetSortieStrength(source, link.IsSea, boost);
+            float ownDefense = GetDefenseStrength(target);
+            float defenseStrength = GetDefenseStrength(target, attacker.Id);
+            float advantage = attackStrength / Math.Max(0.0001f, defenseStrength);
             RouletteRoll roll = RouletteRoll.Spin(random, EstimateWinChance(source, target, boost));
             float ratio = DrawBattleRatio(advantage, roll.Success);
 
@@ -582,6 +584,9 @@ namespace TokyoDominion.Military
                 AttackingTroops = attackers,
                 DefendingTroops = defenders,
                 AttackerWon = roll.Success,
+                AttackStrength = attackStrength,
+                DefenseStrength = defenseStrength,
+                AllySupport = defenseStrength - ownDefense,
                 Roll = roll,
                 SortieCost = sortieCost,
             };
@@ -605,6 +610,13 @@ namespace TokyoDominion.Military
                 target.Troops -= result.DefenderLosses;
             }
 
+            // Allies only lend their strength, so the losses come out of the defender's own part.
+            result.AttackStrengthLeft = attackStrength * (1.0f - (float)result.AttackerLosses / Math.Max(1, attackers));
+            result.DefenseStrengthLeft = result.AttackerWon
+                ? 0.0f
+                : defenseStrength - ownDefense * result.DefenderLosses / Math.Max(1, defenders);
+            result.AttackerTotalStrength = GetStrength(attacker.Id);
+            result.DefenderTotalStrength = GetStrength(defender.Id);
             result.Summary = Describe(result, source, target, attacker, defender);
             AddNews(result.Summary);
             turnEndBattles.Add(result);

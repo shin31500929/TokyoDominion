@@ -16,6 +16,22 @@ namespace TokyoDominion.Military
         public int DefenderLosses { get; internal set; }
         public bool AttackerWon { get; internal set; }
 
+        /// <summary>
+        /// Both sides' 戦闘力 in this battle, before the fight and with what was left of it after. The
+        /// defender's counts its bonuses and its allies' help.
+        /// </summary>
+        public float AttackStrength { get; internal set; }
+        public float AttackStrengthLeft { get; internal set; }
+        public float DefenseStrength { get; internal set; }
+        public float DefenseStrengthLeft { get; internal set; }
+
+        /// <summary>The part of the defence that came from the defender's allies.</summary>
+        public float AllySupport { get; internal set; }
+
+        /// <summary>The whole 戦闘力 of each faction right after the battle, for replaying it on the map.</summary>
+        public float AttackerTotalStrength { get; internal set; }
+        public float DefenderTotalStrength { get; internal set; }
+
         /// <summary>The roulette that decided the battle.</summary>
         public RouletteRoll Roll { get; internal set; }
 
