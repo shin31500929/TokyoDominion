@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using TokyoDominion.Core;
+using TokyoDominion.Economy;
 using TokyoDominion.Military;
 using TokyoDominion.Municipality;
 using UnityEngine;
@@ -18,7 +19,8 @@ namespace TokyoDominion.UI
         private RectTransform listContent;
         private Text nameText;
         private Text summaryText;
-        private Text statsText;
+        private StatTableView factTable;
+        private StatTableView ratingTable;
         private Button startButton;
         private string currentRegion;
         private string selectedMunicipalityId;
@@ -69,9 +71,12 @@ namespace TokyoDominion.UI
             nameText = ScreenUIFactory.CreateText(detailPanel.transform, "SelectedName", string.Empty,
                 new Vector2(0.0f, 400.0f), new Vector2(620.0f, 80.0f), 48, TextAnchor.MiddleCenter, true);
             summaryText = ScreenUIFactory.CreateText(detailPanel.transform, "SelectedSummary", string.Empty,
-                new Vector2(0.0f, 300.0f), new Vector2(620.0f, 110.0f), 26, TextAnchor.MiddleCenter);
-            statsText = ScreenUIFactory.CreateText(detailPanel.transform, "SelectedStats", string.Empty,
-                new Vector2(0.0f, 20.0f), new Vector2(560.0f, 420.0f), 28, TextAnchor.UpperLeft);
+                new Vector2(0.0f, 338.0f), new Vector2(620.0f, 40.0f), 26, TextAnchor.MiddleCenter);
+            summaryText.color = UITheme.SubtleText;
+            factTable = StatTableView.CreateFacts(detailPanel.transform, "Facts", new Vector2(0.0f, 304.0f), 560.0f,
+                37.0f, 25, 1, "人口", "年間予算", "開始時の資金", "兵力上限", "難易度");
+            ratingTable = StatTableView.CreateRatings(detailPanel.transform, "Ratings", new Vector2(0.0f, 97.0f),
+                560.0f, 38.0f, 25, "経済", "産業", "インフラ", "治安", "練度", "外交", "安定");
 
             var sourceLines = new List<string>();
             if (!string.IsNullOrEmpty(municipalities.PopulationSource))
@@ -142,26 +147,25 @@ namespace TokyoDominion.UI
             if (municipality == null)
             {
                 nameText.text = "未選択";
-                summaryText.text = "左の一覧から\nプレイする自治体を選んでください";
-                statsText.text = string.Empty;
+                summaryText.text = "左の一覧からプレイする自治体を選んでください";
+                factTable.Hide();
+                ratingTable.Hide();
                 return;
             }
 
             nameText.text = municipality.Name;
-            int troopCap = MilitaryBalance.TroopCap(municipality.WorkingAgePopulation);
             summaryText.text =
-                $"{MunicipalityLabels.GetRegionLabel(municipality.Region)} / {MunicipalityLabels.GetTypeLabel(municipality.Type)}\n" +
-                $"人口 {municipality.Population:N0}人\n" +
-                $"兵力上限 {troopCap:N0}人・難易度 {MilitaryBalance.GetDifficultyLabel(troopCap)}";
-            statsText.text =
-                $"資金　　　{municipality.Finance:N0}\n" +
-                $"経済　　　{municipality.Economy:0}\n" +
-                $"産業　　　{municipality.Industry:0}\n" +
-                $"インフラ　{municipality.Infrastructure:0}\n" +
-                $"治安　　　{municipality.Security:0}\n" +
-                $"軍事　　　{municipality.Military:0}\n" +
-                $"外交　　　{municipality.Diplomacy:0}\n" +
-                $"安定　　　{municipality.Stability:0}";
+                $"{MunicipalityLabels.GetRegionLabel(municipality.Region)} / {MunicipalityLabels.GetTypeLabel(municipality.Type)}";
+
+            int troopCap = MilitaryBalance.TroopCap(municipality.WorkingAgePopulation);
+            factTable.ShowFacts(
+                $"{municipality.Population:N0}人",
+                EconomyFormat.Money(municipality.Finance),
+                EconomyFormat.Money(municipality.Finance * EconomyBalance.StartingTreasuryRate),
+                $"{troopCap:N0}人",
+                MilitaryBalance.GetDifficultyLabel(troopCap));
+            ratingTable.ShowRatings(municipality.Economy, municipality.Industry, municipality.Infrastructure,
+                municipality.Security, municipality.Military, municipality.Diplomacy, municipality.Stability);
         }
 
         private void RefreshMunicipalityButtons()

@@ -387,7 +387,7 @@ namespace TokyoDominion.UI
         {
             Image strip = ScreenUIFactory.CreatePanel(transform, "IslandStrip", position, size);
             Text caption = ScreenUIFactory.CreateText(strip.transform, "IslandCaption",
-                "島しょ部（島ごとに縮尺が異なります。竹芝桟橋のある港区と航路で結ばれています）",
+                "島嶼部（島ごとに縮尺が異なります。竹芝桟橋のある港区と航路で結ばれています）",
                 new Vector2(8.0f, (size.y - IslandCaptionHeight) * 0.5f - 2.0f), new Vector2(size.x - 44.0f, IslandCaptionHeight),
                 18, TextAnchor.MiddleLeft);
             caption.raycastTarget = false;

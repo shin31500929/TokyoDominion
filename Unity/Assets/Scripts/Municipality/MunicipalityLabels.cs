@@ -27,7 +27,7 @@ namespace TokyoDominion.Municipality
             {
                 case MunicipalityData.RegionWards: return "区部";
                 case MunicipalityData.RegionTama: return "多摩";
-                case MunicipalityData.RegionIslands: return "島しょ";
+                case MunicipalityData.RegionIslands: return "島嶼";
                 default: return region;
             }
         }

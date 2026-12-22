@@ -5,7 +5,7 @@ Inputs (all committed):
   municipality_source.csv        ids and codes of the 62 municipalities
   municipality_land_borders.csv  land borders found by build_adjacency.py from
                                  国土数値情報 行政区域データ (国土交通省, 2025-01-01)
-  sea_routes.csv                 regular passenger ship routes to the islands (島しょ部).
+  sea_routes.csv                 regular passenger ship routes to the islands (島嶼部).
                                  Each link joins consecutive ports of call; 竹芝桟橋 is in 港区.
                                  Routes and stop order: 東京都 GO TOKYO「東京の島々へは船や
                                  飛行機でアクセス」(2026-05) and each operator's timetable.
