@@ -22,6 +22,15 @@ namespace TokyoDominion.Economy
         /// <summary>Monthly population change at the best (100) and worst (0) living conditions.</summary>
         public const float MaxMonthlyPopulationGrowth = 0.002f;
 
+        /// <summary>How much each rating weighs in the living conditions. The weights add up to 1.</summary>
+        public const float LivingEconomyWeight = 0.30f;
+        public const float LivingStabilityWeight = 0.30f;
+        public const float LivingInfrastructureWeight = 0.20f;
+        public const float LivingSecurityWeight = 0.20f;
+
+        /// <summary>Living conditions at which the population neither grows nor shrinks.</summary>
+        public const float SteadyLivingConditions = 45.0f;
+
         /// <summary>Share of the gap between a rating and its statistics baseline that closes each month.</summary>
         public const float MonthlyRatingDrift = 0.01f;
 
@@ -52,14 +61,14 @@ namespace TokyoDominion.Economy
         /// </summary>
         public static float LivingConditions(MunicipalityState state)
         {
-            return state.Economy * 0.30f + state.Stability * 0.30f + state.Infrastructure * 0.20f +
-                   state.Security * 0.20f;
+            return state.Economy * LivingEconomyWeight + state.Stability * LivingStabilityWeight +
+                   state.Infrastructure * LivingInfrastructureWeight + state.Security * LivingSecurityWeight;
         }
 
         /// <summary>Monthly population growth rate: 0 at living conditions 45, ± max at 95 / −5.</summary>
         public static float MonthlyPopulationGrowth(MunicipalityState state)
         {
-            float rate = (LivingConditions(state) - 45.0f) / 50.0f * MaxMonthlyPopulationGrowth;
+            float rate = (LivingConditions(state) - SteadyLivingConditions) / 50.0f * MaxMonthlyPopulationGrowth;
             return Math.Max(-MaxMonthlyPopulationGrowth, Math.Min(MaxMonthlyPopulationGrowth, rate));
         }
 

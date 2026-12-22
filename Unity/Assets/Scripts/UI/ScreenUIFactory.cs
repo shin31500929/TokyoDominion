@@ -153,6 +153,25 @@ namespace TokyoDominion.UI
             button.colors = colors;
         }
 
+        /// <summary>
+        /// Makes an area of plain text, with everything inside it, react to taps. It lights up
+        /// faintly while pointed at or pressed.
+        /// </summary>
+        public static void MakeTappable(GameObject area, UnityEngine.Events.UnityAction onTap)
+        {
+            Image image = area.AddComponent<Image>();
+            image.color = Color.white;
+            Button button = area.AddComponent<Button>();
+            button.targetGraphic = image;
+            ColorBlock colors = button.colors;
+            colors.normalColor = Color.clear;
+            colors.selectedColor = Color.clear;
+            colors.highlightedColor = new Color(1.0f, 1.0f, 1.0f, 0.07f);
+            colors.pressedColor = new Color(1.0f, 1.0f, 1.0f, 0.16f);
+            button.colors = colors;
+            button.onClick.AddListener(onTap);
+        }
+
         public static void SetButtonState(Button button, bool highlighted, bool muted = false)
         {
             if (button == null || !(button.targetGraphic is Image image))
