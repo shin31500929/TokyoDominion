@@ -53,6 +53,18 @@ namespace TokyoDominion.Military
                    (1.0f + RouletteBalance.InvasionBoostStrength * RouletteBalance.ClampBoost(boost));
         }
 
+        /// <summary>Attack on a certain faction, with the help of the attacker's allies.</summary>
+        public float GetAttackStrength(MunicipalityState source, bool bySea, string defenderId, int boost = 0)
+        {
+            return GetSortieStrength(source, bySea, boost) + GetAttackSupport(source.OwnerId, defenderId, bySea);
+        }
+
+        /// <summary>Strength that the attacker's allies add. Landing from the sea is as hard for them.</summary>
+        public float GetAttackSupport(string attackerId, string defenderId, bool bySea)
+        {
+            return Diplomacy.GetAllySupport(attackerId, defenderId) * (bySea ? MilitaryBalance.SeaAttackFactor : 1.0f);
+        }
+
         /// <summary>Troops that would take part in an attack from a territory.</summary>
         public int GetAttackingTroops(MunicipalityState source)
         {
@@ -83,7 +95,7 @@ namespace TokyoDominion.Military
         /// <summary>Defence against a certain attacker, with the help of the defender's allies.</summary>
         public float GetDefenseStrength(MunicipalityState target, string attackerId)
         {
-            return GetDefenseStrength(target) + Diplomacy.GetAllySupport(target, attackerId);
+            return GetDefenseStrength(target) + Diplomacy.GetAllySupport(target.OwnerId, attackerId);
         }
 
         /// <summary>
@@ -118,7 +130,7 @@ namespace TokyoDominion.Military
             }
 
             return Math.Min(RouletteBalance.MaxChance, MilitaryBalance.WinChance(
-                GetSortieStrength(source, link.IsSea, boost) * (1.0f + eventChange),
+                GetAttackStrength(source, link.IsSea, target.OwnerId, boost) * (1.0f + eventChange),
                 GetDefenseStrength(target, source.OwnerId) + coalitionSupport));
         }
 
@@ -290,6 +302,12 @@ namespace TokyoDominion.Military
             if (isPlayer && PendingInvasion != null && PendingInvasion.SourceId == source.Id &&
                 PendingInvasion.TargetId == target.Id)
             {
+                if (Diplomacy.HasPact(PendingInvasion.CoalitionFactionId, source.OwnerId))
+                {
+                    // The player came to terms with the coalition partner since, so it stays out.
+                    PendingInvasion = new InvasionPlan(source.Id, target.Id, PendingInvasion.EventSlot, null);
+                }
+
                 plan = PendingInvasion;
                 return true;
             }
@@ -391,7 +409,10 @@ namespace TokyoDominion.Military
             List<Contingent> defenders = GetDefenders(target);
 
             float coalitionSupport = GetCoalitionSupport(plan.CoalitionFactionId);
-            float attackStrength = GetSortieStrength(source, link.IsSea, boost) * (1.0f + plan.Event.StrengthChange);
+            float eventFactor = 1.0f + plan.Event.StrengthChange;
+            float ownAttack = GetSortieStrength(source, link.IsSea, boost) * eventFactor;
+            float attackSupport = GetAttackSupport(attacker.Id, defender.Id, link.IsSea) * eventFactor;
+            float attackStrength = ownAttack + attackSupport;
             float ownDefense = GetDefenseStrength(target);
             float defenseStrength = GetDefenseStrength(target, attacker.Id) + coalitionSupport;
             float advantage = attackStrength / Math.Max(0.0001f, defenseStrength);
@@ -417,6 +438,9 @@ namespace TokyoDominion.Military
                 AttackerWon = roll.Success,
                 AttackStrength = attackStrength,
                 DefenseStrength = defenseStrength,
+                AttackSupport = attackSupport,
+                AttackAllyIds = GetAllyIds(attacker.Id, defender.Id),
+                DefenseAllyIds = GetAllyIds(defender.Id, attacker.Id),
                 AllySupport = defenseStrength - ownDefense - coalitionSupport,
                 Event = plan.Event,
                 CoalitionFactionId = plan.CoalitionFactionId,
@@ -438,9 +462,9 @@ namespace TokyoDominion.Military
                 result.DefenderLosses = TakeLosses(defenders, MilitaryBalance.WinnerLossRate * ratio);
             }
 
-            // Allies and coalitions only lend their strength, so the losses come out of the defender's own part.
-            result.AttackStrengthLeft = attackStrength *
-                                        (1.0f - (float)result.AttackerLosses / Math.Max(1, result.AttackingTroops));
+            // Allies and coalitions only lend their strength, so the losses come out of each side's own part.
+            result.AttackStrengthLeft = attackStrength -
+                                        ownAttack * result.AttackerLosses / Math.Max(1, result.AttackingTroops);
             result.DefenseStrengthLeft = result.AttackerWon
                 ? 0.0f
                 : defenseStrength - ownDefense * result.DefenderLosses / Math.Max(1, result.DefendingTroops);
@@ -461,6 +485,11 @@ namespace TokyoDominion.Military
 
             turnEndBattles.Add(result);
             return result;
+        }
+
+        private List<string> GetAllyIds(string factionId, string enemyId)
+        {
+            return Diplomacy.GetSupportingAllies(factionId, enemyId).ConvertAll(ally => ally.Id);
         }
 
         /// <summary>The winner takes every territory of the beaten faction, which is gone.</summary>
@@ -507,7 +536,7 @@ namespace TokyoDominion.Military
         private void CounterAttack(MunicipalityState source, MunicipalityState target, Faction attacker,
             Faction defender, bool bySea, BattleResult result)
         {
-            float chance = MilitaryBalance.WinChance(GetSortieStrength(target, bySea),
+            float chance = MilitaryBalance.WinChance(GetAttackStrength(target, bySea, attacker.Id),
                 GetDefenseStrength(source, defender.Id));
             RouletteRoll roll = RouletteRoll.Spin(random, Math.Max(MilitaryBalance.CounterMinChance,
                 Math.Min(MilitaryBalance.CounterMaxChance, chance)));

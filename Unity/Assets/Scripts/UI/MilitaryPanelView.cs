@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using TokyoDominion.Diplomacy;
 using TokyoDominion.Economy;
 using TokyoDominion.Military;
 using TokyoDominion.Municipality;
@@ -16,6 +17,7 @@ namespace TokyoDominion.UI
     /// </summary>
     public sealed class MilitaryPanelView : MonoBehaviour
     {
+        private const string AllyMark = "<size=17>＋同盟</size>";
         private static readonly Color CardColor = UITheme.Card;
         private static readonly Color TargetRowColor = UITheme.SelectedCard;
         private static readonly Color SubtleTextColor = UITheme.SubtleText;
@@ -314,9 +316,10 @@ namespace TokyoDominion.UI
                 float chance = military.EstimateWinChance(territory, neighbor);
                 Color chanceColor = chance >= 0.6f ? EconomyFormat.GainColor
                     : chance >= 0.3f ? UITheme.Warning : EconomyFormat.LossColor;
-                string support = military.Diplomacy.GetAllySupport(neighbor, territory.OwnerId) > 0.0f ? "＋同盟軍" : string.Empty;
+                string support = military.Diplomacy.GetAllySupport(neighbor.OwnerId, territory.OwnerId) > 0.0f ? AllyMark : string.Empty;
+                string help = military.Diplomacy.GetAllySupport(territory.OwnerId, neighbor.OwnerId) > 0.0f ? AllyMark : string.Empty;
                 info = $"守備 {military.GetDefendingTroops(neighbor):N0}人{support}　" +
-                       $"出撃 {military.GetAttackingTroops(territory):N0}人　" +
+                       $"出撃 {military.GetAttackingTroops(territory):N0}人{help}　" +
                        $"勝率 {EconomyFormat.Colored($"{chance * 100.0f:0}%", chanceColor)}";
                 blocker = military.GetInvasionBlocker(territory, neighbor);
                 buttonLabel = "侵攻";
@@ -475,7 +478,7 @@ namespace TokyoDominion.UI
             {
                 Title = $"{territory.Name}　→　{target.Name}へ侵攻",
                 Description = "出陣するとイベントが起こり、敵に連合軍が加わることもあります。戦う前に撤退もできます",
-                Outlook = $"今の勝率 <b>{Percent(before)}</b>\n連合軍が敵に加わる見込み <b>{Percent(coalition)}</b>\n" +
+                Outlook = $"今の勝率 <b>{Percent(before)}</b>\n{DescribeAllies(territory, target)}連合軍が敵に加わる見込み <b>{Percent(coalition)}</b>\n" +
                           EconomyFormat.Colored(prize > 1
                               ? $"勝つと{defender.DisplayName}の{prize}領土をまるごと吸収"
                               : $"勝つと{target.Name}を獲得", UITheme.Notice),
@@ -492,6 +495,25 @@ namespace TokyoDominion.UI
                 Describe = plan => DescribePlan(plan, before),
                 Finished = plan => DecideInvasion(plan, territory, target),
             });
+        }
+
+        /// <summary>One line for each side whose allies join the battle, with the strength they add.</summary>
+        private string DescribeAllies(MunicipalityState territory, MunicipalityState target)
+        {
+            DiplomacySystem diplomacy = military.Diplomacy;
+            military.Adjacency.TryGetLink(territory.Id, target.Id, out AdjacencyLink link);
+            return DescribeAllies("味方", diplomacy.GetSupportingAllies(territory.OwnerId, target.OwnerId),
+                       military.GetAttackSupport(territory.OwnerId, target.OwnerId, link.IsSea), EconomyFormat.GainColor) +
+                   DescribeAllies("敵", diplomacy.GetSupportingAllies(target.OwnerId, territory.OwnerId),
+                       diplomacy.GetAllySupport(target.OwnerId, territory.OwnerId), EconomyFormat.LossColor);
+        }
+
+        private static string DescribeAllies(string side, List<Faction> allies, float support, Color color)
+        {
+            return allies.Count == 0
+                ? string.Empty
+                : EconomyFormat.Colored($"{side}の同盟軍　{string.Join("・", allies.ConvertAll(ally => ally.Name))}" +
+                                        $"　戦闘力 +{support:N0}", color) + "\n";
         }
 
         private string DescribePlan(InvasionPlan plan, float chanceBefore)

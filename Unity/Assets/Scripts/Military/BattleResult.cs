@@ -34,16 +34,21 @@ namespace TokyoDominion.Military
         public bool AttackerWon { get; internal set; }
 
         /// <summary>
-        /// Both sides' 戦闘力 in this battle, before the fight and with what was left of it after. The
-        /// defender's counts its bonuses and its allies' help.
+        /// Both sides' 戦闘力 in this battle, before the fight and with what was left of it after, with
+        /// the help of their allies. The defender's counts its bonuses.
         /// </summary>
         public float AttackStrength { get; internal set; }
         public float AttackStrengthLeft { get; internal set; }
         public float DefenseStrength { get; internal set; }
         public float DefenseStrengthLeft { get; internal set; }
 
-        /// <summary>The part of the defence that came from the defender's allies.</summary>
+        /// <summary>The parts of the attack and of the defence that came from each side's allies.</summary>
+        public float AttackSupport { get; internal set; }
         public float AllySupport { get; internal set; }
+
+        /// <summary>The allies that lent their strength to each side.</summary>
+        public IReadOnlyList<string> AttackAllyIds { get; internal set; } = Array.Empty<string>();
+        public IReadOnlyList<string> DefenseAllyIds { get; internal set; } = Array.Empty<string>();
 
         /// <summary>What happened on the way to the battle.</summary>
         public BattleEventDefinition Event { get; internal set; }

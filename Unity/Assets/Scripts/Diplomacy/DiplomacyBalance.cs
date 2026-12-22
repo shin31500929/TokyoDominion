@@ -58,8 +58,11 @@ namespace TokyoDominion.Diplomacy
 
         // ----- Military effects -----
 
-        /// <summary>Share of an ally's neighbouring strength added to the defence of an attacked territory.</summary>
-        public const float AllySupportShare = 0.25f;
+        /// <summary>
+        /// Share of its whole strength that an ally lends in attack and in defence: the same share that a
+        /// faction's own other territories send.
+        /// </summary>
+        public const float AllySupportShare = 0.5f;
 
         // ----- The other factions' behaviour -----
 

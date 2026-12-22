@@ -9,7 +9,7 @@ namespace TokyoDominion.Diplomacy
         /// <summary>不可侵条約: neither side invades the other for a year.</summary>
         NonAggression,
 
-        /// <summary>同盟: neither side invades, and allies help defend each other, until it is broken.</summary>
+        /// <summary>同盟: neither side invades, and allies lend each other strength in battle, until it is broken.</summary>
         Alliance,
     }
 

@@ -57,15 +57,20 @@ namespace TokyoDominion.UI
             }
 
             left.Name.text = attacker.DisplayName;
-            left.Troops.text = $"出撃 {result.AttackingTroops:N0}人";
+            left.Troops.text = $"出撃 {result.AttackingTroops:N0}人{DescribeSupport(result.AttackSupport)}";
             left.Bar.color = attackColor;
             right.Name.text = coalition == null ? defender.DisplayName : defender.Name + "連合軍";
-            float support = result.AllySupport + result.CoalitionSupport;
             right.Troops.text = $"守備 {result.DefendingTroops:N0}人" +
-                                (support >= 0.5f ? $"　援軍 +{support:N0}" : string.Empty);
+                                DescribeSupport(result.AllySupport + result.CoalitionSupport);
             right.Bar.color = defenseColor;
             gameObject.SetActive(true);
             SetProgress(0.0f);
+        }
+
+        /// <summary>The strength lent by others, or an empty text for none.</summary>
+        private static string DescribeSupport(float support)
+        {
+            return support >= 0.5f ? $"　援軍 +{support:N0}" : string.Empty;
         }
 
         /// <summary>Replaces the troops with how many were lost, once the battle is decided.</summary>
