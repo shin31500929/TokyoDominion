@@ -6,8 +6,8 @@ namespace TokyoDominion.UI
     /// <summary>Text formats shared by the status bar, the detail panel and the policy panel.</summary>
     internal static class EconomyFormat
     {
-        public static readonly Color GainColor = new Color(0.45f, 0.85f, 0.50f);
-        public static readonly Color LossColor = new Color(0.95f, 0.45f, 0.40f);
+        public static readonly Color GainColor = UITheme.Gain;
+        public static readonly Color LossColor = UITheme.Loss;
 
         public static string GetStatLabel(PolicyStat stat)
         {

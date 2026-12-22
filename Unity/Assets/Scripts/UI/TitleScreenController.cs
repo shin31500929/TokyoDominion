@@ -31,7 +31,6 @@ namespace TokyoDominion.UI
         private void Start()
         {
             Canvas canvas = ScreenUIFactory.CreateCanvas("TitleCanvas");
-            canvas.GetComponent<Image>().color = TitleBackdrop.EdgeColor;
             TitleBackdrop.Create(canvas.transform);
             BuildMenu(canvas.transform);
 

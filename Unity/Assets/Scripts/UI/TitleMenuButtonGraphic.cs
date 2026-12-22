@@ -10,9 +10,6 @@ namespace TokyoDominion.UI
         /// <summary>How far the top edge leans to the right, as a share of the height.</summary>
         private const float Slant = 0.42f;
 
-        /// <summary>Overlay canvases have no antialiasing, so edges fade out over this width.</summary>
-        private const float Feather = 1.5f;
-
         private static readonly Color PrimaryLeft = new Color(0.86f, 0.09f, 0.13f, 0.96f);
         private static readonly Color PrimaryRight = new Color(0.42f, 0.03f, 0.08f, 0.90f);
         private static readonly Color PrimaryHotLeft = new Color(1.0f, 0.20f, 0.20f, 1.0f);
@@ -60,70 +57,30 @@ namespace TokyoDominion.UI
             Color right = primary
                 ? Color.Lerp(PrimaryRight, PrimaryHotRight, highlight)
                 : Color.Lerp(PlateRight, PlateHotRight, highlight);
-            AddQuad(vertices, bottomLeft, topLeft, topRight, bottomRight, Fade(left, fade), Fade(left, fade),
-                Fade(right, fade), Fade(right, fade));
+            PlateMesh.AddQuad(vertices, bottomLeft, topLeft, topRight, bottomRight, PlateMesh.Fade(left, fade), PlateMesh.Fade(left, fade),
+                PlateMesh.Fade(right, fade), PlateMesh.Fade(right, fade));
 
-            Color edge = Fade(Color.Lerp(EdgeColor, EdgeHotColor, primary ? 0.55f + highlight * 0.45f : highlight),
+            Color edge = PlateMesh.Fade(Color.Lerp(EdgeColor, EdgeHotColor, primary ? 0.55f + highlight * 0.45f : highlight),
                 fade);
-            AddLine(vertices, topLeft, topRight, 1.5f, edge);
-            AddLine(vertices, bottomLeft, bottomRight, 1.5f, edge);
-            AddLine(vertices, bottomRight, topRight, 1.5f, edge);
+            PlateMesh.AddLine(vertices, topLeft, topRight, 1.5f, edge);
+            PlateMesh.AddLine(vertices, bottomLeft, bottomRight, 1.5f, edge);
+            PlateMesh.AddLine(vertices, bottomRight, topRight, 1.5f, edge);
 
-            Color accent = muted ? Fade(EdgeColor, 0.8f) : (primary ? Color.white : AccentColor);
-            AddLine(vertices, bottomLeft, topLeft, 6.0f, accent);
+            Color accent = muted ? PlateMesh.Fade(EdgeColor, 0.8f) : (primary ? Color.white : AccentColor);
+            PlateMesh.AddLine(vertices, bottomLeft, topLeft, 6.0f, accent);
 
             if (!muted)
             {
                 AddArrow(vertices, new Vector2(rect.xMax - lean * 0.5f - 46.0f + highlight * 8.0f, rect.center.y),
-                    Fade(Color.white, primary ? 1.0f : 0.45f + highlight * 0.55f));
+                    PlateMesh.Fade(Color.white, primary ? 1.0f : 0.45f + highlight * 0.55f));
             }
         }
 
         private void AddArrow(VertexHelper vertices, Vector2 tip, Color arrowColor)
         {
             const float size = 11.0f;
-            AddLine(vertices, tip + new Vector2(-size, size), tip, 3.0f, arrowColor);
-            AddLine(vertices, tip + new Vector2(-size, -size), tip, 3.0f, arrowColor);
-        }
-
-        /// <summary>A line with soft sides.</summary>
-        private void AddLine(VertexHelper vertices, Vector2 from, Vector2 to, float width, Color lineColor)
-        {
-            Vector2 direction = (to - from).normalized;
-            var normal = new Vector2(-direction.y, direction.x);
-            Vector2 inner = normal * (width * 0.5f);
-            Vector2 outer = normal * (width * 0.5f + Feather);
-            Color clear = Fade(lineColor, 0.0f);
-            AddQuad(vertices, from - inner, from + inner, to + inner, to - inner, lineColor, lineColor, lineColor,
-                lineColor);
-            AddQuad(vertices, from + inner, from + outer, to + outer, to + inner, lineColor, clear, clear, lineColor);
-            AddQuad(vertices, from - outer, from - inner, to - inner, to - outer, clear, lineColor, lineColor, clear);
-        }
-
-        private void AddQuad(VertexHelper vertices, Vector2 a, Vector2 b, Vector2 c, Vector2 d, Color colorA,
-            Color colorB, Color colorC, Color colorD)
-        {
-            int first = vertices.currentVertCount;
-            AddVertex(vertices, a, colorA);
-            AddVertex(vertices, b, colorB);
-            AddVertex(vertices, c, colorC);
-            AddVertex(vertices, d, colorD);
-            vertices.AddTriangle(first, first + 1, first + 2);
-            vertices.AddTriangle(first, first + 2, first + 3);
-        }
-
-        private void AddVertex(VertexHelper vertices, Vector2 position, Color vertexColor)
-        {
-            UIVertex vertex = UIVertex.simpleVert;
-            vertex.position = position;
-            vertex.color = vertexColor * color;
-            vertices.AddVert(vertex);
-        }
-
-        private static Color Fade(Color source, float amount)
-        {
-            source.a *= amount;
-            return source;
+            PlateMesh.AddLine(vertices, tip + new Vector2(-size, size), tip, 3.0f, arrowColor);
+            PlateMesh.AddLine(vertices, tip + new Vector2(-size, -size), tip, 3.0f, arrowColor);
         }
     }
 }

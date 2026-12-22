@@ -17,13 +17,13 @@ namespace TokyoDominion.UI
     /// </summary>
     public sealed class DiplomacyPanelView : MonoBehaviour
     {
-        private static readonly Color CardColor = new Color(0.12f, 0.17f, 0.26f);
-        private static readonly Color SelectedRowColor = new Color(0.24f, 0.32f, 0.45f);
-        private static readonly Color SubtleTextColor = new Color(0.70f, 0.76f, 0.85f);
-        private static readonly Color AllianceColor = new Color(0.45f, 0.32f, 0.70f);
-        private static readonly Color NonAggressionColor = new Color(0.30f, 0.45f, 0.70f);
-        private static readonly Color AcceptColor = new Color(0.20f, 0.55f, 0.32f);
-        private static readonly Color BreakColor = new Color(0.78f, 0.30f, 0.28f);
+        private static readonly Color CardColor = UITheme.Card;
+        private static readonly Color SelectedRowColor = UITheme.SelectedCard;
+        private static readonly Color SubtleTextColor = UITheme.SubtleText;
+        private static readonly Color AllianceColor = UITheme.Diplomacy;
+        private static readonly Color NonAggressionColor = UITheme.Neutral;
+        private static readonly Color AcceptColor = UITheme.Military;
+        private static readonly Color BreakColor = UITheme.Danger;
 
         private const float RowHeight = 62.0f;
         private const float CardHeight = 270.0f;
@@ -136,7 +136,7 @@ namespace TokyoDominion.UI
             float innerWidth = size.x - 48.0f;
 
             ScreenUIFactory.CreateImage(transform, "DiplomacyTitleAccent",
-                new Vector2(-innerWidth * 0.5f + 4.0f, top - 50.0f), new Vector2(8.0f, 48.0f), AllianceColor);
+                new Vector2(-innerWidth * 0.5f + 4.0f, top - 50.0f), new Vector2(8.0f, 48.0f), UITheme.Primary);
             titleText = ScreenUIFactory.CreateText(transform, "DiplomacyTitle", string.Empty,
                 new Vector2(16.0f, top - 50.0f), new Vector2(innerWidth - 24.0f, 56.0f), 38, TextAnchor.MiddleLeft,
                 true);
@@ -144,7 +144,7 @@ namespace TokyoDominion.UI
                 new Vector2(0.0f, top - 126.0f), new Vector2(innerWidth, 90.0f), 24, TextAnchor.MiddleLeft);
 
             float cardY = top - 186.0f - CardHeight * 0.5f;
-            Image card = ScreenUIFactory.CreateImage(transform, "PartnerCard", new Vector2(0.0f, cardY),
+            Image card = ScreenUIFactory.CreateCard(transform, "PartnerCard", new Vector2(0.0f, cardY),
                 new Vector2(innerWidth, CardHeight), CardColor);
             BuildCard(card.transform, innerWidth - 40.0f);
 
@@ -214,10 +214,10 @@ namespace TokyoDominion.UI
                 string blocker = diplomacy.GetOfferBlocker(offer);
                 allianceText.text =
                     EconomyFormat.Colored($"{DiplomacySystem.GetPactLabel(offer.Pact)}の提案が届いています",
-                        ScreenUIFactory.HighlightColor) + "\nこのターンのうちに返事をしてください";
+                        UITheme.Notice) + "\nこのターンのうちに返事をしてください";
                 nonAggressionText.text = string.Empty;
                 SetButton(leftButton, blocker, "受け入れる", AcceptColor);
-                SetButton(rightButton, null, "断る", ScreenUIFactory.MutedButtonColor);
+                SetButton(rightButton, null, "断る", UITheme.MutedButton);
             }
             else
             {
@@ -235,7 +235,7 @@ namespace TokyoDominion.UI
                 string label = DiplomacySystem.GetPactLabel(pact);
                 SetButton(breakButton, null,
                     confirmingBreak ? $"本当に破棄（信用−{DiplomacySystem.GetBreakTrustLoss(pact):0}）" : $"{label}を破棄",
-                    confirmingBreak ? BreakColor : ScreenUIFactory.MutedButtonColor);
+                    confirmingBreak ? BreakColor : UITheme.MutedButton);
             }
         }
 
@@ -268,7 +268,7 @@ namespace TokyoDominion.UI
         private static string ColoredChance(float chance)
         {
             Color color = chance >= 0.6f ? EconomyFormat.GainColor
-                : chance >= 0.3f ? new Color(0.95f, 0.80f, 0.35f) : EconomyFormat.LossColor;
+                : chance >= 0.3f ? UITheme.Warning : EconomyFormat.LossColor;
             return EconomyFormat.Colored($"{chance * 100.0f:0}%", color);
         }
 
@@ -349,12 +349,13 @@ namespace TokyoDominion.UI
         {
             // The list's cell width (see Build); the grid sets the row's size and position.
             float width = size.x - 80.0f;
-            GameObject row = ScreenUIFactory.CreateRectObject(faction.Id + "Row", rowArea, Vector2.zero,
-                new Vector2(width, RowHeight));
-            Image background = row.AddComponent<Image>();
-            background.color = faction.Id == selectedId ? SelectedRowColor : CardColor;
+            Image background = ScreenUIFactory.CreateCard(rowArea, faction.Id + "Row", Vector2.zero,
+                new Vector2(width, RowHeight), faction.Id == selectedId ? SelectedRowColor : CardColor);
+            background.raycastTarget = true;
+            GameObject row = background.gameObject;
             Button button = row.AddComponent<Button>();
             button.targetGraphic = background;
+            ScreenUIFactory.SetTints(button);
             string factionId = faction.Id;
             button.onClick.AddListener(() => Select(factionId));
 
@@ -362,7 +363,7 @@ namespace TokyoDominion.UI
                 new Vector2(10.0f, RowHeight - 16.0f), TokyoMapView.GetFactionColor(military, faction));
             PactOffer offer = diplomacy.GetOffer(faction.Id);
             string relation = offer != null
-                ? EconomyFormat.Colored($"{DiplomacySystem.GetPactLabel(offer.Pact)}の提案あり", ScreenUIFactory.HighlightColor)
+                ? EconomyFormat.Colored($"{DiplomacySystem.GetPactLabel(offer.Pact)}の提案あり", UITheme.Notice)
                 : DescribeRelation(faction);
             AddRowText(row.transform, "Name", $"<b>{faction.DisplayName}</b>", -width * 0.5f + 36.0f, 280.0f, 24);
             AddRowText(row.transform, "Relation", relation, -width * 0.5f + 326.0f, 330.0f, 21);
@@ -383,7 +384,7 @@ namespace TokyoDominion.UI
         private static void SetButton(Button button, string blocker, string label, Color color)
         {
             button.interactable = blocker == null;
-            ((Image)button.targetGraphic).color = blocker == null ? color : ScreenUIFactory.MutedButtonColor;
+            ((Image)button.targetGraphic).color = blocker == null ? color : UITheme.MutedButton;
             button.GetComponentInChildren<Text>(true).text = blocker ?? label;
         }
 
@@ -474,7 +475,7 @@ namespace TokyoDominion.UI
             if (!confirmingBreak)
             {
                 confirmingBreak = true;
-                ShowResult("もう一度押すと破棄します。侵攻できるのは次のターンからです", ScreenUIFactory.HighlightColor);
+                ShowResult("もう一度押すと破棄します。侵攻できるのは次のターンからです", UITheme.Notice);
                 Refresh();
                 return;
             }

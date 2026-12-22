@@ -14,10 +14,10 @@ namespace TokyoDominion.UI
     /// </summary>
     public sealed class PolicyPanelView : MonoBehaviour
     {
-        private static readonly Color CardColor = new Color(0.12f, 0.17f, 0.26f);
-        private static readonly Color SubtleTextColor = new Color(0.70f, 0.76f, 0.85f);
-        private static readonly Color DomesticColor = new Color(0.16f, 0.42f, 0.80f);
-        private static readonly Color EconomicColor = new Color(0.80f, 0.55f, 0.15f);
+        private static readonly Color CardColor = UITheme.Card;
+        private static readonly Color SubtleTextColor = UITheme.SubtleText;
+        private static readonly Color DomesticColor = UITheme.Domestic;
+        private static readonly Color EconomicColor = UITheme.Economic;
 
         private const float HeaderHeight = 170.0f;
         private const float CardGap = 20.0f;
@@ -31,7 +31,6 @@ namespace TokyoDominion.UI
         private Text titleText;
         private Text summaryText;
         private Text resultText;
-        private Image titleAccent;
 
         public PolicyCategory Category { get; private set; }
 
@@ -73,7 +72,6 @@ namespace TokyoDominion.UI
 
             MunicipalityState player = economy.Player;
             titleText.text = $"{EconomyFormat.GetCategoryLabel(Category)}　—　{player.Name}";
-            titleAccent.color = Category == PolicyCategory.Domestic ? DomesticColor : EconomicColor;
             summaryText.text =
                 $"資金 <b>{EconomyFormat.Money(player.Treasury)}</b>　　" +
                 $"毎ターンの税収 {EconomyFormat.SignedMoney(EconomyBalance.MonthlyIncome(player))}　　" +
@@ -88,8 +86,8 @@ namespace TokyoDominion.UI
             float top = size.y * 0.5f;
             float innerWidth = size.x - 48.0f;
 
-            titleAccent = ScreenUIFactory.CreateImage(transform, "PolicyTitleAccent",
-                new Vector2(-innerWidth * 0.5f + 4.0f, top - 50.0f), new Vector2(8.0f, 48.0f), DomesticColor);
+            ScreenUIFactory.CreateImage(transform, "PolicyTitleAccent",
+                new Vector2(-innerWidth * 0.5f + 4.0f, top - 50.0f), new Vector2(8.0f, 48.0f), UITheme.Primary);
             titleText = ScreenUIFactory.CreateText(transform, "PolicyTitle", string.Empty,
                 new Vector2(16.0f, top - 50.0f), new Vector2(innerWidth - 24.0f, 56.0f), 38, TextAnchor.MiddleLeft,
                 true);
@@ -133,7 +131,7 @@ namespace TokyoDominion.UI
         private GameObject BuildCard(PolicyDefinition policy, Vector2 position, Vector2 cardSize)
         {
             MunicipalityState player = economy.Player;
-            Image card = ScreenUIFactory.CreateImage(cardArea, policy.Id + "Card", position, cardSize, CardColor);
+            Image card = ScreenUIFactory.CreateCard(cardArea, policy.Id + "Card", position, cardSize, CardColor);
             Transform cardTransform = card.transform;
             float innerWidth = cardSize.x - 40.0f;
             float top = cardSize.y * 0.5f;
@@ -160,7 +158,7 @@ namespace TokyoDominion.UI
             button.interactable = blocker == null;
             ((Image)button.targetGraphic).color = blocker == null
                 ? (Category == PolicyCategory.Domestic ? DomesticColor : EconomicColor)
-                : ScreenUIFactory.MutedButtonColor;
+                : UITheme.MutedButton;
             return card.gameObject;
         }
 

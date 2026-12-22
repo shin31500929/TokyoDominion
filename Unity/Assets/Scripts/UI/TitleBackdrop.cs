@@ -15,9 +15,6 @@ namespace TokyoDominion.UI
         private const int RippleCount = 16;
         private const int RingSteps = 40;
 
-        /// <summary>The colour the art fades to at its edges, shown around it on other aspect ratios.</summary>
-        public static readonly Color EdgeColor = new Color32(2, 3, 8, 255);
-
         private static readonly Vector2 SunCenter = new Vector2(505.0f, 127.0f);
         private static readonly Vector2 RingCenter = new Vector2(395.0f, 1.0f);
         private const float RingRadius = 495.0f;

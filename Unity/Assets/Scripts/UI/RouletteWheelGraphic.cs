@@ -23,9 +23,9 @@ namespace TokyoDominion.UI
     [RequireComponent(typeof(CanvasRenderer))]
     internal sealed class RouletteWheelGraphic : MaskableGraphic
     {
-        private static readonly Color RimColor = new Color(0.86f, 0.68f, 0.30f);
-        private static readonly Color HubColor = new Color(0.07f, 0.10f, 0.16f);
-        private static readonly Color LineColor = new Color(0.07f, 0.10f, 0.16f);
+        private static readonly Color RimColor = new Color(0.80f, 0.82f, 0.90f);
+        private static readonly Color HubColor = new Color(0.030f, 0.034f, 0.070f);
+        private static readonly Color LineColor = new Color(0.030f, 0.034f, 0.070f);
 
         private const float RimWidth = 12.0f;
         private const float HubShare = 0.36f;

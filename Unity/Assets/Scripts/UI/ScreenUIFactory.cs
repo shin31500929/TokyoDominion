@@ -6,11 +6,13 @@ namespace TokyoDominion.UI
 {
     internal static class ScreenUIFactory
     {
-        private static readonly Color BackgroundColor = new Color(0.055f, 0.075f, 0.12f);
-        public static readonly Color PanelColor = new Color(0.09f, 0.13f, 0.20f);
-        public static readonly Color AccentColor = new Color(0.20f, 0.68f, 0.78f);
-        public static readonly Color MutedButtonColor = new Color(0.16f, 0.24f, 0.34f);
-        public static readonly Color HighlightColor = new Color(0.93f, 0.62f, 0.20f);
+        private const string BackdropPath = "Title/Backdrop";
+
+        /// <summary>
+        /// Button tints. A tint can only darken, so the resting tint is below full and the
+        /// multiplier brings it back to the plate's own colour; pointing at it goes brighter.
+        /// </summary>
+        private const float TintRange = 1.35f;
 
         private const string RegularFontPath = "Fonts/BIZUDPGothic-Regular";
         private const string BoldFontPath = "Fonts/BIZUDPGothic-Bold";
@@ -71,11 +73,34 @@ namespace TokyoDominion.UI
             scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.Expand;
 
             Image background = canvasObject.AddComponent<Image>();
-            background.color = BackgroundColor;
+            background.color = UITheme.Background;
             background.raycastTarget = false;
             EnsureEventSystem();
             EnsureCamera();
             return canvas;
+        }
+
+        /// <summary>
+        /// The night skyline behind a screen's panels. It covers the canvas at any aspect ratio.
+        /// </summary>
+        /// <param name="strength">0 (hidden) to 1 (as bright as the picture).</param>
+        public static void CreateBackdrop(Transform parent, float strength)
+        {
+            Texture2D picture = Resources.Load<Texture2D>(BackdropPath);
+            if (picture == null)
+            {
+                Debug.LogError($"Backdrop 'Resources/{BackdropPath}' is missing.");
+                return;
+            }
+
+            GameObject backdropObject = CreateRectObject("Backdrop", parent, Vector2.zero, Vector2.zero);
+            RawImage image = backdropObject.AddComponent<RawImage>();
+            image.texture = picture;
+            image.color = new Color(1.0f, 1.0f, 1.0f, strength);
+            image.raycastTarget = false;
+            AspectRatioFitter fitter = backdropObject.AddComponent<AspectRatioFitter>();
+            fitter.aspectRatio = (float)picture.width / picture.height;
+            fitter.aspectMode = AspectRatioFitter.AspectMode.EnvelopeParent;
         }
 
         public static Text CreateText(Transform parent, string name, string value, Vector2 position,
@@ -99,17 +124,33 @@ namespace TokyoDominion.UI
             Vector2 size, UnityEngine.Events.UnityAction onClick, int fontSize = 30)
         {
             GameObject buttonObject = CreateRectObject(label + "Button", parent, position, size);
-            Image image = buttonObject.AddComponent<Image>();
-            image.color = AccentColor;
+            PlateImage image = buttonObject.AddComponent<PlateImage>();
+            image.Style = PlateStyle.Button;
+            image.color = UITheme.Button;
 
             Button button = buttonObject.AddComponent<Button>();
             button.targetGraphic = image;
+            SetTints(button);
             button.onClick.AddListener(onClick);
 
             Text text = CreateText(buttonObject.transform, label + "Label", label, Vector2.zero,
                 size, fontSize, TextAnchor.MiddleCenter, true);
             text.raycastTarget = false;
             return button;
+        }
+
+        /// <summary>Makes a button brighten when pointed at, darken when pressed and fade when disabled.</summary>
+        public static void SetTints(Button button)
+        {
+            const float rest = 1.0f / TintRange;
+            ColorBlock colors = button.colors;
+            colors.colorMultiplier = TintRange;
+            colors.normalColor = new Color(rest, rest, rest, rest);
+            colors.selectedColor = colors.normalColor;
+            colors.highlightedColor = new Color(1.0f, 1.0f, 1.0f, rest);
+            colors.pressedColor = new Color(rest * 0.7f, rest * 0.7f, rest * 0.7f, rest);
+            colors.disabledColor = new Color(rest * 0.8f, rest * 0.8f, rest * 0.8f, rest * 0.6f);
+            button.colors = colors;
         }
 
         public static void SetButtonState(Button button, bool highlighted, bool muted = false)
@@ -119,15 +160,16 @@ namespace TokyoDominion.UI
                 return;
             }
 
-            image.color = highlighted ? HighlightColor : (muted ? MutedButtonColor : AccentColor);
+            image.color = highlighted ? UITheme.Primary : (muted ? UITheme.MutedButton : UITheme.Button);
         }
 
         public static RectTransform CreateScrollGrid(Transform parent, string name, Vector2 position,
             Vector2 size, Vector2 cellSize, Vector2 spacing, int columns)
         {
             GameObject scrollObject = CreateRectObject(name, parent, position, size);
-            Image scrollBackground = scrollObject.AddComponent<Image>();
-            scrollBackground.color = PanelColor;
+            PlateImage scrollBackground = scrollObject.AddComponent<PlateImage>();
+            scrollBackground.Style = PlateStyle.Card;
+            scrollBackground.color = UITheme.Inset;
             ScrollRect scrollRect = scrollObject.AddComponent<ScrollRect>();
             scrollRect.horizontal = false;
             scrollRect.vertical = true;
@@ -156,6 +198,8 @@ namespace TokyoDominion.UI
             grid.spacing = spacing;
             grid.constraint = GridLayoutGroup.Constraint.FixedColumnCount;
             grid.constraintCount = Mathf.Max(1, columns);
+            // Keeps the edge of the first row clear of the mask.
+            grid.padding = new RectOffset(0, 0, 2, 2);
             grid.childAlignment = TextAnchor.UpperCenter;
 
             ContentSizeFitter fitter = contentObject.AddComponent<ContentSizeFitter>();
@@ -187,11 +231,29 @@ namespace TokyoDominion.UI
 
         public static Image CreatePanel(Transform parent, string name, Vector2 position, Vector2 size)
         {
-            GameObject panelObject = CreateRectObject(name, parent, position, size);
-            Image image = panelObject.AddComponent<Image>();
-            image.color = PanelColor;
-            image.raycastTarget = false;
-            return image;
+            return CreatePlate(parent, name, position, size, PlateStyle.Panel, UITheme.Panel);
+        }
+
+        /// <summary>A surface for one item inside a panel.</summary>
+        public static Image CreateCard(Transform parent, string name, Vector2 position, Vector2 size, Color color)
+        {
+            return CreatePlate(parent, name, position, size, PlateStyle.Card, color);
+        }
+
+        /// <summary>The edge of a panel without its surface, to frame what lies under it.</summary>
+        public static void CreateFrame(Transform parent, string name, Vector2 position, Vector2 size)
+        {
+            CreatePlate(parent, name, position, size, PlateStyle.Frame, Color.white);
+        }
+
+        private static PlateImage CreatePlate(Transform parent, string name, Vector2 position, Vector2 size,
+            PlateStyle style, Color color)
+        {
+            PlateImage plate = CreateRectObject(name, parent, position, size).AddComponent<PlateImage>();
+            plate.Style = style;
+            plate.color = color;
+            plate.raycastTarget = false;
+            return plate;
         }
 
         public static GameObject CreateRectObject(string name, Transform parent, Vector2 position, Vector2 size)
@@ -222,7 +284,7 @@ namespace TokyoDominion.UI
             var cameraObject = new GameObject("UICamera", typeof(Camera));
             Camera camera = cameraObject.GetComponent<Camera>();
             camera.clearFlags = CameraClearFlags.SolidColor;
-            camera.backgroundColor = BackgroundColor;
+            camera.backgroundColor = UITheme.Background;
             camera.cullingMask = 0;
             camera.orthographic = true;
         }

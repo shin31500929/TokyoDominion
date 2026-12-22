@@ -41,11 +41,14 @@ namespace TokyoDominion.UI
         private void BuildLayout(MunicipalityManager municipalities)
         {
             Canvas canvas = ScreenUIFactory.CreateCanvas("MunicipalitySelectCanvas");
+            ScreenUIFactory.CreateBackdrop(canvas.transform, 1.0f);
+            ScreenUIFactory.CreateImage(canvas.transform, "SelectTitleAccent", new Vector2(-896.0f, 470.0f),
+                new Vector2(8.0f, 54.0f), UITheme.Primary);
             ScreenUIFactory.CreateText(canvas.transform, "SelectTitle", "自治体を選択",
-                new Vector2(-380.0f, 470.0f), new Vector2(1040.0f, 80.0f), 46,
+                new Vector2(-360.0f, 470.0f), new Vector2(1040.0f, 80.0f), 46,
                 TextAnchor.MiddleLeft, true);
 
-            float tabX = -720.0f;
+            float tabX = -740.0f;
             foreach (string region in MunicipalityLabels.RegionOrder)
             {
                 string capturedRegion = region;
@@ -54,7 +57,7 @@ namespace TokyoDominion.UI
                 Button tab = ScreenUIFactory.CreateButton(canvas.transform, label, new Vector2(tabX, 375.0f),
                     new Vector2(320.0f, 72.0f), () => ShowRegion(capturedRegion));
                 regionButtons[region] = tab;
-                tabX += 340.0f;
+                tabX += 360.0f;
             }
 
             listContent = ScreenUIFactory.CreateScrollGrid(canvas.transform, "MunicipalityList",
@@ -82,7 +85,7 @@ namespace TokyoDominion.UI
             }
 
             ScreenUIFactory.CreateText(detailPanel.transform, "DataSources", string.Join("\n", sourceLines),
-                new Vector2(0.0f, -225.0f), new Vector2(660.0f, 70.0f), 18, TextAnchor.MiddleCenter);
+                new Vector2(0.0f, -225.0f), new Vector2(670.0f, 70.0f), 17, TextAnchor.MiddleCenter);
 
             startButton = ScreenUIFactory.CreateButton(detailPanel.transform, "この自治体で開始",
                 new Vector2(0.0f, -320.0f), new Vector2(460.0f, 86.0f), StartSelectedGame);
@@ -133,7 +136,7 @@ namespace TokyoDominion.UI
 
             selectedMunicipalityId = municipality?.Id;
             startButton.interactable = municipality != null;
-            ScreenUIFactory.SetButtonState(startButton, false, municipality == null);
+            ScreenUIFactory.SetButtonState(startButton, municipality != null, municipality == null);
             RefreshMunicipalityButtons();
 
             if (municipality == null)

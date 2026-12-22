@@ -33,7 +33,7 @@ Unity/
       Save/                 セーブデータ（JSON）の作成・読み込み
     Icons/                  アプリアイコン（共通・iOS用と、Androidのアダプティブ／丸型用）
     Resources/Data/         起動時に読み込むJSON
-    Resources/Title/        タイトル画面のキービジュアル
+    Resources/Title/        タイトル画面のキービジュアルと、他の画面の背景
   Tools/                    自治体データの元CSVと生成スクリプト（Unityにはインポートされません）
   Packages/                 Unityパッケージ定義
   ProjectSettings/          Unity・画面・シリアライズ設定
@@ -47,6 +47,7 @@ UnityのVersion Control ModeはVisible Meta Files、Asset SerializationはForce 
 
 - Unityプロジェクトの横画面・モバイル初期設定と、タイトル / ゲームシーン
 - タイトル画面: エンブレムを横長に広げたキービジュアルに、太陽の明滅、リングを走る光、展望塔の灯、火の粉、水面のきらめきを重ねて表示。セーブがあれば「続きから」、なければ「ゲーム開始」が一番上の主ボタンになる
+- 全画面共通の見た目: 配色は`UITheme`、角を切ったパネルとボタンは`PlateImage`にまとめ、`ScreenUIFactory`から使う。赤は自勢力と主要な操作、金色はお知らせに使う
 - タイトル → 自治体選択 → ゲーム画面の遷移、ターン進行、自治体情報表示
 - 自治体選択画面: 区部 / 多摩 / 島しょのタブ、スクロール一覧、選択中自治体の詳細、選んだ自治体でゲーム開始
 - JSONからの自治体読み込み、必須値・種別・地域・団体コード・数値範囲・重複ID/コードの検証、ID・地域別検索
@@ -215,7 +216,7 @@ UnityのVersion Control ModeはVisible Meta Files、Asset SerializationはForce 
 - `sea_routes.csv`: 島しょ部の海路（航路名・運航会社）
 - `generate_adjacency.py`: 陸の隣接と海路から`Unity/Assets/Resources/Data/adjacency.json`を生成し、全自治体がつながっていることを確認
 - `build_map_shapes.py`: 国土数値情報 行政区域データのGeoJSONから`Unity/Assets/Resources/Data/map_shapes.json`（地図の形）を作成（`shapely` 2.1以降、`mapbox_earcut`、`numpy`が必要）
-- `build_title_art.py`: 正方形のエンブレム画像（1254px、リポジトリには含まれません）から`Unity/Assets/Resources/Title/TitleArt.jpg`（タイトル画面の背景）を作成（`Pillow`、`numpy`が必要）
+- `build_title_art.py`: 正方形のエンブレム画像（1254px、リポジトリには含まれません）から`Unity/Assets/Resources/Title/`の`TitleArt.jpg`（タイトル画面の背景）と`Backdrop.jpg`（他の画面の背景）を作成（`Pillow`、`numpy`が必要）
 
 ```bash
 python3 Unity/Tools/build_municipality_stats.py <元データのフォルダ>   # 統計を更新するときのみ
@@ -223,7 +224,7 @@ python3 Unity/Tools/generate_municipalities.py
 python3 Unity/Tools/build_adjacency.py <N03-20250101_13.geojson>   # 境界データを更新するときのみ
 python3 Unity/Tools/generate_adjacency.py
 python3 Unity/Tools/build_map_shapes.py <N03-20250101_13.geojson>  # 地図の形を更新するときのみ
-python3 Unity/Tools/build_title_art.py <エンブレム画像.png>  # タイトル画面の背景を更新するときのみ
+python3 Unity/Tools/build_title_art.py <エンブレム画像.png>  # 画面の背景を更新するときのみ
 ```
 
 ### フォント

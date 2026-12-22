@@ -53,14 +53,14 @@ namespace TokyoDominion.UI
     /// </summary>
     internal sealed class RouletteDialogView : MonoBehaviour
     {
-        private static readonly Color SubtleTextColor = new Color(0.70f, 0.76f, 0.85f);
-        private static readonly Color BoxColor = new Color(0.12f, 0.17f, 0.26f);
-        private static readonly Color SuccessColor = new Color(0.18f, 0.58f, 0.36f);
-        private static readonly Color FailureColor = new Color(0.62f, 0.22f, 0.24f);
-        private static readonly Color LargeColor = new Color(0.78f, 0.50f, 0.10f);
-        private static readonly Color MediumColor = new Color(0.45f, 0.32f, 0.70f);
-        private static readonly Color SmallColor = new Color(0.16f, 0.42f, 0.70f);
-        private static readonly Color MissColor = new Color(0.26f, 0.30f, 0.37f);
+        private static readonly Color SubtleTextColor = UITheme.SubtleText;
+        private static readonly Color BoxColor = UITheme.Card;
+        private static readonly Color SuccessColor = new Color(0.10f, 0.47f, 0.37f);
+        private static readonly Color FailureColor = new Color(0.46f, 0.07f, 0.12f);
+        private static readonly Color LargeColor = new Color(0.76f, 0.50f, 0.14f);
+        private static readonly Color MediumColor = new Color(0.42f, 0.27f, 0.64f);
+        private static readonly Color SmallColor = new Color(0.16f, 0.35f, 0.66f);
+        private static readonly Color MissColor = new Color(0.20f, 0.21f, 0.31f);
 
         private const float DialogWidth = 1120.0f;
         private const float DialogHeight = 720.0f;
@@ -112,7 +112,7 @@ namespace TokyoDominion.UI
         public static RouletteDialogView Create(Transform parent)
         {
             Image shade = ScreenUIFactory.CreateImage(parent, "RouletteOverlay", Vector2.zero,
-                new Vector2(3840.0f, 2160.0f), new Color(0.0f, 0.0f, 0.0f, 0.7f), true);
+                new Vector2(3840.0f, 2160.0f), UITheme.Shade, true);
             RouletteDialogView view = shade.gameObject.AddComponent<RouletteDialogView>();
             view.Build();
             shade.gameObject.SetActive(false);
@@ -140,7 +140,7 @@ namespace TokyoDominion.UI
             boostBox.SetActive(false);
 
             StrengthTier tier = assist.GetTier(military.PlayerFaction.Id);
-            Open(EconomyFormat.Colored("特別アシストルーレット発生！", ScreenUIFactory.HighlightColor),
+            Open(EconomyFormat.Colored("特別アシストルーレット発生！", UITheme.Notice),
                 $"勢力の強さ: <b>{AssistSystem.GetTierLabel(tier)}</b>　弱い勢力ほど強いアシストが多くなります");
             ShowAssistWheel(assist.GetWheel(military.PlayerFaction.Id));
             resultDetailText.text =
@@ -195,7 +195,7 @@ namespace TokyoDominion.UI
 
         private void BuildBoostBox(Transform root)
         {
-            Image box = ScreenUIFactory.CreateImage(root, "BoostBox", new Vector2(ColumnX, 65.0f),
+            Image box = ScreenUIFactory.CreateCard(root, "BoostBox", new Vector2(ColumnX, 65.0f),
                 new Vector2(ColumnWidth, 330.0f), BoxColor);
             boostBox = box.gameObject;
             ScreenUIFactory.CreateText(box.transform, "BoostTitle", "追加資金で成功率アップ", new Vector2(0.0f, 130.0f),
@@ -412,7 +412,7 @@ namespace TokyoDominion.UI
             bool miss = result.Assist.Grade == AssistGrade.Miss;
             resultHeadline = miss ? "ハズレ…" : $"{result.Assist.Name}！";
             resultDetail = result.Effect;
-            resultColor = miss ? SubtleTextColor : ScreenUIFactory.HighlightColor;
+            resultColor = miss ? SubtleTextColor : UITheme.Notice;
             StartSpin((result.Slot + 0.5f) / AssistCatalog.SlotCount);
         }
 

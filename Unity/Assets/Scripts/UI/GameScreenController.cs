@@ -17,11 +17,11 @@ namespace TokyoDominion.UI
     /// </summary>
     public sealed class GameScreenController : MonoBehaviour
     {
-        private static readonly Color BarColor = new Color(0.07f, 0.10f, 0.16f);
-        private static readonly Color SubtleTextColor = new Color(0.70f, 0.76f, 0.85f);
-        private static readonly Color PolicyColor = new Color(0.16f, 0.42f, 0.80f);
-        private static readonly Color MilitaryColor = new Color(0.20f, 0.55f, 0.32f);
-        private static readonly Color AllianceColor = new Color(0.45f, 0.32f, 0.70f);
+        private static readonly Color BarColor = new Color(0.024f, 0.026f, 0.054f, 0.97f);
+        private static readonly Color SubtleTextColor = UITheme.SubtleText;
+        private static readonly Color PolicyColor = UITheme.Domestic;
+        private static readonly Color MilitaryColor = UITheme.Military;
+        private static readonly Color AllianceColor = UITheme.Diplomacy;
 
         private const float TopBarHeight = 110.0f;
         private const float Margin = 12.0f;
@@ -71,6 +71,7 @@ namespace TokyoDominion.UI
             }
 
             Canvas canvas = ScreenUIFactory.CreateCanvas("GameCanvas");
+            ScreenUIFactory.CreateBackdrop(canvas.transform, 0.8f);
             BuildTopBar(canvas.transform);
             BuildMenu(canvas.transform);
             BuildMap(canvas.transform, gameManager, player);
@@ -96,11 +97,14 @@ namespace TokyoDominion.UI
 
         private void BuildTopBar(Transform parent)
         {
+            // Twice the layout's width, so that the bar reaches the sides of wider screens too.
             Image bar = ScreenUIFactory.CreateImage(parent, "TopBar",
-                new Vector2(0.0f, (ReferenceHeight - TopBarHeight) * 0.5f), new Vector2(ReferenceWidth, TopBarHeight),
-                BarColor);
+                new Vector2(0.0f, (ReferenceHeight - TopBarHeight) * 0.5f),
+                new Vector2(ReferenceWidth * 2.0f, TopBarHeight), BarColor);
             Transform barTransform = bar.transform;
             float left = -ReferenceWidth * 0.5f;
+            ScreenUIFactory.CreateImage(barTransform, "TopBarLine", new Vector2(0.0f, -TopBarHeight * 0.5f + 1.0f),
+                new Vector2(ReferenceWidth * 2.0f, 2.0f), UITheme.Primary);
 
             ScreenUIFactory.CreateText(barTransform, "GameTitle", "TOKYO DOMINION",
                 new Vector2(left + 220.0f, 16.0f), new Vector2(400.0f, 50.0f), 36, TextAnchor.MiddleLeft, true);
@@ -128,10 +132,10 @@ namespace TokyoDominion.UI
             }
 
             dateText = ScreenUIFactory.CreateText(barTransform, "TurnCaption", "ターン",
-                new Vector2(640.0f, 22.0f), new Vector2(200.0f, 30.0f), 20, TextAnchor.MiddleCenter);
+                new Vector2(615.0f, 22.0f), new Vector2(200.0f, 30.0f), 20, TextAnchor.MiddleCenter);
             dateText.color = SubtleTextColor;
             turnText = ScreenUIFactory.CreateText(barTransform, "TurnValue", string.Empty,
-                new Vector2(640.0f, -16.0f), new Vector2(160.0f, 46.0f), 36, TextAnchor.MiddleCenter, true);
+                new Vector2(615.0f, -16.0f), new Vector2(160.0f, 46.0f), 36, TextAnchor.MiddleCenter, true);
 
             Button advance = ScreenUIFactory.CreateButton(barTransform, "次のターン ≫", new Vector2(840.0f, 0.0f),
                 new Vector2(210.0f, 76.0f), AdvanceTurn, 26);
@@ -141,8 +145,8 @@ namespace TokyoDominion.UI
         private void BuildMenu(Transform parent)
         {
             float x = -ReferenceWidth * 0.5f + Margin + MenuWidth * 0.5f;
-            Image menu = ScreenUIFactory.CreateImage(parent, "CommandMenu", new Vector2(x, ContentCenterY),
-                new Vector2(MenuWidth, ContentHeight), ScreenUIFactory.PanelColor);
+            Image menu = ScreenUIFactory.CreatePanel(parent, "CommandMenu", new Vector2(x, ContentCenterY),
+                new Vector2(MenuWidth, ContentHeight));
 
             var entries = new (string Label, UnityEngine.Events.UnityAction Action)[]
             {
@@ -272,7 +276,7 @@ namespace TokyoDominion.UI
         private void BuildSystemOverlay(Transform parent, GameManager gameManager)
         {
             Image shade = ScreenUIFactory.CreateImage(parent, "SystemOverlay", Vector2.zero,
-                new Vector2(ReferenceWidth * 2.0f, ReferenceHeight * 2.0f), new Color(0.0f, 0.0f, 0.0f, 0.6f), true);
+                new Vector2(ReferenceWidth * 2.0f, ReferenceHeight * 2.0f), UITheme.Shade, true);
             systemOverlay = shade.gameObject;
 
             Image dialog = ScreenUIFactory.CreatePanel(shade.transform, "SystemDialog", Vector2.zero,
@@ -282,8 +286,9 @@ namespace TokyoDominion.UI
             systemNoteText = ScreenUIFactory.CreateText(dialog.transform, "SystemNote", string.Empty,
                 new Vector2(0.0f, 95.0f), new Vector2(540.0f, 80.0f), 21, TextAnchor.MiddleCenter);
             systemNoteText.color = SubtleTextColor;
-            ScreenUIFactory.CreateButton(dialog.transform, "セーブ", new Vector2(0.0f, 10.0f),
+            Button saveButton = ScreenUIFactory.CreateButton(dialog.transform, "セーブ", new Vector2(0.0f, 10.0f),
                 new Vector2(440.0f, 70.0f), SaveGame, 28);
+            ScreenUIFactory.SetButtonState(saveButton, true);
             ScreenUIFactory.CreateButton(dialog.transform, "タイトルへ戻る", new Vector2(0.0f, -75.0f),
                 new Vector2(440.0f, 64.0f), gameManager.ReturnToTitle, 26);
             ScreenUIFactory.CreateButton(dialog.transform, "閉じる", new Vector2(0.0f, -160.0f),
@@ -294,7 +299,7 @@ namespace TokyoDominion.UI
         private void BuildResultOverlay(Transform parent, GameManager gameManager)
         {
             Image shade = ScreenUIFactory.CreateImage(parent, "ResultOverlay", Vector2.zero,
-                new Vector2(ReferenceWidth * 2.0f, ReferenceHeight * 2.0f), new Color(0.0f, 0.0f, 0.0f, 0.7f), true);
+                new Vector2(ReferenceWidth * 2.0f, ReferenceHeight * 2.0f), UITheme.Shade, true);
             resultOverlay = shade.gameObject;
 
             Image dialog = ScreenUIFactory.CreatePanel(shade.transform, "ResultDialog", Vector2.zero,
@@ -352,7 +357,7 @@ namespace TokyoDominion.UI
             string date = EconomyBalance.FormatTurnDate(gameManager.CurrentTurn);
             if (military.HasPlayerWon)
             {
-                resultTitleText.text = EconomyFormat.Colored("東京統一！", ScreenUIFactory.HighlightColor);
+                resultTitleText.text = EconomyFormat.Colored("東京統一！", UITheme.Notice);
                 resultBodyText.text =
                     $"{date}、{military.PlayerFaction.DisplayName}は東京都の全62自治体を統一しました。\n" +
                     $"総人口 {EconomyFormat.Population((int)military.GetTotalPopulation(military.PlayerFaction.Id))}";
@@ -570,7 +575,7 @@ namespace TokyoDominion.UI
                 : $"セーブ：{EconomyBalance.FormatTurnDate(save.Turn)}（{save.SavedAtLocal:MM/dd HH:mm}）";
             if (headline != null)
             {
-                saved = EconomyFormat.Colored(headline, ScreenUIFactory.HighlightColor) + "　" + saved;
+                saved = EconomyFormat.Colored(headline, UITheme.Notice) + "　" + saved;
             }
 
             return saved + "\n毎ターンとタイトルへ戻る時に自動でも保存されます";
@@ -662,7 +667,7 @@ namespace TokyoDominion.UI
             if (offerCount > 0)
             {
                 builder.Append('\n').Append(EconomyFormat.Colored($"外交の提案が{offerCount}件届いています",
-                    ScreenUIFactory.HighlightColor));
+                    UITheme.Notice));
             }
 
             AppendNews(builder, report.News);
@@ -684,7 +689,7 @@ namespace TokyoDominion.UI
             {
                 if (playerName != null && item.Contains(playerName))
                 {
-                    ordered.Add(EconomyFormat.Colored(item, ScreenUIFactory.HighlightColor));
+                    ordered.Add(EconomyFormat.Colored(item, UITheme.Notice));
                 }
             }
 
@@ -798,11 +803,11 @@ namespace TokyoDominion.UI
             badgeText.text = DescribeRelation(gameManager, municipality.Id);
             bool holdsMoney = gameManager.Military == null || gameManager.Military.IsCapital(state);
             statsLeftText.text =
-                $"人口　　{EconomyFormat.Population(state.Population)}\n" +
-                $"資金　　{(holdsMoney ? EconomyFormat.Money(state.Treasury) : "首都に集約")}\n" +
-                $"予算　　{EconomyFormat.Money(state.Revenue)}\n" +
-                $"経済　　{state.Economy:0}\n" +
-                $"産業　　{state.Industry:0}";
+                $"人口　{EconomyFormat.Population(state.Population)}\n" +
+                $"資金　{(holdsMoney ? EconomyFormat.Money(state.Treasury) : "首都に集約")}\n" +
+                $"予算　{EconomyFormat.Money(state.Revenue)}\n" +
+                $"経済　{state.Economy:0}\n" +
+                $"産業　{state.Industry:0}";
             statsRightText.text =
                 $"インフラ {state.Infrastructure:0}\n" +
                 $"治安　　{state.Security:0}\n" +
@@ -826,7 +831,8 @@ namespace TokyoDominion.UI
             }
 
             Faction owner = military.GetOwner(state);
-            Color color = TokyoMapView.GetFactionColor(military, owner);
+            // The map's colours are too deep for text on a dark panel.
+            Color color = Color.Lerp(TokyoMapView.GetFactionColor(military, owner), Color.white, 0.4f);
             string label;
             if (owner != null && owner.IsPlayer)
             {
