@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using TokyoDominion.Economy;
 using TokyoDominion.Map;
 using TokyoDominion.Military;
+using TokyoDominion.Municipality;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -11,8 +12,9 @@ namespace TokyoDominion.UI
     /// <summary>
     /// Plays invasions that have already been decided on the map: an arrow, marching troops or ships,
     /// the fight, and the winner's colour spreading over the land. Invasions with the player are played
-    /// one at a time from close up; those among other factions are short and overlap. A tap anywhere
-    /// skips to the end.
+    /// one at a time from close up, with a VS bar, captions and a stamp; those among other factions are
+    /// short and overlap. It ends with the next targets after the player's conquest, or with the
+    /// ranking of the factions after a turn. A tap anywhere skips to the end.
     /// </summary>
     internal sealed class InvasionAnimator : MonoBehaviour
     {
@@ -42,6 +44,7 @@ namespace TokyoDominion.UI
             public Faction Defender;
             public string SourceName;
             public string TargetName;
+            public string NewCapitalName;
             public bool Featured;
             public MapCamera Camera;
             public float Start;
@@ -53,10 +56,20 @@ namespace TokyoDominion.UI
             public float RevealRadius;
         }
 
-        private static readonly Timing FeaturedTiming = new Timing(0.45f, 0.95f, 1.15f, 0.9f, 0.9f);
+        /// <summary>A municipality that the player can attack next, marked at the end.</summary>
+        private sealed class NextTarget
+        {
+            public string Id;
+            public string Name;
+            public float WinChance;
+        }
+
+        private static readonly Timing FeaturedTiming = new Timing(0.45f, 0.95f, 1.6f, 0.9f, 1.1f);
         private static readonly Timing QuickTiming = new Timing(0.22f, 0.36f, 0.42f, 0.4f, 0.25f);
         private static readonly Color BannerColor = new Color(0.020f, 0.022f, 0.050f, 0.92f);
-        private static readonly Color SubtleTextColor = UITheme.SubtleText;
+        private static readonly Color TargetColor = new Color(1.0f, 0.83f, 0.20f);
+        private static readonly Color WonStampColor = new Color(0.72f, 0.06f, 0.10f, 0.96f);
+        private static readonly Color LostStampColor = new Color(0.10f, 0.12f, 0.22f, 0.96f);
 
         private const float CameraSeconds = 0.4f;
 
@@ -75,10 +88,39 @@ namespace TokyoDominion.UI
 
         /// <summary>The longest step per frame, so that a slow frame does not swallow the start.</summary>
         private const float MaxFrameSeconds = 0.05f;
-        private const float BannerWidth = 740.0f;
-        private const float BannerHeight = 96.0f;
+        private const float BannerWidth = BattleScoreboard.Width;
+        private const float BannerHeight = BattleScoreboard.Height;
+        private const float CaptionWidth = 700.0f;
+        private const float CaptionHeight = 62.0f;
+
+        /// <summary>From the bottom of the whole map, so that it lies above the islands.</summary>
+        private const float CaptionBottom = 262.0f;
+        private const float StampTilt = 6.0f;
+        private const int StampFontSize = 72;
+        private const int NewsLines = 3;
+
+        /// <summary>A win below this chance is called a comeback.</summary>
+        private const float ComebackChance = 0.4f;
+
+        /// <summary>With no target above this chance, the captions tell the player to build up first.</summary>
+        private const float GoodChance = 0.3f;
+
+        private const float MinTargetSize = 0.32f;
+
+        /// <summary>The sight takes this long for each target, or less when there are many.</summary>
+        private const float MaxTargetStep = 0.65f;
+        private const float MaxAimingSeconds = 9.0f;
+
+        /// <summary>The share of that time in which the sight flies to the target.</summary>
+        private const float AimShare = 0.55f;
+        private const float TargetsHoldSeconds = 1.8f;
+        private const float RankingSeconds = 2.6f;
+        private const int RankingPlaces = 5;
 
         private readonly List<Clip> clips = new List<Clip>();
+        private readonly List<NextTarget> nextTargets = new List<NextTarget>();
+        private readonly List<Text> targetTags = new List<Text>();
+        private readonly List<string> frontNews = new List<string>();
 
         private TokyoMapView map;
         private MilitarySystem military;
@@ -91,12 +133,24 @@ namespace TokyoDominion.UI
         private float endTime;
         private float quickSpeed;
 
+        /// <summary>When the battles are over and the next targets or the ranking come up.</summary>
+        private float epilogueStart;
+        private float targetStep;
+        private int aimedTarget;
+        private MapCamera epilogueCamera;
+        private FactionRanking rankingBefore;
+        private bool isEpilogueShown;
+
         private EffectGraphic effects;
         private GameObject overlay;
-        private Image bannerStripe;
-        private Text bannerTitle;
+        private Image banner;
         private Text bannerDetail;
-        private Text stamp;
+        private BattleScoreboard scoreboard;
+        private Image caption;
+        private Text captionText;
+        private Image stamp;
+        private Text stampText;
+        private FactionRankingView rankingView;
         private Clip bannerClip;
 
         public static InvasionAnimator Create(Transform canvas, TokyoMapView mapView)
@@ -119,10 +173,15 @@ namespace TokyoDominion.UI
         /// Plays the battles in order. The map must be showing how things stood before the first of
         /// them. Calls <paramref name="onFinished"/> at the end, also when skipped.
         /// </summary>
+        /// <param name="rankingBeforeTurn">
+        /// For the battles of a turn end: the ranking before it, to end with the new one. Null for the
+        /// player's own invasion.
+        /// </param>
         public void Play(MilitarySystem militarySystem, EconomySystem economy, IReadOnlyList<BattleResult> battles,
-            Action onFinished)
+            FactionRanking rankingBeforeTurn, Action onFinished)
         {
             military = militarySystem;
+            rankingBefore = rankingBeforeTurn;
             finished = onFinished;
             clock = 0.0f;
             cameraBefore = map.CurrentCamera;
@@ -130,10 +189,11 @@ namespace TokyoDominion.UI
             cameraTo = cameraBefore;
             cameraStart = 0.0f;
             bannerClip = null;
+            frontNews.Clear();
             Schedule(economy, battles);
-
-            bannerStripe.transform.parent.gameObject.SetActive(false);
-            stamp.gameObject.SetActive(false);
+            ScheduleEpilogue(economy, battles);
+            HideTexts();
+            map.SetRankingButtonVisible(false);
             overlay.SetActive(true);
             overlay.transform.SetAsLastSibling();
             gameObject.SetActive(true);
@@ -154,28 +214,56 @@ namespace TokyoDominion.UI
                 .AddComponent<EffectGraphic>();
             effects.raycastTarget = false;
 
-            stamp = ScreenUIFactory.CreateText(overlay.transform, "InvasionStamp", string.Empty, Vector2.zero,
-                new Vector2(700.0f, 110.0f), 76, TextAnchor.MiddleCenter, true);
-            stamp.raycastTarget = false;
-            Outline outline = stamp.gameObject.AddComponent<Outline>();
+            stamp = ScreenUIFactory.CreateCard(overlay.transform, "InvasionStamp", Vector2.zero,
+                new Vector2(100.0f, 116.0f), WonStampColor);
+            stamp.rectTransform.localEulerAngles = new Vector3(0.0f, 0.0f, StampTilt);
+            stampText = ScreenUIFactory.CreateText(stamp.transform, "InvasionStampText", string.Empty, Vector2.zero,
+                new Vector2(900.0f, 110.0f), StampFontSize, TextAnchor.MiddleCenter, true);
+            stampText.raycastTarget = false;
+            Outline outline = stampText.gameObject.AddComponent<Outline>();
             outline.effectColor = new Color(0.01f, 0.012f, 0.03f, 0.95f);
-            outline.effectDistance = new Vector2(4.0f, -4.0f);
+            outline.effectDistance = new Vector2(3.0f, -3.0f);
 
-            Image banner = ScreenUIFactory.CreateCard(overlay.transform, "InvasionBanner",
-                new Vector2(0.0f, size.y * 0.5f - BannerHeight * 0.5f - 12.0f), new Vector2(BannerWidth, BannerHeight),
-                BannerColor);
-            bannerStripe = ScreenUIFactory.CreateImage(banner.transform, "BannerStripe",
-                new Vector2(-BannerWidth * 0.5f + 6.0f, 0.0f), new Vector2(12.0f, BannerHeight), Color.white);
-            bannerTitle = ScreenUIFactory.CreateText(banner.transform, "BannerTitle", string.Empty,
-                new Vector2(6.0f, 18.0f), new Vector2(BannerWidth - 48.0f, 46.0f), 32, TextAnchor.MiddleCenter, true);
-            bannerDetail = ScreenUIFactory.CreateText(banner.transform, "BannerDetail", string.Empty,
-                new Vector2(6.0f, -24.0f), new Vector2(BannerWidth - 48.0f, 34.0f), 21, TextAnchor.MiddleCenter);
-            bannerDetail.color = SubtleTextColor;
+            var topPosition = new Vector2(0.0f, size.y * 0.5f - BannerHeight * 0.5f - 12.0f);
+            scoreboard = BattleScoreboard.Create(overlay.transform, topPosition, BannerColor);
+            banner = ScreenUIFactory.CreateCard(overlay.transform, "FrontNews", topPosition,
+                new Vector2(BannerWidth, BannerHeight), BannerColor);
+            Text bannerTitle = ScreenUIFactory.CreateText(banner.transform, "FrontNewsTitle", "その頃、他の戦線では…",
+                new Vector2(0.0f, 50.0f), new Vector2(BannerWidth - 48.0f, 40.0f), 27, TextAnchor.MiddleCenter, true);
+            bannerTitle.color = UITheme.Notice;
+            bannerDetail = ScreenUIFactory.CreateText(banner.transform, "FrontNewsLines", string.Empty,
+                new Vector2(0.0f, -24.0f), new Vector2(BannerWidth - 48.0f, 96.0f), 21, TextAnchor.UpperCenter);
+            bannerDetail.lineSpacing = 1.15f;
+
+            caption = ScreenUIFactory.CreateCard(overlay.transform, "InvasionCaption",
+                new Vector2(0.0f, -size.y * 0.5f + CaptionBottom), new Vector2(CaptionWidth, CaptionHeight), BannerColor);
+            captionText = ScreenUIFactory.CreateText(caption.transform, "InvasionCaptionText", string.Empty,
+                Vector2.zero, new Vector2(CaptionWidth - 24.0f, CaptionHeight - 8.0f), 26, TextAnchor.MiddleCenter, true);
+
+            rankingView = FactionRankingView.Create(overlay.transform, Vector2.zero, RankingPlaces);
 
             Image hint = ScreenUIFactory.CreateCard(overlay.transform, "SkipHint",
                 new Vector2(size.x * 0.5f - 98.0f, size.y * 0.5f - 40.0f), new Vector2(172.0f, 52.0f), BannerColor);
             ScreenUIFactory.CreateText(hint.transform, "SkipHintText", "タップでスキップ", Vector2.zero,
                 new Vector2(166.0f, 48.0f), 19, TextAnchor.MiddleCenter, true);
+        }
+
+        /// <summary>The win chance shown at a target. More are made as the player's borders grow.</summary>
+        private Text GetTargetTag(int index)
+        {
+            while (targetTags.Count <= index)
+            {
+                Text tag = ScreenUIFactory.CreateText(overlay.transform, "TargetTag", string.Empty, Vector2.zero,
+                    new Vector2(180.0f, 36.0f), 26, TextAnchor.MiddleCenter, true);
+                tag.raycastTarget = false;
+                tag.color = TargetColor;
+                Outline outline = tag.gameObject.AddComponent<Outline>();
+                outline.effectColor = new Color(0.01f, 0.012f, 0.03f, 0.95f);
+                outline.effectDistance = new Vector2(2.5f, -2.5f);
+                targetTags.Add(tag);
+            }
+
+            return targetTags[index];
         }
 
         /// <summary>Gives every battle its start time and its view of the map.</summary>
@@ -206,6 +294,10 @@ namespace TokyoDominion.UI
                     Defender = defender,
                     SourceName = source.Name,
                     TargetName = target.Name,
+                    NewCapitalName = economy.TryGetState(battle.DefenderNewCapitalId ?? string.Empty,
+                        out MunicipalityState newCapital)
+                        ? newCapital.Name
+                        : null,
                     Featured = attacker.IsPlayer || defender.IsPlayer,
                     Seed = clips.Count * 100 + attacker.Index,
                 };
@@ -245,6 +337,75 @@ namespace TokyoDominion.UI
             quickSpeed = Mathf.Max(1.0f, (endTime - featuredSeconds) / MaxQuickSeconds);
         }
 
+        /// <summary>Adds what follows the battles: the ranking after a turn, or the player's next targets.</summary>
+        private void ScheduleEpilogue(EconomySystem economy, IReadOnlyList<BattleResult> battles)
+        {
+            nextTargets.Clear();
+            isEpilogueShown = false;
+            aimedTarget = -1;
+            epilogueStart = endTime;
+            epilogueCamera = clips.Count > 0 ? clips[clips.Count - 1].Camera : cameraBefore;
+            if (rankingBefore != null)
+            {
+                endTime += RankingSeconds;
+                return;
+            }
+
+            BattleResult last = battles[battles.Count - 1];
+            if (!last.AttackerWon || last.AttackerFactionId != military.PlayerFaction.Id)
+            {
+                return;
+            }
+
+            FindNextTargets(economy);
+            if (nextTargets.Count == 0)
+            {
+                return;
+            }
+
+            var ids = new List<string> { last.TargetId };
+            foreach (NextTarget target in nextTargets)
+            {
+                ids.Add(target.Id);
+            }
+
+            epilogueCamera = map.GetCameraForTargets(ids);
+            epilogueStart += CameraSeconds;
+            targetStep = Mathf.Min(MaxTargetStep, MaxAimingSeconds / nextTargets.Count);
+            endTime = epilogueStart + targetStep * nextTargets.Count + TargetsHoldSeconds;
+        }
+
+        /// <summary>Finds every municipality that the player can attack from any territory, the easiest last.</summary>
+        private void FindNextTargets(EconomySystem economy)
+        {
+            foreach (MunicipalityState target in economy.AllStates)
+            {
+                if (military.FindBestPlayerSource(target.Id) == null)
+                {
+                    continue;
+                }
+
+                // The chance from whichever of the player's territories around it is best placed.
+                float chance = 0.0f;
+                foreach (AdjacencyLink way in military.Adjacency.GetLinks(target.Id))
+                {
+                    if (economy.TryGetState(way.GetOther(target.Id), out MunicipalityState source) &&
+                        source.OwnerId == military.PlayerFaction.Id)
+                    {
+                        chance = Mathf.Max(chance, military.EstimateWinChance(source, target));
+                    }
+                }
+
+                nextTargets.Add(new NextTarget { Id = target.Id, Name = target.Name, WinChance = chance });
+            }
+
+            nextTargets.Sort((a, b) =>
+            {
+                int chance = a.WinChance.CompareTo(b.WinChance);
+                return chance != 0 ? chance : string.CompareOrdinal(a.Id, b.Id);
+            });
+        }
+
         private static Timing GetTiming(Clip clip)
         {
             return clip.Featured ? FeaturedTiming : QuickTiming;
@@ -254,7 +415,7 @@ namespace TokyoDominion.UI
 
         private void Update()
         {
-            clock += Mathf.Min(Time.unscaledDeltaTime, MaxFrameSeconds) * (IsFeaturedPlaying() ? 1.0f : quickSpeed);
+            clock += Mathf.Min(Time.unscaledDeltaTime, MaxFrameSeconds) * (IsAtNormalSpeed() ? 1.0f : quickSpeed);
             if (clock >= endTime)
             {
                 Finish();
@@ -264,8 +425,14 @@ namespace TokyoDominion.UI
             Draw();
         }
 
-        private bool IsFeaturedPlaying()
+        /// <summary>Only the quick battles are sped up.</summary>
+        private bool IsAtNormalSpeed()
         {
+            if (clock >= epilogueStart)
+            {
+                return true;
+            }
+
             foreach (Clip clip in clips)
             {
                 if (clip.Featured && clock >= clip.Start && clock < clip.Start + FeaturedTiming.End)
@@ -295,10 +462,21 @@ namespace TokyoDominion.UI
                 }
             }
 
+            foreach (NextTarget target in nextTargets)
+            {
+                if (map.TryGetGraphic(target.Id, out MunicipalityShapeGraphic graphic))
+                {
+                    graphic.ClearEffects();
+                }
+            }
+
             clips.Clear();
+            nextTargets.Clear();
             effects.Clear();
             effects.Apply();
             map.CurrentCamera = cameraBefore;
+            map.SetRankingButtonVisible(true);
+            map.SetStrengthsVisible(true);
             overlay.SetActive(false);
             gameObject.SetActive(false);
 
@@ -320,6 +498,11 @@ namespace TokyoDominion.UI
                 }
             }
 
+            if (clock >= epilogueStart && endTime > epilogueStart)
+            {
+                DrawEpilogue(clock - epilogueStart);
+            }
+
             effects.Apply();
         }
 
@@ -328,19 +511,121 @@ namespace TokyoDominion.UI
             // The view turns to a clip just before it starts.
             foreach (Clip clip in clips)
             {
-                if (clock >= clip.Start - CameraSeconds && clock < clip.Start && !clip.Camera.IsSameAs(cameraTo))
+                if (clock < clip.Start)
                 {
-                    cameraFrom = map.CurrentCamera;
-                    cameraTo = clip.Camera;
-                    cameraStart = clip.Start - CameraSeconds;
+                    TurnCamera(clip.Camera, clip.Start);
                 }
             }
+
+            TurnCamera(epilogueCamera, epilogueStart);
 
             if (!map.CurrentCamera.IsSameAs(cameraTo))
             {
                 float amount = Mathf.SmoothStep(0.0f, 1.0f, (clock - cameraStart) / CameraSeconds);
                 map.CurrentCamera = MapCamera.Lerp(cameraFrom, cameraTo, amount);
             }
+        }
+
+        /// <summary>Starts moving to a view in time to be there at <paramref name="arrival"/>.</summary>
+        private void TurnCamera(MapCamera view, float arrival)
+        {
+            if (clock >= arrival - CameraSeconds && !view.IsSameAs(cameraTo))
+            {
+                cameraFrom = map.CurrentCamera;
+                cameraTo = view;
+                cameraStart = arrival - CameraSeconds;
+            }
+        }
+
+        private void DrawEpilogue(float time)
+        {
+            if (!isEpilogueShown)
+            {
+                isEpilogueShown = true;
+                HideTexts();
+                if (rankingBefore != null)
+                {
+                    rankingView.Show(new FactionRanking(military), rankingBefore);
+                }
+                else
+                {
+                    map.SetStrengthsVisible(false);
+                }
+            }
+
+            if (rankingBefore != null)
+            {
+                float size = Mathf.Lerp(0.85f, 1.0f, InvasionEffects.EaseOutBack(time / 0.3f));
+                rankingView.transform.localScale = new Vector3(size, size, 1.0f);
+                return;
+            }
+
+            DrawNextTargets(time);
+        }
+
+        /// <summary>
+        /// One sight goes from target to target. Each that it has hit keeps its own sight and win
+        /// chance, and once all are hit the caption names the best one.
+        /// </summary>
+        private void DrawNextTargets(float time)
+        {
+            int current = Mathf.Min(Mathf.FloorToInt(time / targetStep), nextTargets.Count);
+            for (int index = 0; index < nextTargets.Count && index <= current; index++)
+            {
+                NextTarget target = nextTargets[index];
+                Vector2 position = map.GetPosition(target.Id);
+                float size = GetSightSize(target);
+                float sinceHit = time - targetStep * (index + AimShare);
+                if (sinceHit < 0.0f)
+                {
+                    // Still on its way here, from the last target or, for the first, from far out.
+                    float way = Mathf.SmoothStep(0.0f, 1.0f, 1.0f + sinceHit / (targetStep * AimShare));
+                    Vector2 from = index == 0 ? Vector2.zero : map.GetPosition(nextTargets[index - 1].Id);
+                    float fromSize = index == 0 ? 2.5f : GetSightSize(nextTargets[index - 1]);
+                    InvasionEffects.DrawTarget(effects, Vector2.Lerp(from, position, way),
+                        Mathf.Lerp(fromSize, size, way) * 1.2f, Color.white, time);
+                    continue;
+                }
+
+                if (index > aimedTarget)
+                {
+                    aimedTarget = index;
+                    ShowCaption($"標的 {index + 1}/{nextTargets.Count}　{target.Name}（勝率 {target.WinChance * 100.0f:0}%）");
+                }
+
+                // A white flash as it hits, then a steady glow.
+                float hit = Mathf.Clamp01(1.0f - sinceHit / 0.25f);
+                if (map.TryGetGraphic(target.Id, out MunicipalityShapeGraphic graphic))
+                {
+                    graphic.SetFlash(Color.Lerp(TargetColor, Color.white, hit),
+                        Mathf.Lerp(0.42f + 0.10f * Mathf.Sin(sinceHit * 6.0f), 0.95f, hit));
+                }
+
+                InvasionEffects.DrawTarget(effects, position, size * (1.0f + 0.35f * hit),
+                    Color.Lerp(TargetColor, Color.white, hit), time);
+
+                Text tag = GetTargetTag(index);
+                tag.fontSize = Mathf.RoundToInt(Mathf.Lerp(18.0f, 26.0f, size));
+                tag.text = $"{target.WinChance * 100.0f:0}%";
+                tag.rectTransform.anchoredPosition = position + new Vector2(0.0f, 20.0f + 10.0f * size);
+                tag.gameObject.SetActive(true);
+            }
+
+            if (current == nextTargets.Count && aimedTarget < current)
+            {
+                aimedTarget = current;
+                NextTarget best = nextTargets[nextTargets.Count - 1];
+                string chance = $"勝率 {best.WinChance * 100.0f:0}%";
+                ShowCaption(best.WinChance >= GoodChance
+                    ? $"狙える標的は{nextTargets.Count}か所！　一番は{best.Name}（{chance}）"
+                    : $"標的{nextTargets.Count}か所は強敵ぞろい…　狙うなら{best.Name}（{chance}）");
+            }
+        }
+
+        /// <summary>The sight fits the land, so that those of small neighbours stay apart.</summary>
+        private float GetSightSize(NextTarget target)
+        {
+            return Mathf.Clamp(map.GetShownSize(target.Id) * 0.34f / InvasionEffects.TargetRadius, MinTargetSize, 1.0f);
         }
 
         private void DrawClip(Clip clip, float time)
@@ -376,6 +661,15 @@ namespace TokyoDominion.UI
             DrawArmy(clip, path, time, timing, outcome, scale, color);
 
             float clash = (time - timing.MarchEnd) / (timing.ClashEnd - timing.MarchEnd);
+            if (clip.Featured && bannerClip == clip)
+            {
+                scoreboard.SetProgress(Mathf.SmoothStep(0.0f, 1.0f, clash));
+                if (clash >= 0.0f && !clip.Resolved)
+                {
+                    ShowCaption($"{clip.TargetName}で両軍が激突！");
+                }
+            }
+
             InvasionEffects.DrawClash(effects, path.End, clash, scale, clip.Featured ? 7 : 2, clip.Seed);
             if (battle.AttackerWon)
             {
@@ -464,7 +758,8 @@ namespace TokyoDominion.UI
                 }
             }
 
-            ShowBannerResult(clip);
+            map.ShowStrengthsAfter(battle);
+            ShowResult(clip);
         }
 
         /// <summary>The colour spreads from the border that the attackers crossed to the far end.</summary>
@@ -502,61 +797,142 @@ namespace TokyoDominion.UI
 
         // ----- Texts -----
 
+        private void HideTexts()
+        {
+            scoreboard.Hide();
+            banner.gameObject.SetActive(false);
+            caption.gameObject.SetActive(false);
+            stamp.gameObject.SetActive(false);
+            rankingView.Hide();
+            foreach (Text tag in targetTags)
+            {
+                tag.gameObject.SetActive(false);
+            }
+        }
+
+        private void ShowCaption(string text)
+        {
+            captionText.text = text;
+            caption.gameObject.SetActive(true);
+        }
+
         private void ShowBanner(Clip clip)
         {
-            BattleResult battle = clip.Battle;
-            // Among quick clips the banner stays with the newest result until the next one.
+            // Among quick clips the news stay up and only grow.
             if (!clip.Featured && bannerClip != null && !bannerClip.Featured)
             {
                 return;
             }
 
             bannerClip = clip;
-            bannerStripe.transform.parent.gameObject.SetActive(true);
-            bannerStripe.color = TokyoMapView.GetArmyColor(clip.Attacker);
-            stamp.gameObject.SetActive(false);
+            HideTexts();
             if (!clip.Featured)
             {
-                bannerTitle.text = "他勢力の動き";
-                bannerDetail.text = $"{clip.Attacker.DisplayName}が{clip.TargetName}へ侵攻";
+                bannerDetail.text = frontNews.Count > 0
+                    ? DescribeFrontNews()
+                    : $"{ColoredName(clip.Attacker)}が{clip.TargetName}へ侵攻";
+                banner.gameObject.SetActive(true);
                 return;
             }
 
-            bannerTitle.text = clip.Attacker.IsPlayer
-                ? $"{clip.SourceName}　→　{clip.TargetName}へ侵攻！"
-                : EconomyFormat.Colored($"敵襲！　{clip.TargetName}が攻め込まれています", EconomyFormat.LossColor);
-            string route = battle.BySea ? "海路　" : string.Empty;
-            bannerDetail.text = $"{route}{clip.Attacker.DisplayName} {battle.AttackingTroops:N0}人　対　" +
-                                $"{clip.Defender.DisplayName} {battle.DefendingTroops:N0}人";
+            BattleResult battle = clip.Battle;
+            string route = battle.BySea ? "海路で" : string.Empty;
+            scoreboard.Show(battle, clip.Attacker, clip.Defender, clip.Attacker.IsPlayer
+                ? $"{clip.SourceName}　→　{clip.TargetName}"
+                : EconomyFormat.Colored($"敵襲！　{clip.TargetName}防衛戦", EconomyFormat.LossColor));
+            ShowCaption(clip.Attacker.IsPlayer
+                ? $"{clip.SourceName}から{route}{clip.TargetName}へ進軍開始！"
+                : $"{clip.Attacker.DisplayName}が{route}{clip.TargetName}に迫る！");
         }
 
-        private void ShowBannerResult(Clip clip)
+        private void ShowResult(Clip clip)
         {
             BattleResult battle = clip.Battle;
-            bannerStripe.color = TokyoMapView.GetArmyColor(clip.Attacker);
             if (!clip.Featured)
             {
-                bannerDetail.text = battle.Summary;
+                string news = battle.AttackerWon
+                    ? $"{ColoredName(clip.Attacker)}が{clip.TargetName}を占領"
+                    : $"{ColoredName(clip.Defender)}が{clip.TargetName}を守り切る";
+                frontNews.Add(battle.DefenderEliminated ? $"{news}　{clip.Defender.DisplayName}は滅亡" : news);
+                bannerDetail.text = DescribeFrontNews();
+                return;
+            }
+
+            if (bannerClip != clip)
+            {
                 return;
             }
 
             bool playerWon = battle.AttackerWon == clip.Attacker.IsPlayer;
-            string title = clip.Attacker.IsPlayer
-                ? playerWon ? $"勝利！　{clip.TargetName}を占領" : $"敗北…　{clip.TargetName}から撤退"
-                : playerWon ? $"防衛成功！　{clip.TargetName}を守り切りました" : $"{clip.TargetName}を奪われました";
-            Color color = playerWon ? EconomyFormat.GainColor : EconomyFormat.LossColor;
-            bannerTitle.text = EconomyFormat.Colored(title, color);
-            bannerDetail.text = $"損害　{clip.Attacker.DisplayName} {battle.AttackerLosses:N0}人　／　" +
-                                $"{clip.Defender.DisplayName} {battle.DefenderLosses:N0}人";
+            scoreboard.ShowLosses();
+            ShowCaption(EconomyFormat.Colored(DescribeOutcome(clip, playerWon),
+                playerWon ? UITheme.Notice : EconomyFormat.LossColor));
 
-            stamp.text = clip.Attacker.IsPlayer
-                ? playerWon ? "占領！" : "撃退された…"
-                : playerWon ? "防衛成功！" : "陥落…";
-            stamp.color = playerWon ? new Color(1.0f, 0.86f, 0.35f) : new Color(0.78f, 0.84f, 0.95f);
+            stampText.text = clip.Attacker.IsPlayer
+                ? playerWon ? $"{clip.TargetName} GET！" : "撤退…"
+                : playerWon ? "防衛成功！" : $"{clip.TargetName} 陥落…";
+            stampText.color = playerWon ? new Color(1.0f, 0.88f, 0.42f) : new Color(0.80f, 0.85f, 0.95f);
+            stamp.color = playerWon ? WonStampColor : LostStampColor;
+            stamp.rectTransform.sizeDelta = new Vector2(MeasureStamp(stampText.text) + 80.0f, 116.0f);
             stamp.gameObject.SetActive(true);
         }
 
-        /// <summary>The big word below the target, which lands from large to its own size.</summary>
+        private static string DescribeOutcome(Clip clip, bool playerWon)
+        {
+            BattleResult battle = clip.Battle;
+            if (!battle.AttackerWon)
+            {
+                return playerWon
+                    ? $"{clip.Attacker.DisplayName}を撃退し、{clip.TargetName}を守り切った！"
+                    : $"{clip.TargetName}の守りを崩せず撤退…";
+            }
+
+            if (battle.DefenderEliminated)
+            {
+                return $"{clip.TargetName}が陥落、{clip.Defender.DisplayName}は滅亡！";
+            }
+
+            if (playerWon && battle.Roll.Chance < ComebackChance)
+            {
+                return $"勝率{battle.Roll.Chance * 100.0f:0}%からの大逆転勝利！";
+            }
+
+            if (clip.NewCapitalName != null)
+            {
+                return $"首都が陥落！　{clip.Defender.DisplayName}は{clip.NewCapitalName}へ移転";
+            }
+
+            return playerWon
+                ? $"{clip.TargetName}の守りを打ち破った！"
+                : $"{clip.TargetName}を奪われた…";
+        }
+
+        private string DescribeFrontNews()
+        {
+            int first = Mathf.Max(0, frontNews.Count - NewsLines);
+            return string.Join("\n", frontNews.GetRange(first, frontNews.Count - first));
+        }
+
+        private static string ColoredName(Faction faction)
+        {
+            // The army colours are too deep for text on a dark card.
+            return EconomyFormat.Colored(faction.DisplayName,
+                Color.Lerp(TokyoMapView.GetArmyColor(faction), Color.white, 0.4f));
+        }
+
+        /// <summary>About how wide the stamp's text is: Latin letters take less room.</summary>
+        private static float MeasureStamp(string text)
+        {
+            float width = 0.0f;
+            foreach (char letter in text)
+            {
+                width += letter < 128 ? StampFontSize * 0.62f : StampFontSize;
+            }
+
+            return width;
+        }
+
+        /// <summary>The big stamp below the target, which lands from large to its own size.</summary>
         private void UpdateStamp(Clip clip, Vector2 target, float time, float fade)
         {
             if (!clip.Resolved || bannerClip != clip)
@@ -565,15 +941,22 @@ namespace TokyoDominion.UI
             }
 
             Vector2 half = ((RectTransform)overlay.transform).sizeDelta * 0.5f;
+            float reach = stamp.rectTransform.sizeDelta.x * 0.5f + 20.0f;
             stamp.rectTransform.anchoredPosition = new Vector2(
-                Mathf.Clamp(target.x, -half.x + 280.0f, half.x - 280.0f),
-                Mathf.Clamp(target.y - 95.0f, -half.y + 60.0f, half.y - 180.0f));
+                Mathf.Clamp(target.x, -half.x + reach, half.x - reach),
+                Mathf.Clamp(target.y - 125.0f, -half.y + CaptionBottom + 130.0f, half.y - BannerHeight - 110.0f));
             float landed = Mathf.Clamp01(time / 0.22f);
             float size = Mathf.Lerp(2.2f, 1.0f, landed * landed);
             stamp.rectTransform.localScale = new Vector3(size, size, 1.0f);
-            Color color = stamp.color;
-            color.a = landed * fade;
-            stamp.color = color;
+            SetAlpha(stamp, landed * fade * 0.96f);
+            SetAlpha(stampText, landed * fade);
+        }
+
+        private static void SetAlpha(Graphic graphic, float alpha)
+        {
+            Color color = graphic.color;
+            color.a = alpha;
+            graphic.color = color;
         }
     }
 }

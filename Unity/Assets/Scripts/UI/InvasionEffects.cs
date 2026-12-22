@@ -286,6 +286,27 @@ namespace TokyoDominion.UI
             DrawFlag(layer, foot, scale * 1.35f * grown, color, alpha, time);
         }
 
+        /// <summary>Radius of the sight at its full size.</summary>
+        public const float TargetRadius = 74.0f;
+
+        /// <summary>A turning sight around a target, at a share of its full size.</summary>
+        public static void DrawTarget(EffectGraphic layer, Vector2 center, float scale, Color color, float time)
+        {
+            float radius = TargetRadius * scale;
+            // Small sights keep lines thick enough to see.
+            float line = Mathf.Max(0.55f, scale);
+            layer.AddRing(center, radius + 2.0f * line, 9.0f * line, WithAlpha(OutlineColor, 0.8f), 40);
+            layer.AddRing(center, radius, 5.0f * line, color, 40);
+            for (int index = 0; index < 4; index++)
+            {
+                Vector2 direction = EffectGraphic.GetDirection(index / 4.0f + time * 0.08f);
+                layer.AddSpike(center + direction * (radius + 24.0f * scale), center + direction * (radius - 18.0f * scale), 26.0f * line,
+                    WithAlpha(OutlineColor, 0.8f), WithAlpha(OutlineColor, 0.8f));
+                layer.AddSpike(center + direction * (radius + 20.0f * scale), center + direction * (radius - 12.0f * scale), 17.0f * line,
+                    color, color);
+            }
+        }
+
         /// <summary>The shield of a defender that held out. Progress runs 0-1.</summary>
         public static void DrawDefence(EffectGraphic layer, Vector2 center, float progress, float scale, Color color,
             float alpha)

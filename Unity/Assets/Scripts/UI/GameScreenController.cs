@@ -48,6 +48,9 @@ namespace TokyoDominion.UI
         private DiplomacyPanelView diplomacyPanel;
         private RouletteDialogView rouletteDialog;
         private StatGuideDialogView statGuideDialog;
+        private GameObject rankingOverlay;
+        private FactionRankingView rankingView;
+        private FactionRanking rankingBeforeTurn;
         private GameObject resultOverlay;
         private Text resultTitleText;
         private Text resultBodyText;
@@ -78,6 +81,7 @@ namespace TokyoDominion.UI
             BuildDiplomacyPanel(canvas.transform);
             BuildDetailPanel(canvas.transform);
             BuildSystemOverlay(canvas.transform, gameManager);
+            BuildRankingOverlay(canvas.transform);
             BuildResultOverlay(canvas.transform, gameManager);
             BuildRouletteDialog(canvas.transform);
             statGuideDialog = StatGuideDialogView.Create(canvas.transform, StatGuide.GameTopics);
@@ -211,6 +215,7 @@ namespace TokyoDominion.UI
 
             mapView = TokyoMapView.Create(parent, position, size, gameManager.MapShapes, gameManager.Municipalities);
             mapView.MunicipalitySelected += ShowMunicipality;
+            mapView.RankingRequested += ShowRanking;
             mapView.ShowFactions(gameManager.Military, gameManager.Economy);
             mapView.FocusOn(player.Id);
         }
@@ -295,6 +300,32 @@ namespace TokyoDominion.UI
             ScreenUIFactory.CreateButton(dialog.transform, "閉じる", new Vector2(0.0f, -160.0f),
                 new Vector2(440.0f, 60.0f), ToggleSystemOverlay, 26);
             systemOverlay.SetActive(false);
+        }
+
+        private void BuildRankingOverlay(Transform parent)
+        {
+            const int places = 10;
+            Image shade = ScreenUIFactory.CreateImage(parent, "RankingOverlay", Vector2.zero,
+                new Vector2(ReferenceWidth * 2.0f, ReferenceHeight * 2.0f), UITheme.Shade, true);
+            rankingOverlay = shade.gameObject;
+            rankingView = FactionRankingView.Create(shade.transform, Vector2.zero, places);
+            ScreenUIFactory.CreateButton(rankingView.transform, "閉じる",
+                new Vector2(FactionRankingView.Width * 0.5f - 114.0f, FactionRankingView.GetHeight(places) * 0.5f - 42.0f),
+                new Vector2(180.0f, 52.0f), () => rankingOverlay.SetActive(false), 24);
+            rankingOverlay.SetActive(false);
+        }
+
+        private void ShowRanking()
+        {
+            GameManager gameManager = GameManager.Instance;
+            if (gameManager == null || gameManager.Military == null)
+            {
+                return;
+            }
+
+            rankingView.Show(new FactionRanking(gameManager.Military), rankingBeforeTurn);
+            rankingOverlay.SetActive(true);
+            rankingOverlay.transform.SetAsLastSibling();
         }
 
         private void BuildResultOverlay(Transform parent, GameManager gameManager)
@@ -588,14 +619,19 @@ namespace TokyoDominion.UI
                 return;
             }
 
+            // The next ranking shows how the places changed since now.
+            FactionRanking ranking = gameManager != null && gameManager.Military != null
+                ? new FactionRanking(gameManager.Military)
+                : null;
             if (gameManager == null || !gameManager.AdvanceTurn())
             {
                 Debug.LogError("Could not advance the turn because no game is active.");
                 return;
             }
 
+            rankingBeforeTurn = ranking;
             // The turn's news and values wait until the map has shown how they came about.
-            PlayInvasions(gameManager, gameManager.Military.TurnEndBattles, () =>
+            PlayInvasions(gameManager, gameManager.Military.TurnEndBattles, ranking, () =>
             {
                 ShowTurnReport(gameManager.Economy.LastReport, gameManager.Military.Diplomacy.Offers.Count);
                 RefreshAll(gameManager);
@@ -606,15 +642,16 @@ namespace TokyoDominion.UI
 
         private void PlayPlayerInvasion(BattleResult battle, System.Action onFinished)
         {
-            PlayInvasions(GameManager.Instance, new[] { battle }, onFinished);
+            PlayInvasions(GameManager.Instance, new[] { battle }, null, onFinished);
         }
 
         /// <summary>
         /// Plays invasions on the map, which still shows how things stood before them. A panel that
         /// covers the map makes way and comes back before <paramref name="onFinished"/>.
         /// </summary>
+        /// <param name="rankingBefore">The ranking before the turn, or null for the player's own invasion.</param>
         private void PlayInvasions(GameManager gameManager, IReadOnlyList<BattleResult> battles,
-            System.Action onFinished)
+            FactionRanking rankingBefore, System.Action onFinished)
         {
             if (invasionAnimator == null || battles.Count == 0)
             {
@@ -633,7 +670,7 @@ namespace TokyoDominion.UI
             }
 
             mapView.gameObject.SetActive(true);
-            invasionAnimator.Play(gameManager.Military, gameManager.Economy, battles, () =>
+            invasionAnimator.Play(gameManager.Military, gameManager.Economy, battles, rankingBefore, () =>
             {
                 foreach (GameObject panel in covering)
                 {

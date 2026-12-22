@@ -38,7 +38,7 @@ namespace TokyoDominion.UI
     /// and zoom, and the 9 island municipalities in a strip below, each at its own scale.
     /// Municipalities are coloured by the faction that rules them and can be tapped; enemy
     /// territories that the player can attack have a teal outline, allies a green one and factions
-    /// with a non-aggression pact a yellow one.
+    /// with a non-aggression pact a yellow one. A number at each faction's capital is its 戦闘力.
     /// </summary>
     public sealed class TokyoMapView : MonoBehaviour
     {
@@ -67,6 +67,7 @@ namespace TokyoDominion.UI
             new Color(0.30f, 0.45f, 0.55f),
         };
 
+        private static readonly Color StrengthTextColor = new Color(1.0f, 0.86f, 0.55f);
         private static readonly Color BorderColor = new Color(0.020f, 0.024f, 0.052f);
         private static readonly Color SelectedBorderColor = Color.white;
         private static readonly Color IslandCellColor = UITheme.Card;
@@ -81,11 +82,16 @@ namespace TokyoDominion.UI
         private const float IslandCaptionHeight = 30.0f;
         private const float SectionGap = 12.0f;
         private const int LabelFontSize = 22;
+        private const int StrengthFontSize = 20;
         private const float FocusShapeSize = 280.0f;
 
         /// <summary>How much of the map the two sides of a battle fill in the close view.</summary>
         private const float BattleViewShare = 0.62f;
-        private const float BattleViewDrop = 60.0f;
+
+        /// <summary>The same for the view of all the next targets, which can be spread wide.</summary>
+        private const float TargetViewShare = 0.74f;
+        private const float TargetViewDrop = -30.0f;
+        private const float BattleViewDrop = 84.0f;
         private const float MaxBattleZoom = 5.0f;
 
         private readonly Dictionary<string, MunicipalityShapeGraphic> graphics =
@@ -99,18 +105,38 @@ namespace TokyoDominion.UI
         /// <summary>The ruling faction of each municipality as the map shows it now.</summary>
         private readonly Dictionary<string, string> shownOwners = new Dictionary<string, string>(StringComparer.Ordinal);
 
+        /// <summary>Each faction's 戦闘力 and where the map shows it: at its capital.</summary>
+        private readonly Dictionary<string, FactionStrength> strengths =
+            new Dictionary<string, FactionStrength>(StringComparer.Ordinal);
+        private readonly List<FactionStrength> strengthOrder = new List<FactionStrength>();
+        private readonly Dictionary<string, Text> strengthLabels = new Dictionary<string, Text>(StringComparer.Ordinal);
+        private readonly List<Rect> takenLabelAreas = new List<Rect>();
+
         private MunicipalityMapShapes shapes;
         private MunicipalityManager municipalities;
         private MapPanZoom panZoom;
         private RectTransform mainlandContent;
         private RectTransform labelLayer;
+        private Button rankingButton;
+        private bool areStrengthsVisible = true;
         private Vector2 mainlandCenter;
         private float pixelsPerKm;
         private string selectedId;
         private string playerId;
 
+        private sealed class FactionStrength
+        {
+            public string CapitalId;
+            public float Value;
+            public int Territories;
+            public bool IsPlayer;
+        }
+
         /// <summary>Raised with the municipality id when the player taps a municipality.</summary>
         public event Action<string> MunicipalitySelected;
+
+        /// <summary>Raised when the player asks for the 勢力ランキング.</summary>
+        public event Action RankingRequested;
 
         public string SelectedId => selectedId;
 
@@ -152,6 +178,21 @@ namespace TokyoDominion.UI
                 else if (military.FindBestPlayerSource(state.Id) != null)
                 {
                     standingBorders[shape.Id] = AttackableBorderColor;
+                }
+            }
+
+            strengths.Clear();
+            foreach (Faction faction in military.Factions)
+            {
+                if (faction.IsAlive)
+                {
+                    strengths[faction.Id] = new FactionStrength
+                    {
+                        CapitalId = faction.CapitalId,
+                        Value = military.GetStrength(faction.Id),
+                        Territories = military.CountTerritories(faction.Id),
+                        IsPlayer = faction.IsPlayer,
+                    };
                 }
             }
 
@@ -202,6 +243,42 @@ namespace TokyoDominion.UI
             RefreshStyles();
         }
 
+        /// <summary>The button lies where the animation puts its own texts.</summary>
+        internal void SetRankingButtonVisible(bool visible)
+        {
+            rankingButton.gameObject.SetActive(visible);
+        }
+
+        /// <summary>Hides the factions' 戦闘力 while other numbers stand in their place.</summary>
+        internal void SetStrengthsVisible(bool visible)
+        {
+            areStrengthsVisible = visible;
+            RefreshStyles();
+        }
+
+        /// <summary>Shows both factions' 戦闘力 as it was right after a battle, as a step of a replay.</summary>
+        internal void ShowStrengthsAfter(BattleResult battle)
+        {
+            if (strengths.TryGetValue(battle.AttackerFactionId, out FactionStrength attacker))
+            {
+                attacker.Value = battle.AttackerTotalStrength;
+                attacker.Territories += battle.AttackerWon ? 1 : 0;
+            }
+
+            if (battle.DefenderEliminated)
+            {
+                strengths.Remove(battle.DefenderFactionId);
+            }
+            else if (strengths.TryGetValue(battle.DefenderFactionId, out FactionStrength defender))
+            {
+                defender.Value = battle.DefenderTotalStrength;
+                defender.Territories -= battle.AttackerWon ? 1 : 0;
+                defender.CapitalId = battle.DefenderNewCapitalId ?? defender.CapitalId;
+            }
+
+            RefreshStyles();
+        }
+
         internal bool TryGetGraphic(string municipalityId, out MunicipalityShapeGraphic graphic)
         {
             return graphics.TryGetValue(municipalityId, out graphic);
@@ -211,10 +288,24 @@ namespace TokyoDominion.UI
         internal Vector2 GetPosition(string municipalityId)
         {
             MunicipalityShapeGraphic graphic = graphics[municipalityId];
-            Vector2 point = graphic.MapToLocal(graphic.Shape.IsMainland
+            return ToView(graphic, graphic.Shape.IsMainland
                 ? graphic.Shape.LabelPoint
                 : graphic.Shape.Bounds.Center);
-            return transform.InverseTransformPoint(graphic.transform.TransformPoint(point));
+        }
+
+        /// <summary>The shorter side of a municipality's area on screen now, in this view's own units.</summary>
+        internal float GetShownSize(string municipalityId)
+        {
+            MunicipalityShapeGraphic graphic = graphics[municipalityId];
+            MapBounds bounds = graphic.Shape.Bounds;
+            Vector2 low = ToView(graphic, new Vector2(bounds.XMin, bounds.YMin));
+            Vector2 high = ToView(graphic, new Vector2(bounds.XMax, bounds.YMax));
+            return Mathf.Min(Mathf.Abs(high.x - low.x), Mathf.Abs(high.y - low.y));
+        }
+
+        private Vector2 ToView(MunicipalityShapeGraphic graphic, Vector2 mapPoint)
+        {
+            return transform.InverseTransformPoint(graphic.transform.TransformPoint(graphic.MapToLocal(mapPoint)));
         }
 
         internal MapCamera CurrentCamera
@@ -226,29 +317,47 @@ namespace TokyoDominion.UI
         internal MapCamera WholeMainlandCamera => new MapCamera(Vector2.zero, panZoom.MinZoom);
 
         /// <summary>
-        /// A close view of two mainland municipalities. An island has its own frame below the
+        /// A close view of some mainland municipalities. An island has its own frame below the
         /// mainland, so a battle there is shown with the whole map.
         /// </summary>
-        internal MapCamera GetCameraFor(string firstId, string secondId)
+        internal MapCamera GetCameraFor(params string[] ids)
         {
-            MunicipalityShape first = graphics[firstId].Shape;
-            MunicipalityShape second = graphics[secondId].Shape;
-            if (!first.IsMainland || !second.IsMainland)
+            return GetCameraFor(ids, BattleViewShare, BattleViewDrop);
+        }
+
+        /// <summary>
+        /// The closest view of everything that can be attacked. The islands are always in sight in
+        /// their own frame, so only the mainland counts.
+        /// </summary>
+        internal MapCamera GetCameraForTargets(List<string> ids)
+        {
+            string[] mainlandIds = ids.FindAll(id => graphics[id].Shape.IsMainland).ToArray();
+            return mainlandIds.Length == 0 ? WholeMainlandCamera : GetCameraFor(mainlandIds, TargetViewShare, TargetViewDrop);
+        }
+
+        private MapCamera GetCameraFor(string[] ids, float viewShare, float drop)
+        {
+            var min = new Vector2(float.MaxValue, float.MaxValue);
+            var max = new Vector2(float.MinValue, float.MinValue);
+            foreach (string id in ids)
             {
-                return WholeMainlandCamera;
+                MunicipalityShape shape = graphics[id].Shape;
+                if (!shape.IsMainland)
+                {
+                    return WholeMainlandCamera;
+                }
+
+                min = new Vector2(Mathf.Min(min.x, shape.Bounds.XMin), Mathf.Min(min.y, shape.Bounds.YMin));
+                max = new Vector2(Mathf.Max(max.x, shape.Bounds.XMax), Mathf.Max(max.y, shape.Bounds.YMax));
             }
 
-            var min = new Vector2(Mathf.Min(first.Bounds.XMin, second.Bounds.XMin),
-                Mathf.Min(first.Bounds.YMin, second.Bounds.YMin));
-            var max = new Vector2(Mathf.Max(first.Bounds.XMax, second.Bounds.XMax),
-                Mathf.Max(first.Bounds.YMax, second.Bounds.YMax));
             Vector2 area = (max - min) * pixelsPerKm;
-            Vector2 viewport = ((RectTransform)panZoom.transform).rect.size * BattleViewShare;
+            Vector2 viewport = ((RectTransform)panZoom.transform).rect.size * viewShare;
             float zoom = Mathf.Min(viewport.x / Mathf.Max(1.0f, area.x), viewport.y / Mathf.Max(1.0f, area.y));
             zoom = Mathf.Clamp(zoom, panZoom.MinZoom, MaxBattleZoom);
-            // A little below the middle, clear of the banner at the top.
+            // Off the middle, clear of the VS bar at the top or the caption at the bottom.
             return new MapCamera(((min + max) * 0.5f - mainlandCenter) * pixelsPerKm +
-                                 new Vector2(0.0f, BattleViewDrop / zoom), zoom);
+                                 new Vector2(0.0f, drop / zoom), zoom);
         }
 
         public void Select(string municipalityId)
@@ -331,6 +440,16 @@ namespace TokyoDominion.UI
                     outline.effectColor = new Color(0.0f, 0.0f, 0.0f, 0.85f);
                     outline.effectDistance = new Vector2(1.5f, -1.5f);
                     labels[shape.Id] = label;
+
+                    Text strength = ScreenUIFactory.CreateText(labelLayer, shape.Id + "Strength", string.Empty,
+                        (shape.LabelPoint - mainlandCenter) * pixelsPerKm, new Vector2(160.0f, 30.0f),
+                        StrengthFontSize, TextAnchor.MiddleCenter, true);
+                    strength.raycastTarget = false;
+                    strength.color = StrengthTextColor;
+                    Outline strengthOutline = strength.gameObject.AddComponent<Outline>();
+                    strengthOutline.effectColor = outline.effectColor;
+                    strengthOutline.effectDistance = outline.effectDistance;
+                    strengthLabels[shape.Id] = strength;
                 }
             }
 
@@ -353,6 +472,9 @@ namespace TokyoDominion.UI
                 () => panZoom.ZoomAroundCenter(1.0f / 1.5f));
             ScreenUIFactory.CreateButton(viewport, "＋", new Vector2(x, y + 152.0f), buttonSize,
                 () => panZoom.ZoomAroundCenter(1.5f));
+            rankingButton = ScreenUIFactory.CreateButton(viewport, "勢力ランキング",
+                new Vector2(size.x * 0.5f - 126.0f, size.y * 0.5f - 44.0f), new Vector2(220.0f, 56.0f),
+                () => RankingRequested?.Invoke(), 24);
         }
 
         private void BuildLegend(Transform viewport, Vector2 size)
@@ -367,7 +489,7 @@ namespace TokyoDominion.UI
                 (NonAggressionBorderColor, "不可侵条約"),
             };
 
-            var legendSize = new Vector2(210.0f, 36.0f * entries.Length + 20.0f);
+            var legendSize = new Vector2(210.0f, 36.0f * (entries.Length + 1) + 20.0f);
             Image legend = ScreenUIFactory.CreateCard(viewport, "Legend",
                 new Vector2(-size.x * 0.5f + legendSize.x * 0.5f + 14.0f, -size.y * 0.5f + legendSize.y * 0.5f + 14.0f),
                 legendSize, UITheme.Inset);
@@ -381,6 +503,12 @@ namespace TokyoDominion.UI
                 text.raycastTarget = false;
                 y -= 36.0f;
             }
+
+            Text number = ScreenUIFactory.CreateText(legend.transform, "StrengthSwatch", "123", new Vector2(-75.0f, y),
+                new Vector2(50.0f, 34.0f), StrengthFontSize, TextAnchor.MiddleCenter, true);
+            number.color = StrengthTextColor;
+            ScreenUIFactory.CreateText(legend.transform, "StrengthText", "勢力の戦闘力", new Vector2(25.0f, y),
+                new Vector2(150.0f, 34.0f), 20, TextAnchor.MiddleLeft);
         }
 
         private void BuildIslandStrip(Vector2 position, Vector2 size)
@@ -491,6 +619,7 @@ namespace TokyoDominion.UI
 
         private void RefreshLabels(float zoom)
         {
+            takenLabelAreas.Clear();
             foreach (KeyValuePair<string, Text> entry in labels)
             {
                 Text label = entry.Value;
@@ -502,12 +631,102 @@ namespace TokyoDominion.UI
                 {
                     float shapeWidth = shape.Bounds.Width * pixelsPerKm * zoom;
                     float shapeHeight = shape.Bounds.Height * pixelsPerKm * zoom;
-                    float labelWidth = label.text.Length * LabelFontSize * 1.05f;
-                    visible = shapeWidth >= labelWidth && shapeHeight >= LabelFontSize * 1.6f;
+                    visible = shapeWidth >= GetNameWidth(label) && shapeHeight >= LabelFontSize * 1.6f;
                 }
 
                 label.enabled = visible;
+                if (visible)
+                {
+                    takenLabelAreas.Add(GetLabelArea(entry.Key, zoom, 0.0f, GetNameWidth(label), LabelFontSize));
+                }
             }
+
+            RefreshStrengthLabels(zoom);
+        }
+
+        /// <summary>
+        /// Puts each faction's 戦闘力 below its capital's name. Where they would overlap, the player and
+        /// the larger factions come first; the others appear when the map is zoomed in.
+        /// </summary>
+        private void RefreshStrengthLabels(float zoom)
+        {
+            foreach (Text label in strengthLabels.Values)
+            {
+                label.enabled = false;
+            }
+
+            if (!areStrengthsVisible)
+            {
+                return;
+            }
+
+            strengthOrder.Clear();
+            strengthOrder.AddRange(strengths.Values);
+            strengthOrder.Sort((a, b) =>
+            {
+                int player = b.IsPlayer.CompareTo(a.IsPlayer);
+                int territories = b.Territories.CompareTo(a.Territories);
+                return player != 0 ? player : territories != 0 ? territories : b.Value.CompareTo(a.Value);
+            });
+            foreach (FactionStrength strength in strengthOrder)
+            {
+                // The islands have no room for a number.
+                if (strength.CapitalId == null || !strengthLabels.TryGetValue(strength.CapitalId, out Text label))
+                {
+                    continue;
+                }
+
+                // A number alone says little, except on the coloured land of a larger faction.
+                bool isNamed = labels[strength.CapitalId].enabled;
+                if (!isNamed && strength.Territories < 2)
+                {
+                    continue;
+                }
+
+                string text = $"{strength.Value:N0}";
+                float drop = isNamed ? (LabelFontSize + StrengthFontSize) * 0.5f + 3.0f : 0.0f;
+                Rect area = GetLabelArea(strength.CapitalId, zoom, drop, text.Length * StrengthFontSize * 0.62f,
+                    StrengthFontSize);
+                if (!strength.IsPlayer && OverlapsLabel(area))
+                {
+                    continue;
+                }
+
+                takenLabelAreas.Add(area);
+                label.text = text;
+                label.enabled = true;
+                label.rectTransform.localScale = new Vector3(1.0f / zoom, 1.0f / zoom, 1.0f);
+                label.rectTransform.anchoredPosition =
+                    (shapes.TryGetShape(strength.CapitalId, out MunicipalityShape shape)
+                        ? (shape.LabelPoint - mainlandCenter) * pixelsPerKm
+                        : Vector2.zero) - new Vector2(0.0f, drop / zoom);
+            }
+        }
+
+        private static float GetNameWidth(Text label)
+        {
+            return label.text.Length * LabelFontSize * 1.05f;
+        }
+
+        /// <summary>The area of a label at a municipality, in screen-sized units around the map's centre.</summary>
+        private Rect GetLabelArea(string municipalityId, float zoom, float drop, float width, float height)
+        {
+            shapes.TryGetShape(municipalityId, out MunicipalityShape shape);
+            Vector2 center = (shape.LabelPoint - mainlandCenter) * (pixelsPerKm * zoom);
+            return new Rect(center.x - width * 0.5f, center.y - drop - height * 0.5f, width, height);
+        }
+
+        private bool OverlapsLabel(Rect area)
+        {
+            foreach (Rect taken in takenLabelAreas)
+            {
+                if (taken.Overlaps(area))
+                {
+                    return true;
+                }
+            }
+
+            return false;
         }
     }
 }
