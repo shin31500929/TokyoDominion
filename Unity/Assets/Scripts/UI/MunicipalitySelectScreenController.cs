@@ -26,6 +26,7 @@ namespace TokyoDominion.UI
         private Text summaryText;
         private StatTableView factTable;
         private StatTableView ratingTable;
+        private StatGuideDialogView statGuideDialog;
         private Button startButton;
         private string currentRegion;
         private string selectedMunicipalityId;
@@ -88,6 +89,9 @@ namespace TokyoDominion.UI
                 37.0f, 25, 1, "人口", "年間予算", "開始時の資金", "兵力上限", "難易度");
             ratingTable = StatTableView.CreateRatings(detailPanel.transform, "Ratings", new Vector2(0.0f, 97.0f),
                 560.0f, 38.0f, 25, "経済", "産業", "インフラ", "治安", "練度", "外交", "安定");
+            factTable.ExplainOnTap(ExplainStat, StatTopic.Population, StatTopic.Budget, StatTopic.Treasury,
+                StatTopic.Troops, StatTopic.Difficulty);
+            ratingTable.ExplainOnTap(ExplainStat, StatGuide.Ratings);
 
             var sourceLines = new List<string>();
             if (!string.IsNullOrEmpty(municipalities.PopulationSource))
@@ -107,6 +111,12 @@ namespace TokyoDominion.UI
                 new Vector2(0.0f, -320.0f), new Vector2(460.0f, 86.0f), StartSelectedGame);
             ScreenUIFactory.CreateButton(detailPanel.transform, "タイトルへ戻る",
                 new Vector2(0.0f, -425.0f), new Vector2(460.0f, 72.0f), ReturnToTitle);
+            statGuideDialog = StatGuideDialogView.Create(canvas.transform, StatGuide.SelectTopics);
+        }
+
+        private void ExplainStat(StatTopic topic)
+        {
+            statGuideDialog.Show(topic);
         }
 
         private void ShowRegion(string region)

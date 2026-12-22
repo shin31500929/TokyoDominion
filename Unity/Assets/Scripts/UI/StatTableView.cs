@@ -1,3 +1,4 @@
+using System;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -15,14 +16,15 @@ namespace TokyoDominion.UI
         private const float HighRating = 70.0f;
         private const float LowRating = 30.0f;
 
-        /// <summary>Widths as a multiple of the font size: room for インフラ, and for 100.</summary>
-        private const float RatingLabelWidth = 4.6f;
+        /// <summary>Widths as a multiple of the font size: room for インフラ with its mark, and for 100.</summary>
+        private const float RatingLabelWidth = 5.6f;
         private const float RatingValueWidth = 2.4f;
 
         private static readonly Color LineColor = new Color(1.0f, 1.0f, 1.0f, 0.09f);
         private static readonly Color GaugeBackColor = new Color(1.0f, 1.0f, 1.0f, 0.10f);
         private static readonly Color MiddleColor = new Color(0.52f, 0.58f, 0.86f);
 
+        private Text[] captions;
         private Text[] values;
         private RectTransform[] gauges;
         private Image[] fills;
@@ -74,6 +76,18 @@ namespace TokyoDominion.UI
             gameObject.SetActive(true);
         }
 
+        /// <summary>Makes each row open the explanation of its item.</summary>
+        /// <param name="topics">What the rows show, in the order of the labels.</param>
+        public void ExplainOnTap(Action<StatTopic> explain, params StatTopic[] topics)
+        {
+            for (int index = 0; index < captions.Length; index++)
+            {
+                StatTopic topic = topics[index];
+                captions[index].text += StatGuide.TapMark;
+                ScreenUIFactory.MakeTappable(captions[index].transform.parent.gameObject, () => explain(topic));
+            }
+        }
+
         public void Hide()
         {
             gameObject.SetActive(false);
@@ -87,6 +101,7 @@ namespace TokyoDominion.UI
             GameObject root = ScreenUIFactory.CreateRectObject(name, parent, top - new Vector2(0.0f, height * 0.5f),
                 new Vector2(width, height));
             StatTableView table = root.AddComponent<StatTableView>();
+            table.captions = new Text[labels.Length];
             table.values = new Text[labels.Length];
             table.gauges = new RectTransform[labels.Length];
             table.fills = new Image[labels.Length];
@@ -109,6 +124,7 @@ namespace TokyoDominion.UI
             Text caption = ScreenUIFactory.CreateText(cell, "Label", label, Vector2.zero, size, fontSize,
                 TextAnchor.MiddleLeft);
             caption.color = UITheme.SubtleText;
+            captions[index] = caption;
             values[index] = ScreenUIFactory.CreateText(cell, "Value", string.Empty, Vector2.zero, size, fontSize,
                 TextAnchor.MiddleRight, true);
             ScreenUIFactory.CreateImage(cell, "Line", new Vector2(0.0f, -size.y * 0.5f), new Vector2(size.x, 1.0f),

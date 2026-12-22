@@ -47,6 +47,7 @@ namespace TokyoDominion.UI
         private MilitaryPanelView militaryPanel;
         private DiplomacyPanelView diplomacyPanel;
         private RouletteDialogView rouletteDialog;
+        private StatGuideDialogView statGuideDialog;
         private GameObject resultOverlay;
         private Text resultTitleText;
         private Text resultBodyText;
@@ -79,6 +80,7 @@ namespace TokyoDominion.UI
             BuildSystemOverlay(canvas.transform, gameManager);
             BuildResultOverlay(canvas.transform, gameManager);
             BuildRouletteDialog(canvas.transform);
+            statGuideDialog = StatGuideDialogView.Create(canvas.transform, StatGuide.GameTopics);
             if (mapView != null)
             {
                 invasionAnimator = InvasionAnimator.Create(canvas.transform, mapView);
@@ -110,19 +112,32 @@ namespace TokyoDominion.UI
             subtitle.color = SubtleTextColor;
 
             // Each value shows its change since the end of the previous turn in green or red.
-            string[] labels = { "人口", "資金", "兵力", "経済", "治安", "安定" };
-            float x = -440.0f;
-            foreach (string label in labels)
+            var items = new (string Label, StatTopic Topic)[]
             {
-                Text caption = ScreenUIFactory.CreateText(barTransform, label + "Caption", label,
-                    new Vector2(x, 32.0f), new Vector2(165.0f, 26.0f), 19, TextAnchor.MiddleLeft);
+                ("人口", StatTopic.Population),
+                ("資金", StatTopic.Treasury),
+                ("兵力", StatTopic.Troops),
+                ("経済", StatTopic.Economy),
+                ("治安", StatTopic.Security),
+                ("安定", StatTopic.Stability),
+            };
+            float x = -440.0f;
+            foreach ((string label, StatTopic topic) in items)
+            {
+                GameObject item = ScreenUIFactory.CreateRectObject(label + "Status", barTransform,
+                    new Vector2(x, 0.0f), new Vector2(165.0f, TopBarHeight - 6.0f));
+                ScreenUIFactory.MakeTappable(item, () => ExplainStat(topic));
+                Transform itemTransform = item.transform;
+                Text caption = ScreenUIFactory.CreateText(itemTransform, label + "Caption",
+                    label + StatGuide.TapMark, new Vector2(0.0f, 32.0f), new Vector2(165.0f, 26.0f), 19,
+                    TextAnchor.MiddleLeft);
                 caption.color = SubtleTextColor;
-                Text value = ScreenUIFactory.CreateText(barTransform, label + "Value", string.Empty,
-                    new Vector2(x, 0.0f), new Vector2(165.0f, 42.0f), 30, TextAnchor.MiddleLeft, true);
+                Text value = ScreenUIFactory.CreateText(itemTransform, label + "Value", string.Empty,
+                    Vector2.zero, new Vector2(165.0f, 42.0f), 30, TextAnchor.MiddleLeft, true);
                 value.horizontalOverflow = HorizontalWrapMode.Overflow;
                 statusValues[label] = value;
-                Text delta = ScreenUIFactory.CreateText(barTransform, label + "Delta", string.Empty,
-                    new Vector2(x, -34.0f), new Vector2(165.0f, 26.0f), 19, TextAnchor.MiddleLeft, true);
+                Text delta = ScreenUIFactory.CreateText(itemTransform, label + "Delta", string.Empty,
+                    new Vector2(0.0f, -34.0f), new Vector2(165.0f, 26.0f), 19, TextAnchor.MiddleLeft, true);
                 delta.horizontalOverflow = HorizontalWrapMode.Overflow;
                 statusDeltas[label] = delta;
                 x += 170.0f;
@@ -137,6 +152,11 @@ namespace TokyoDominion.UI
             Button advance = ScreenUIFactory.CreateButton(barTransform, "次のターン ≫", new Vector2(840.0f, 0.0f),
                 new Vector2(210.0f, 76.0f), AdvanceTurn, 26);
             ScreenUIFactory.SetButtonState(advance, true);
+        }
+
+        private void ExplainStat(StatTopic topic)
+        {
+            statGuideDialog.Show(topic);
         }
 
         private void BuildMenu(Transform parent)
@@ -240,6 +260,9 @@ namespace TokyoDominion.UI
                 34.0f, 22, 2, "人口", "兵力", "資金", "予算");
             ratingTable = StatTableView.CreateRatings(panelTransform, "Ratings", new Vector2(0.0f, top - 216.0f),
                 innerWidth, 32.0f, 22, "経済", "産業", "インフラ", "治安", "練度", "外交", "安定");
+            factTable.ExplainOnTap(ExplainStat, StatTopic.Population, StatTopic.Troops, StatTopic.Treasury,
+                StatTopic.Budget);
+            ratingTable.ExplainOnTap(ExplainStat, StatGuide.Ratings);
 
             ScreenUIFactory.CreateText(panelTransform, "DetailCaption", "詳細情報",
                 new Vector2(0.0f, top - 474.0f), new Vector2(innerWidth, 36.0f), 24, TextAnchor.MiddleLeft, true);
