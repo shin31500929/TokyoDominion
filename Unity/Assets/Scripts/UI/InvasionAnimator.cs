@@ -105,9 +105,9 @@ namespace TokyoDominion.UI
         /// <summary>With no target above this chance, the captions tell the player to build up first.</summary>
         private const float GoodChance = 0.3f;
 
-        private const float TargetsSeconds = 2.4f;
+        private const float MinTargetSize = 0.32f;
+        private const float TargetsSeconds = 2.8f;
         private const float RankingSeconds = 2.6f;
-        private const int MaxTargets = 5;
         private const int RankingPlaces = 5;
 
         private readonly List<Clip> clips = new List<Clip>();
@@ -231,24 +231,30 @@ namespace TokyoDominion.UI
             captionText = ScreenUIFactory.CreateText(caption.transform, "InvasionCaptionText", string.Empty,
                 Vector2.zero, new Vector2(CaptionWidth - 24.0f, CaptionHeight - 8.0f), 26, TextAnchor.MiddleCenter, true);
 
-            for (int index = 0; index < MaxTargets; index++)
-            {
-                Text tag = ScreenUIFactory.CreateText(overlay.transform, "TargetTag", string.Empty, Vector2.zero,
-                    new Vector2(180.0f, 36.0f), 26, TextAnchor.MiddleCenter, true);
-                tag.raycastTarget = false;
-                tag.color = TargetColor;
-                Outline tagOutline = tag.gameObject.AddComponent<Outline>();
-                tagOutline.effectColor = outline.effectColor;
-                tagOutline.effectDistance = new Vector2(2.5f, -2.5f);
-                targetTags.Add(tag);
-            }
-
             rankingView = FactionRankingView.Create(overlay.transform, Vector2.zero, RankingPlaces);
 
             Image hint = ScreenUIFactory.CreateCard(overlay.transform, "SkipHint",
                 new Vector2(size.x * 0.5f - 98.0f, size.y * 0.5f - 40.0f), new Vector2(172.0f, 52.0f), BannerColor);
             ScreenUIFactory.CreateText(hint.transform, "SkipHintText", "タップでスキップ", Vector2.zero,
                 new Vector2(166.0f, 48.0f), 19, TextAnchor.MiddleCenter, true);
+        }
+
+        /// <summary>The win chance shown at a target. More are made as the player's borders grow.</summary>
+        private Text GetTargetTag(int index)
+        {
+            while (targetTags.Count <= index)
+            {
+                Text tag = ScreenUIFactory.CreateText(overlay.transform, "TargetTag", string.Empty, Vector2.zero,
+                    new Vector2(180.0f, 36.0f), 26, TextAnchor.MiddleCenter, true);
+                tag.raycastTarget = false;
+                tag.color = TargetColor;
+                Outline outline = tag.gameObject.AddComponent<Outline>();
+                outline.effectColor = new Color(0.01f, 0.012f, 0.03f, 0.95f);
+                outline.effectDistance = new Vector2(2.5f, -2.5f);
+                targetTags.Add(tag);
+            }
+
+            return targetTags[index];
         }
 
         /// <summary>Gives every battle its start time and its view of the map.</summary>
@@ -341,7 +347,7 @@ namespace TokyoDominion.UI
                 return;
             }
 
-            FindNextTargets(economy, last.TargetId);
+            FindNextTargets(economy);
             if (nextTargets.Count == 0)
             {
                 return;
@@ -353,19 +359,17 @@ namespace TokyoDominion.UI
                 ids.Add(target.Id);
             }
 
-            epilogueCamera = map.GetCameraFor(ids.ToArray());
+            epilogueCamera = map.GetCameraForTargets(ids);
             epilogueStart += CameraSeconds;
             endTime = epilogueStart + TargetsSeconds;
         }
 
-        /// <summary>Finds the enemies around the land just taken, the easiest first.</summary>
-        private void FindNextTargets(EconomySystem economy, string conqueredId)
+        /// <summary>Finds every municipality that the player can attack from any territory, the easiest first.</summary>
+        private void FindNextTargets(EconomySystem economy)
         {
-            economy.TryGetState(conqueredId, out MunicipalityState conquered);
-            foreach (AdjacencyLink link in military.GetEnemyLinks(conquered))
+            foreach (MunicipalityState target in economy.AllStates)
             {
-                if (!economy.TryGetState(link.GetOther(conqueredId), out MunicipalityState target) ||
-                    military.Diplomacy.GetInvasionBlocker(conquered.OwnerId, target.OwnerId) != null)
+                if (military.FindBestPlayerSource(target.Id) == null)
                 {
                     continue;
                 }
@@ -375,7 +379,7 @@ namespace TokyoDominion.UI
                 foreach (AdjacencyLink way in military.Adjacency.GetLinks(target.Id))
                 {
                     if (economy.TryGetState(way.GetOther(target.Id), out MunicipalityState source) &&
-                        source.OwnerId == conquered.OwnerId)
+                        source.OwnerId == military.PlayerFaction.Id)
                     {
                         chance = Mathf.Max(chance, military.EstimateWinChance(source, target));
                     }
@@ -389,10 +393,6 @@ namespace TokyoDominion.UI
                 int chance = b.WinChance.CompareTo(a.WinChance);
                 return chance != 0 ? chance : string.CompareOrdinal(a.Id, b.Id);
             });
-            if (nextTargets.Count > MaxTargets)
-            {
-                nextTargets.RemoveRange(MaxTargets, nextTargets.Count - MaxTargets);
-            }
         }
 
         private static Timing GetTiming(Clip clip)
@@ -465,6 +465,7 @@ namespace TokyoDominion.UI
             effects.Apply();
             map.CurrentCamera = cameraBefore;
             map.SetRankingButtonVisible(true);
+            map.SetStrengthsVisible(true);
             overlay.SetActive(false);
             gameObject.SetActive(false);
 
@@ -537,11 +538,12 @@ namespace TokyoDominion.UI
                 }
                 else
                 {
+                    map.SetStrengthsVisible(false);
                     NextTarget best = nextTargets[0];
                     string chance = $"勝率 {best.WinChance * 100.0f:0}%";
                     ShowCaption(best.WinChance >= GoodChance
-                        ? $"次の標的は{best.Name}！　{chance}"
-                        : $"次は強敵ぞろい…　狙うなら{best.Name}（{chance}）");
+                        ? $"狙える標的は{nextTargets.Count}か所！　一番は{best.Name}（{chance}）"
+                        : $"標的{nextTargets.Count}か所は強敵ぞろい…　狙うなら{best.Name}（{chance}）");
                 }
             }
 
@@ -563,14 +565,15 @@ namespace TokyoDominion.UI
                 }
 
                 Vector2 position = map.GetPosition(target.Id);
-                if (index == 0)
-                {
-                    InvasionEffects.DrawTarget(effects, position, grown, TargetColor, time);
-                }
+                // The sight fits the land, so that those of small neighbours stay apart.
+                float size = Mathf.Clamp(map.GetShownSize(target.Id) * 0.34f / InvasionEffects.TargetRadius,
+                    MinTargetSize, 1.0f);
+                InvasionEffects.DrawTarget(effects, position, size * grown, TargetColor, time);
 
-                Text tag = targetTags[index];
+                Text tag = GetTargetTag(index);
+                tag.fontSize = Mathf.RoundToInt(Mathf.Lerp(18.0f, 26.0f, size));
                 tag.text = $"{target.WinChance * 100.0f:0}%";
-                tag.rectTransform.anchoredPosition = position + new Vector2(0.0f, 30.0f);
+                tag.rectTransform.anchoredPosition = position + new Vector2(0.0f, 20.0f + 10.0f * size);
                 tag.gameObject.SetActive(true);
             }
         }

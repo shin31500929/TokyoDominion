@@ -87,6 +87,10 @@ namespace TokyoDominion.UI
 
         /// <summary>How much of the map the two sides of a battle fill in the close view.</summary>
         private const float BattleViewShare = 0.62f;
+
+        /// <summary>The same for the view of all the next targets, which can be spread wide.</summary>
+        private const float TargetViewShare = 0.74f;
+        private const float TargetViewDrop = -30.0f;
         private const float BattleViewDrop = 84.0f;
         private const float MaxBattleZoom = 5.0f;
 
@@ -114,6 +118,7 @@ namespace TokyoDominion.UI
         private RectTransform mainlandContent;
         private RectTransform labelLayer;
         private Button rankingButton;
+        private bool areStrengthsVisible = true;
         private Vector2 mainlandCenter;
         private float pixelsPerKm;
         private string selectedId;
@@ -244,6 +249,13 @@ namespace TokyoDominion.UI
             rankingButton.gameObject.SetActive(visible);
         }
 
+        /// <summary>Hides the factions' 戦闘力 while other numbers stand in their place.</summary>
+        internal void SetStrengthsVisible(bool visible)
+        {
+            areStrengthsVisible = visible;
+            RefreshStyles();
+        }
+
         /// <summary>Shows both factions' 戦闘力 as it was right after a battle, as a step of a replay.</summary>
         internal void ShowStrengthsAfter(BattleResult battle)
         {
@@ -276,10 +288,24 @@ namespace TokyoDominion.UI
         internal Vector2 GetPosition(string municipalityId)
         {
             MunicipalityShapeGraphic graphic = graphics[municipalityId];
-            Vector2 point = graphic.MapToLocal(graphic.Shape.IsMainland
+            return ToView(graphic, graphic.Shape.IsMainland
                 ? graphic.Shape.LabelPoint
                 : graphic.Shape.Bounds.Center);
-            return transform.InverseTransformPoint(graphic.transform.TransformPoint(point));
+        }
+
+        /// <summary>The shorter side of a municipality's area on screen now, in this view's own units.</summary>
+        internal float GetShownSize(string municipalityId)
+        {
+            MunicipalityShapeGraphic graphic = graphics[municipalityId];
+            MapBounds bounds = graphic.Shape.Bounds;
+            Vector2 low = ToView(graphic, new Vector2(bounds.XMin, bounds.YMin));
+            Vector2 high = ToView(graphic, new Vector2(bounds.XMax, bounds.YMax));
+            return Mathf.Min(Mathf.Abs(high.x - low.x), Mathf.Abs(high.y - low.y));
+        }
+
+        private Vector2 ToView(MunicipalityShapeGraphic graphic, Vector2 mapPoint)
+        {
+            return transform.InverseTransformPoint(graphic.transform.TransformPoint(graphic.MapToLocal(mapPoint)));
         }
 
         internal MapCamera CurrentCamera
@@ -296,6 +322,21 @@ namespace TokyoDominion.UI
         /// </summary>
         internal MapCamera GetCameraFor(params string[] ids)
         {
+            return GetCameraFor(ids, BattleViewShare, BattleViewDrop);
+        }
+
+        /// <summary>
+        /// The closest view of everything that can be attacked. The islands are always in sight in
+        /// their own frame, so only the mainland counts.
+        /// </summary>
+        internal MapCamera GetCameraForTargets(List<string> ids)
+        {
+            string[] mainlandIds = ids.FindAll(id => graphics[id].Shape.IsMainland).ToArray();
+            return mainlandIds.Length == 0 ? WholeMainlandCamera : GetCameraFor(mainlandIds, TargetViewShare, TargetViewDrop);
+        }
+
+        private MapCamera GetCameraFor(string[] ids, float viewShare, float drop)
+        {
             var min = new Vector2(float.MaxValue, float.MaxValue);
             var max = new Vector2(float.MinValue, float.MinValue);
             foreach (string id in ids)
@@ -311,12 +352,12 @@ namespace TokyoDominion.UI
             }
 
             Vector2 area = (max - min) * pixelsPerKm;
-            Vector2 viewport = ((RectTransform)panZoom.transform).rect.size * BattleViewShare;
+            Vector2 viewport = ((RectTransform)panZoom.transform).rect.size * viewShare;
             float zoom = Mathf.Min(viewport.x / Mathf.Max(1.0f, area.x), viewport.y / Mathf.Max(1.0f, area.y));
             zoom = Mathf.Clamp(zoom, panZoom.MinZoom, MaxBattleZoom);
-            // A little below the middle, clear of the banner at the top.
+            // Off the middle, clear of the VS bar at the top or the caption at the bottom.
             return new MapCamera(((min + max) * 0.5f - mainlandCenter) * pixelsPerKm +
-                                 new Vector2(0.0f, BattleViewDrop / zoom), zoom);
+                                 new Vector2(0.0f, drop / zoom), zoom);
         }
 
         public void Select(string municipalityId)
@@ -612,6 +653,11 @@ namespace TokyoDominion.UI
             foreach (Text label in strengthLabels.Values)
             {
                 label.enabled = false;
+            }
+
+            if (!areStrengthsVisible)
+            {
+                return;
             }
 
             strengthOrder.Clear();
