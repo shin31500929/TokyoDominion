@@ -26,6 +26,9 @@
 *.VC.db
 *.tmp
 
+# BGM whose license forbids redistributing the file (see README)
+/Unity/Assets/Resources/Audio/Bgm.*
+
 # Exported builds
 /build/
 /export.cfg
