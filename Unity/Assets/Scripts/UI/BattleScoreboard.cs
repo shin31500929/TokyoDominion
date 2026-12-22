@@ -44,7 +44,7 @@ namespace TokyoDominion.UI
             return board;
         }
 
-        public void Show(BattleResult result, Faction attacker, Faction defender, string heading)
+        public void Show(BattleResult result, Faction attacker, Faction defender, Faction coalition, string heading)
         {
             battle = result;
             title.text = heading;
@@ -59,9 +59,10 @@ namespace TokyoDominion.UI
             left.Name.text = attacker.DisplayName;
             left.Troops.text = $"出撃 {result.AttackingTroops:N0}人";
             left.Bar.color = attackColor;
-            right.Name.text = defender.DisplayName;
+            right.Name.text = coalition == null ? defender.DisplayName : defender.Name + "連合軍";
+            float support = result.AllySupport + result.CoalitionSupport;
             right.Troops.text = $"守備 {result.DefendingTroops:N0}人" +
-                                (result.AllySupport >= 0.5f ? $"　援軍 +{result.AllySupport:N0}" : string.Empty);
+                                (support >= 0.5f ? $"　援軍 +{support:N0}" : string.Empty);
             right.Bar.color = defenseColor;
             gameObject.SetActive(true);
             SetProgress(0.0f);

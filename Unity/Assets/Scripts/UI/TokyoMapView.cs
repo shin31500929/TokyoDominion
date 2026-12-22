@@ -217,13 +217,16 @@ namespace TokyoDominion.UI
 
         // ----- For the invasion animation -----
 
-        /// <summary>Hands one municipality to a new ruler on the map only, as a step of a replay.</summary>
-        internal void ShowConquest(MilitarySystem military, string municipalityId, string newOwnerId)
+        /// <summary>Hands municipalities to new rulers on the map only, as a step of a replay.</summary>
+        internal void ShowNewOwners(MilitarySystem military, IEnumerable<KeyValuePair<string, string>> newOwners)
         {
-            shownOwners[municipalityId] = newOwnerId;
-            standingBorders.Remove(municipalityId);
+            foreach (KeyValuePair<string, string> entry in newOwners)
+            {
+                shownOwners[entry.Key] = entry.Value;
+                standingBorders.Remove(entry.Key);
+            }
 
-            // One conquest can also change the colour of both factions' other land, which depends on
+            // This can also change the colour of both factions' other land, which depends on
             // how many territories they have at this point of the replay.
             var counts = new Dictionary<string, int>(StringComparer.Ordinal);
             foreach (string ownerId in shownOwners.Values)
@@ -262,18 +265,23 @@ namespace TokyoDominion.UI
             if (strengths.TryGetValue(battle.AttackerFactionId, out FactionStrength attacker))
             {
                 attacker.Value = battle.AttackerTotalStrength;
-                attacker.Territories += battle.AttackerWon ? 1 : 0;
+                attacker.Territories += battle.AttackerWon ? 1 + battle.AbsorbedIds.Count
+                    : battle.CounterTookSource ? -1 : 0;
+                if (battle.Collapse != null)
+                {
+                    attacker.CapitalId = battle.Collapse.HomeId;
+                    attacker.Territories = 1;
+                }
             }
 
-            if (battle.DefenderEliminated)
+            if (battle.AttackerWon)
             {
                 strengths.Remove(battle.DefenderFactionId);
             }
             else if (strengths.TryGetValue(battle.DefenderFactionId, out FactionStrength defender))
             {
                 defender.Value = battle.DefenderTotalStrength;
-                defender.Territories -= battle.AttackerWon ? 1 : 0;
-                defender.CapitalId = battle.DefenderNewCapitalId ?? defender.CapitalId;
+                defender.Territories += battle.CounterTookSource ? 1 : 0;
             }
 
             RefreshStyles();

@@ -9,8 +9,8 @@ namespace TokyoDominion.Military
     /// <summary>
     /// A simple computer player for every faction but the player's. Each turn a faction keeps a few
     /// months of troop pay in reserve, spends on a domestic and an economic policy at its capital,
-    /// raises troops where it borders enemies, and attacks its weakest neighbour when it expects
-    /// a clear advantage.
+    /// raises troops where it borders enemies, and attacks the neighbour with the most to win where it
+    /// expects a clear advantage.
     /// </summary>
     internal sealed class FactionAI
     {
@@ -100,16 +100,7 @@ namespace TokyoDominion.Military
 
             if (turn >= MilitaryBalance.AiInvasionStartTurn && random.NextDouble() < MilitaryBalance.AiAggression)
             {
-                // Larger factions can fight on more than one front.
-                int attacks = 1 + territories.Count / 6;
-                bool mayAttackPlayer = turn >= MilitaryBalance.AiAttackPlayerStartTurn;
-                for (int attack = 0; attack < attacks; attack++)
-                {
-                    if (!Invade(frontier, mayAttackPlayer))
-                    {
-                        break;
-                    }
-                }
+                Invade(frontier, turn >= MilitaryBalance.AiAttackPlayerStartTurn);
             }
         }
 
@@ -262,12 +253,15 @@ namespace TokyoDominion.Military
             return boost;
         }
 
-        /// <summary>Attacks the most favourable target if the advantage is clear. True if it attacked.</summary>
-        private bool Invade(List<MunicipalityState> frontier, bool mayAttackPlayer)
+        /// <summary>
+        /// Sets out for the target with the most to win among those where the advantage is clear, and
+        /// turns back if the event or a coalition spoils it.
+        /// </summary>
+        private void Invade(List<MunicipalityState> frontier, bool mayAttackPlayer)
         {
             MunicipalityState bestSource = null;
             MunicipalityState bestTarget = null;
-            float bestRatio = 0.0f;
+            float bestScore = 0.0f;
             foreach (MunicipalityState source in frontier)
             {
                 if (military.HasMovedThisTurn(source.Id))
@@ -286,17 +280,53 @@ namespace TokyoDominion.Military
 
                     float ratio = military.GetSortieStrength(source, link.IsSea) /
                                   military.GetDefenseStrength(target, source.OwnerId);
-                    if (ratio > bestRatio)
+                    float score = Math.Min(ratio, MilitaryBalance.AiSafeAdvantage) * GetPrize(target.OwnerId);
+                    if (ratio >= MilitaryBalance.AiAttackMargin && score > bestScore)
                     {
                         bestSource = source;
                         bestTarget = target;
-                        bestRatio = ratio;
+                        bestScore = score;
                     }
                 }
             }
 
-            return bestSource != null && bestRatio >= MilitaryBalance.AiAttackMargin &&
-                   military.TryInvade(bestSource, bestTarget, 0, out _, out _);
+            if (bestSource == null || !IsWorthTheEffort(bestSource.OwnerId, bestTarget.OwnerId) ||
+                !military.TryPrepareInvasion(bestSource, bestTarget, out InvasionPlan plan, out _))
+            {
+                return;
+            }
+
+            if (military.EstimateWinChance(plan) < MilitaryBalance.AiRetreatChance)
+            {
+                military.Retreat(plan);
+            }
+            else
+            {
+                military.TryInvade(plan, 0, out _, out _);
+            }
+        }
+
+        /// <summary>A large faction seldom bothers with one far smaller than itself.</summary>
+        private bool IsWorthTheEffort(string attackerId, string targetId)
+        {
+            float share = (float)GetPrize(targetId) / Math.Max(1, GetPrize(attackerId));
+            return random.NextDouble() < Math.Max(MilitaryBalance.AiMinorTargetChance,
+                share / MilitaryBalance.AiWorthwhileShare);
+        }
+
+        /// <summary>
+        /// How much there is to win from a faction: all its territories, by the troops they can keep. A tiny
+        /// neighbour is therefore only attacked when there is nothing better.
+        /// </summary>
+        private int GetPrize(string factionId)
+        {
+            int cap = 0;
+            foreach (MunicipalityState territory in military.GetTerritories(factionId))
+            {
+                cap += MilitaryBalance.TroopCap(territory);
+            }
+
+            return cap;
         }
 
         private static float TroopShare(MunicipalityState territory)

@@ -353,6 +353,7 @@ namespace TokyoDominion.UI
             rouletteDialog = RouletteDialogView.Create(parent);
             policyPanel.RouletteRequested += rouletteDialog.ShowAction;
             militaryPanel.RouletteRequested += rouletteDialog.ShowAction;
+            militaryPanel.InvasionEventRequested += rouletteDialog.ShowEvent;
             diplomacyPanel.RouletteRequested += rouletteDialog.ShowAction;
         }
 
@@ -402,11 +403,34 @@ namespace TokyoDominion.UI
             else
             {
                 resultTitleText.text = EconomyFormat.Colored("滅亡", EconomyFormat.LossColor);
-                resultBodyText.text = $"{date}、{military.PlayerFaction.DisplayName}は最後の領土を失いました。";
+                resultBodyText.text = $"{date}、{military.PlayerFaction.DisplayName}は領土をすべて失いました。";
             }
 
             resultOverlay.SetActive(true);
             resultOverlay.transform.SetAsLastSibling();
+        }
+
+        /// <summary>
+        /// Tells the player that its empire fell because it could not pay its troops. A fall in battle is
+        /// shown on the map.
+        /// </summary>
+        private void ShowCollapse(MilitarySystem military)
+        {
+            foreach (CollapseResult collapse in military.TurnEndCollapses)
+            {
+                if (collapse.FactionId != military.PlayerFaction.Id || military.IsPlayerDefeated)
+                {
+                    continue;
+                }
+
+                resultTitleText.text = EconomyFormat.Colored("帝国崩壊", EconomyFormat.LossColor);
+                resultBodyText.text =
+                    $"兵の維持費を払えず、{collapse.FreedIds.Count}自治体が独立しました。\n" +
+                    $"{military.GetCapital(collapse.FactionId).Name}だけで再出発します。" +
+                    $"{MilitaryBalance.CollapseTruceTurns}か月は攻められません。";
+                resultOverlay.SetActive(true);
+                resultOverlay.transform.SetAsLastSibling();
+            }
         }
 
         private void SelectMenu(string label)
@@ -637,6 +661,7 @@ namespace TokyoDominion.UI
                 RefreshAll(gameManager);
                 CheckGameOver(gameManager);
                 ShowPendingAssist(gameManager);
+                ShowCollapse(gameManager.Military);
             });
         }
 
@@ -696,6 +721,11 @@ namespace TokyoDominion.UI
             if (report.Upkeep > 0.0f)
             {
                 builder.Append($"兵の維持 {EconomyFormat.Colored(EconomyFormat.SignedMoney(-report.Upkeep), EconomyFormat.LossColor)}\n");
+            }
+
+            if (report.GoverningLosses > 0)
+            {
+                builder.Append($"統治コスト {EconomyFormat.Colored(EconomyFormat.SignedPeople(-report.GoverningLosses), EconomyFormat.LossColor)}\n");
             }
 
             builder.Append($"人口 {EconomyFormat.Colored(EconomyFormat.SignedPeople(report.PopulationChange), populationColor)}");

@@ -44,10 +44,34 @@ namespace TokyoDominion.UI
 
         /// <summary>Called when the player closes the result, to refresh the screen behind.</summary>
         public Action Finished { get; set; }
+
+        /// <summary>The button that gives the action up, and what doing so costs. By default nothing happens.</summary>
+        public string CancelLabel { get; set; } = "やめる";
+        public Action Cancelled { get; set; }
+    }
+
+    /// <summary>The event roulette before an invasion.</summary>
+    internal sealed class InvasionEventRequest
+    {
+        public string Title { get; set; }
+        public string Description { get; set; }
+
+        /// <summary>What the player should know before setting out.</summary>
+        public string Outlook { get; set; }
+
+        /// <summary>Sets out. Null when it turned out to be impossible.</summary>
+        public Func<InvasionPlan> Spin { get; set; }
+
+        /// <summary>What the event and a coalition mean for the battle.</summary>
+        public Func<InvasionPlan, string> Describe { get; set; }
+
+        /// <summary>Called when the player closes the result, to decide whether to fight.</summary>
+        public Action<InvasionPlan> Finished { get; set; }
     }
 
     /// <summary>
-    /// The roulette window, used for actions (success or failure) and for the special assist. The
+    /// The roulette window, used for actions (success or failure), for the event before an invasion and
+    /// for the special assist. The
     /// game decides the result the moment the player presses 回す; the wheel then turns to where
     /// that draw landed.
     /// </summary>
@@ -86,6 +110,8 @@ namespace TokyoDominion.UI
 
         private Phase phase;
         private RouletteRequest request;
+        private InvasionEventRequest eventRequest;
+        private string doneLabel;
         private AssistSystem assist;
         private Action finished;
         private int boost;
@@ -123,18 +149,35 @@ namespace TokyoDominion.UI
         public void ShowAction(RouletteRequest newRequest)
         {
             request = newRequest;
+            eventRequest = null;
             assist = null;
             finished = newRequest.Finished;
             boost = 0;
             boostBox.SetActive(true);
             Open(newRequest.Title, newRequest.Description);
+            SetLabel(cancelButton, newRequest.CancelLabel);
             RefreshAction();
+        }
+
+        /// <summary>Opens the event roulette that is spun when an army sets out.</summary>
+        public void ShowEvent(InvasionEventRequest newRequest)
+        {
+            request = null;
+            eventRequest = newRequest;
+            assist = null;
+            boostBox.SetActive(false);
+            Open(newRequest.Title, newRequest.Description);
+            doneLabel = "作戦を決める";
+            ShowEventWheel();
+            resultDetailText.text = newRequest.Outlook;
+            SetMainButton("出陣する", null);
         }
 
         /// <summary>Opens the player's waiting special assist roulette. It has to be spun.</summary>
         public void ShowAssist(MilitarySystem military, Action onFinished)
         {
             request = null;
+            eventRequest = null;
             assist = military.Assist;
             finished = onFinished;
             boostBox.SetActive(false);
@@ -189,7 +232,7 @@ namespace TokyoDominion.UI
             mainButton = ScreenUIFactory.CreateButton(root, "回す", new Vector2(ColumnX, -190.0f),
                 new Vector2(ColumnWidth, 84.0f), PressMain, 32);
             cancelButton = ScreenUIFactory.CreateButton(root, "やめる", new Vector2(ColumnX, -286.0f),
-                new Vector2(ColumnWidth, 64.0f), Close, 24);
+                new Vector2(ColumnWidth, 64.0f), Cancel, 24);
             ScreenUIFactory.SetButtonState(cancelButton, false, true);
         }
 
@@ -213,6 +256,8 @@ namespace TokyoDominion.UI
         private void Open(string title, string description)
         {
             phase = Phase.Ready;
+            doneLabel = "閉じる";
+            SetLabel(cancelButton, "やめる");
             titleText.text = title;
             descriptionText.text = description;
             resultText.text = string.Empty;
@@ -265,8 +310,13 @@ namespace TokyoDominion.UI
         private void SetMainButton(string label, string blocker)
         {
             mainButton.interactable = blocker == null;
-            mainButton.GetComponentInChildren<Text>().text = blocker ?? label;
+            SetLabel(mainButton, blocker ?? label);
             ScreenUIFactory.SetButtonState(mainButton, blocker == null, true);
+        }
+
+        private static void SetLabel(Button button, string label)
+        {
+            button.GetComponentInChildren<Text>().text = label;
         }
 
         // ----- Drawing the wheel -----
@@ -316,6 +366,22 @@ namespace TokyoDominion.UI
             wheel.SetSlices(slices);
         }
 
+        private void ShowEventWheel()
+        {
+            ClearLabels();
+            IReadOnlyList<BattleEventDefinition> slots = BattleEventCatalog.Wheel;
+            var slices = new List<WheelSlice>();
+            for (int index = 0; index < slots.Count; index++)
+            {
+                float change = slots[index].StrengthChange;
+                slices.Add(new WheelSlice((float)index / slots.Count, (index + 1.0f) / slots.Count,
+                    change > 0.0f ? SuccessColor : change < 0.0f ? FailureColor : MissColor));
+                AddLabel((index + 0.5f) / slots.Count, slots[index].ShortName, 24, 130.0f);
+            }
+
+            wheel.SetSlices(slices);
+        }
+
         private static Color GetGradeColor(AssistGrade grade)
         {
             switch (grade)
@@ -358,6 +424,10 @@ namespace TokyoDominion.UI
                     {
                         SpinAction();
                     }
+                    else if (eventRequest != null)
+                    {
+                        SpinEvent();
+                    }
                     else
                     {
                         SpinAssist();
@@ -399,6 +469,26 @@ namespace TokyoDominion.UI
             // Stay clear of the lines, so that it is plain which side the wheel stopped on.
             float inside = Mathf.Lerp(0.04f, 0.96f, slice - index) * share;
             return (index + (roll.Success ? 0.0f : roll.Chance) + inside) / Repeats;
+        }
+
+        private void SpinEvent()
+        {
+            InvasionPlan plan = eventRequest.Spin();
+            if (plan == null)
+            {
+                Close();
+                return;
+            }
+
+            float change = plan.Event.StrengthChange;
+            resultHeadline = plan.Event.Name;
+            resultDetail = eventRequest.Describe(plan);
+            resultColor = change > 0.0f ? EconomyFormat.GainColor
+                : change < 0.0f ? EconomyFormat.LossColor : Color.white;
+            Action<InvasionPlan> decide = eventRequest.Finished;
+            finished = () => decide(plan);
+            resultDetailText.text = string.Empty;
+            StartSpin((plan.EventSlot + 0.5f) / BattleEventCatalog.Wheel.Count);
         }
 
         private void SpinAssist()
@@ -451,7 +541,14 @@ namespace TokyoDominion.UI
             wheel.rectTransform.localEulerAngles = new Vector3(0.0f, 0.0f, targetAngle);
             resultText.text = EconomyFormat.Colored(resultHeadline, resultColor);
             resultDetailText.text = resultDetail;
-            SetMainButton("閉じる", null);
+            SetMainButton(doneLabel, null);
+        }
+
+        private void Cancel()
+        {
+            Action cancelled = request?.Cancelled;
+            Close();
+            cancelled?.Invoke();
         }
 
         private void Close()

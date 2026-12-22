@@ -21,9 +21,12 @@ namespace TokyoDominion.Save
     [Serializable]
     public sealed class SaveGameData
     {
-        public const int CurrentVersion = 4;
+        public const int CurrentVersion = 5;
 
-        /// <summary>The oldest version that still loads. Version 2 had no diplomacy, version 3 no assists.</summary>
+        /// <summary>
+        /// The oldest version that still loads. Version 2 had no diplomacy, version 3 no assists,
+        /// version 4 no invasions waiting between the event and the battle.
+        /// </summary>
         public const int OldestVersion = 2;
 
         public int version = CurrentVersion;
@@ -55,6 +58,9 @@ namespace TokyoDominion.Save
 
         /// <summary>True while the player has a special assist roulette to spin.</summary>
         public bool assistSpinPending;
+
+        /// <summary>The player's invasion that has set out but not been fought. Its ids are empty for none.</summary>
+        public PendingInvasionSaveData pendingInvasion = new PendingInvasionSaveData();
         public SnapshotSaveData deltaBase = new SnapshotSaveData();
     }
 
@@ -106,6 +112,17 @@ namespace TokyoDominion.Save
     {
         public string fromId;
         public string pact;
+    }
+
+    [Serializable]
+    public sealed class PendingInvasionSaveData
+    {
+        public string sourceId;
+        public string targetId;
+        public int eventSlot;
+
+        /// <summary>Empty when no neighbour joined the defender.</summary>
+        public string coalitionFactionId;
     }
 
     [Serializable]
@@ -224,6 +241,18 @@ namespace TokyoDominion.Save
             DiplomacySystem diplomacy = military.Diplomacy;
             data.proposalsUsedThisTurn = diplomacy.ProposalsUsed;
             data.assistSpinPending = military.Assist.IsPlayerSpinPending;
+            InvasionPlan plan = military.PendingInvasion;
+            if (plan != null)
+            {
+                data.pendingInvasion = new PendingInvasionSaveData
+                {
+                    sourceId = plan.SourceId,
+                    targetId = plan.TargetId,
+                    eventSlot = plan.EventSlot,
+                    coalitionFactionId = plan.CoalitionFactionId ?? string.Empty,
+                };
+            }
+
             foreach (Relation relation in diplomacy.Relations)
             {
                 data.relations.Add(new RelationSaveData
@@ -378,6 +407,13 @@ namespace TokyoDominion.Save
             // Relations last, because destroyed factions have none.
             military.Diplomacy.BeginRestore(data.currentTurn, data.proposalsUsedThisTurn);
             military.Assist.IsPlayerSpinPending = data.assistSpinPending;
+            PendingInvasionSaveData pending = data.pendingInvasion;
+            if (pending != null && !string.IsNullOrEmpty(pending.sourceId))
+            {
+                military.RestorePendingInvasion(pending.sourceId, pending.targetId, pending.eventSlot,
+                    pending.coalitionFactionId);
+            }
+
             foreach (RelationSaveData saved in data.relations ?? new List<RelationSaveData>())
             {
                 if (saved != null && Enum.TryParse(saved.pact, out PactKind pact))

@@ -55,6 +55,9 @@ namespace TokyoDominion.UI
         /// <summary>Raised when the player tries an action, to open the roulette window.</summary>
         internal event Action<RouletteRequest> RouletteRequested;
 
+        /// <summary>Raised when the player sets out for an invasion, to open the event roulette.</summary>
+        internal event Action<InvasionEventRequest> InvasionEventRequested;
+
         /// <summary>The territory the panel is working on.</summary>
         public string BaseId => baseId;
 
@@ -123,12 +126,17 @@ namespace TokyoDominion.UI
             titleText.text = $"軍事　—　{player.DisplayName}";
             economy.TryGetState(baseId, out MunicipalityState territory);
             string type = territory.Data.Type;
+            int governing = military.GetGoverningLosses(player.Id);
+            string governingText = governing > 0
+                ? "・統治コスト " + EconomyFormat.Colored($"−{governing:N0}人", EconomyFormat.LossColor)
+                : string.Empty;
             summaryText.text =
                 $"資金 <b>{EconomyFormat.Money(economy.Player.Treasury)}</b>　　" +
                 $"総兵力 <b>{military.GetTotalTroops(player.Id):N0}人</b>　　" +
                 $"領土 {military.CountTerritories(player.Id)}　　" +
-                $"兵の維持費 {EconomyFormat.Money(military.GetUpkeep(player.Id))}/ターン\n" +
-                "<size=20>行動は拠点ごとに1ターン1回。侵攻では兵の8割が出撃します。" +
+                $"兵の維持費 {EconomyFormat.Money(military.GetUpkeep(player.Id))}{governingText}/ターン\n" +
+                $"<size=20>侵攻では拠点の兵の{MilitaryBalance.AttackShare * 100.0f:0}%と、他の領土の兵の" +
+                $"{MilitaryBalance.SupportShare * 100.0f:0}%が出撃します。" +
                 $"{MunicipalityLabels.GetTypeLabel(type)}からの出陣は" +
                 EconomyFormat.Colored($"戦力 −{RouletteBalance.SortieMilitaryRate(type) * 100.0f:0}%・" +
                                       $"資金 −{RouletteBalance.SortieFinanceRate(type) * 100.0f:0}%",
@@ -276,13 +284,15 @@ namespace TokyoDominion.UI
             Faction owner = military.GetOwner(neighbor);
             bool own = owner != null && owner.IsPlayer;
             Color ownerColor = TokyoMapView.GetFactionColor(military, owner);
-            string route = link.IsSea ? "海路" : "陸";
+            int territories = owner == null ? 1 : military.CountTerritories(owner.Id);
+            string route = link.IsSea ? "・海路" : string.Empty;
 
             ScreenUIFactory.CreateImage(row.transform, "OwnerSwatch", new Vector2(-width * 0.5f + 16.0f, 0.0f),
                 new Vector2(10.0f, RowHeight - 16.0f), ownerColor);
-            string ownerLabel = own ? "自勢力" : (owner != null && owner.Id == neighbor.Id ? "独立" : owner?.DisplayName);
+            string ownerLabel = own ? "自勢力" : territories == 1 ? "独立"
+                : $"{owner.DisplayName}・{territories}領土";
             ScreenUIFactory.CreateText(row.transform, "Name",
-                $"<b>{neighbor.Name}</b>　<size=19>{ownerLabel}・{route}</size>",
+                $"<b>{neighbor.Name}</b> <size=18>{ownerLabel}{route}</size>",
                 new Vector2(-width * 0.5f + 200.0f, 0.0f), new Vector2(340.0f, RowHeight), 24, TextAnchor.MiddleLeft);
 
             string info;
@@ -304,9 +314,9 @@ namespace TokyoDominion.UI
                 float chance = military.EstimateWinChance(territory, neighbor);
                 Color chanceColor = chance >= 0.6f ? EconomyFormat.GainColor
                     : chance >= 0.3f ? UITheme.Warning : EconomyFormat.LossColor;
-                string capital = military.IsCapital(neighbor) ? "首都・" : string.Empty;
                 string support = military.Diplomacy.GetAllySupport(neighbor, territory.OwnerId) > 0.0f ? "＋同盟軍" : string.Empty;
-                info = $"{capital}守備 {neighbor.Troops:N0}人{support}　出撃 {MilitaryBalance.AttackForce(territory):N0}人　" +
+                info = $"守備 {military.GetDefendingTroops(neighbor):N0}人{support}　" +
+                       $"出撃 {military.GetAttackingTroops(territory):N0}人　" +
                        $"勝率 {EconomyFormat.Colored($"{chance * 100.0f:0}%", chanceColor)}";
                 blocker = military.GetInvasionBlocker(territory, neighbor);
                 buttonLabel = "侵攻";
@@ -446,6 +456,9 @@ namespace TokyoDominion.UI
             AfterAction();
         }
 
+        /// <summary>
+        /// Sets out for an invasion: first the event roulette, then the decision to fight or to turn back.
+        /// </summary>
         private void Invade(string invadedId)
         {
             if (!TryGetBase(out MunicipalityState territory) ||
@@ -454,6 +467,50 @@ namespace TokyoDominion.UI
                 return;
             }
 
+            Faction defender = military.GetOwner(target);
+            float before = military.EstimateWinChance(territory, target);
+            float coalition = military.GetCoalitionChance(territory.OwnerId, defender.Id);
+            int prize = military.CountTerritories(defender.Id);
+            InvasionEventRequested?.Invoke(new InvasionEventRequest
+            {
+                Title = $"{territory.Name}　→　{target.Name}へ侵攻",
+                Description = "出陣するとイベントが起こり、敵に連合軍が加わることもあります。戦う前に撤退もできます",
+                Outlook = $"今の勝率 <b>{Percent(before)}</b>\n連合軍が敵に加わる見込み <b>{Percent(coalition)}</b>\n" +
+                          EconomyFormat.Colored(prize > 1
+                              ? $"勝つと{defender.DisplayName}の{prize}領土をまるごと吸収"
+                              : $"勝つと{target.Name}を獲得", UITheme.Notice),
+                Spin = () =>
+                {
+                    if (military.TryPrepareInvasion(territory, target, out InvasionPlan plan, out string error))
+                    {
+                        return plan;
+                    }
+
+                    ShowError(error);
+                    return null;
+                },
+                Describe = plan => DescribePlan(plan, before),
+                Finished = plan => DecideInvasion(plan, territory, target),
+            });
+        }
+
+        private string DescribePlan(InvasionPlan plan, float chanceBefore)
+        {
+            float change = plan.Event.StrengthChange;
+            string effect = change == 0.0f
+                ? "戦闘力に変化なし"
+                : EconomyFormat.Colored($"攻撃の戦闘力 {(change > 0.0f ? "+" : "−")}{Mathf.Abs(change) * 100.0f:0}%",
+                    change > 0.0f ? EconomyFormat.GainColor : EconomyFormat.LossColor);
+            string coalition = military.TryGetFaction(plan.CoalitionFactionId, out Faction partner)
+                ? EconomyFormat.Colored($"連合軍！　{partner.DisplayName}が敵に参戦\n守備の戦闘力 " +
+                                        $"+{military.GetCoalitionSupport(partner.Id):N0}", EconomyFormat.LossColor)
+                : "連合軍の参戦はなし";
+            return $"{plan.Event.Description}\n{effect}\n{coalition}\n" +
+                   $"勝率 {Percent(chanceBefore)} → <b>{Percent(military.EstimateWinChance(plan))}</b>";
+        }
+
+        private void DecideInvasion(InvasionPlan plan, MunicipalityState territory, MunicipalityState target)
+        {
             string type = territory.Data.Type;
             BattleResult battle = null;
             string truce = military.IsUnderTruce(military.PlayerFaction) ? "　停戦は終わります" : string.Empty;
@@ -461,17 +518,25 @@ namespace TokyoDominion.UI
             {
                 Title = $"{territory.Name}　→　{target.Name}へ侵攻",
                 Description =
-                    $"出撃 {MilitaryBalance.AttackForce(territory):N0}人　守備 {target.Troops:N0}人　　" +
+                    $"出撃 {military.GetAttackingTroops(territory):N0}人　守備 {military.GetDefendingTroops(target):N0}人　　" +
                     $"{MunicipalityLabels.GetTypeLabel(type)}からの出陣: " +
                     $"戦力 −{RouletteBalance.SortieMilitaryRate(type) * 100.0f:0}%・" +
                     $"資金 −{RouletteBalance.SortieFinanceRate(type) * 100.0f:0}%{truce}",
                 BoostEffect = $"戦力 +{RouletteBalance.InvasionBoostStrength * 100.0f:0}%",
-                GetChance = boost => military.EstimateWinChance(territory, target, boost),
+                GetChance = boost => military.EstimateWinChance(plan, boost),
                 GetCost = boost => military.GetSortieCost(territory, boost),
                 GetBlocker = boost => military.GetInvasionBlocker(territory, target, boost),
+                CancelLabel = $"撤退する（兵 −{MilitaryBalance.RetreatLossRate * 100.0f:0}%・費用なし）",
+                Cancelled = () =>
+                {
+                    int losses = military.Retreat(plan);
+                    resultText.text = $"{target.Name}を前に撤退しました　" +
+                                      EconomyFormat.Colored($"兵 −{losses:N0}人", EconomyFormat.LossColor);
+                    AfterAction();
+                },
                 Execute = boost =>
                 {
-                    if (!military.TryInvade(territory, target, boost, out BattleResult result, out string error))
+                    if (!military.TryInvade(plan, boost, out BattleResult result, out string error))
                     {
                         return ShowError(error);
                     }
@@ -500,7 +565,7 @@ namespace TokyoDominion.UI
             });
         }
 
-        private static RouletteOutcome DescribeBattle(BattleResult result, MunicipalityState target)
+        private RouletteOutcome DescribeBattle(BattleResult result, MunicipalityState target)
         {
             string detail =
                 $"味方の損害 {result.AttackerLosses:N0}人・敵の損害 {result.DefenderLosses:N0}人\n" +
@@ -511,8 +576,40 @@ namespace TokyoDominion.UI
                     EconomyFormat.GainColor);
             }
 
-            return new RouletteOutcome(result.Roll, result.AttackerWon ? $"勝利！ {target.Name}を占領" : "敗北… 撃退されました",
-                detail);
+            if (result.CounterRoll.HasValue)
+            {
+                detail += "\n" + DescribeCounter(result);
+            }
+
+            if (result.Collapse != null)
+            {
+                detail += "\n" + EconomyFormat.Colored(
+                    $"帝国崩壊… {result.Collapse.FreedIds.Count}自治体が独立", EconomyFormat.LossColor);
+            }
+
+            string headline = !result.AttackerWon ? "敗北… 撃退されました"
+                : result.AbsorbedIds.Count > 0 ? $"勝利！ {result.AbsorbedIds.Count + 1}領土を吸収"
+                : $"勝利！ {target.Name}を占領";
+            return new RouletteOutcome(result.Roll, headline, detail);
+        }
+
+        private string DescribeCounter(BattleResult result)
+        {
+            string chance = $"敵の反撃（確率{Percent(result.CounterRoll.Value.Chance)}）";
+            if (!result.CounterRoll.Value.Success)
+            {
+                return $"{chance}は食い止めた";
+            }
+
+            string lost = result.CounterTookSource && economy.TryGetState(result.SourceId, out MunicipalityState source)
+                ? $"・{source.Name}を失った"
+                : string.Empty;
+            return EconomyFormat.Colored($"{chance}を受けた\n兵 −{result.CounterLosses:N0}人{lost}", EconomyFormat.LossColor);
+        }
+
+        private static string Percent(float share)
+        {
+            return $"{share * 100.0f:0}%";
         }
 
         /// <summary>Returns null, for a roulette that could not be spun.</summary>
