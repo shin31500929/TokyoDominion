@@ -9,8 +9,9 @@ using UnityEngine.UI;
 namespace TokyoDominion.UI
 {
     /// <summary>
-    /// The 内政 / 経済 screen that replaces the map: the money on hand and this month's
-    /// income, and a card for each policy with its predicted effect, cost and a button.
+    /// The 内政 / 経済 screen that replaces the map, for one of the player's territories: the money on
+    /// hand, the territory's income and budget, and a card for each policy with its
+    /// predicted effect, cost and a button.
     /// </summary>
     public sealed class PolicyPanelView : MonoBehaviour
     {
@@ -26,6 +27,7 @@ namespace TokyoDominion.UI
         private readonly List<GameObject> cards = new List<GameObject>();
 
         private EconomySystem economy;
+        private MunicipalityState target;
         private Vector2 size;
         private RectTransform cardArea;
         private Text titleText;
@@ -49,12 +51,27 @@ namespace TokyoDominion.UI
             return view;
         }
 
-        public void Show(EconomySystem economySystem, PolicyCategory category)
+        /// <summary>Opens the screen for <paramref name="municipality"/>, one of the player's territories.</summary>
+        public void Show(EconomySystem economySystem, PolicyCategory category, MunicipalityState municipality)
         {
             economy = economySystem;
+            target = municipality;
             Category = category;
             resultText.text = string.Empty;
             gameObject.SetActive(true);
+            Refresh();
+        }
+
+        /// <summary>Changes the municipality that the policies are for.</summary>
+        public void SetTarget(MunicipalityState municipality)
+        {
+            if (target == municipality)
+            {
+                return;
+            }
+
+            target = municipality;
+            resultText.text = string.Empty;
             Refresh();
         }
 
@@ -65,19 +82,18 @@ namespace TokyoDominion.UI
 
         public void Refresh()
         {
-            if (economy == null || !gameObject.activeSelf)
+            if (economy == null || target == null || !gameObject.activeSelf)
             {
                 return;
             }
 
-            MunicipalityState player = economy.Player;
-            titleText.text = $"{EconomyFormat.GetCategoryLabel(Category)}　—　{player.Name}";
+            titleText.text = $"{EconomyFormat.GetCategoryLabel(Category)}　—　{target.Name}";
             summaryText.text =
-                $"資金 <b>{EconomyFormat.Money(player.Treasury)}</b>　　" +
-                $"毎ターンの税収 {EconomyFormat.SignedMoney(EconomyBalance.MonthlyIncome(player))}　　" +
-                $"年間予算 {EconomyFormat.Money(player.Revenue)}\n" +
-                $"<size=20>このターンに実行できる{EconomyFormat.GetCategoryLabel(Category)}政策: " +
-                $"あと{economy.PoliciesLeft(Category)}回（内政・経済それぞれ1ターンに1回）。成否はルーレットで決まります</size>";
+                $"資金 <b>{EconomyFormat.Money(economy.Player.Treasury)}</b>　　" +
+                $"{target.Name}の税収 {EconomyFormat.SignedMoney(EconomyBalance.MonthlyIncome(target))}　　" +
+                $"年間予算 {EconomyFormat.Money(target.Revenue)}\n" +
+                $"<size=20>対象はマップで選んだ領土。{EconomyFormat.GetCategoryLabel(Category)}政策は" +
+                $"あと{economy.PoliciesLeft(Category)}回（内政・経済それぞれ勢力全体で毎ターン1回）。成否はルーレットで決まります</size>";
             RebuildCards();
         }
 
@@ -130,7 +146,6 @@ namespace TokyoDominion.UI
 
         private GameObject BuildCard(PolicyDefinition policy, Vector2 position, Vector2 cardSize)
         {
-            MunicipalityState player = economy.Player;
             Image card = ScreenUIFactory.CreateCard(cardArea, policy.Id + "Card", position, cardSize, CardColor);
             Transform cardTransform = card.transform;
             float innerWidth = cardSize.x - 40.0f;
@@ -142,16 +157,16 @@ namespace TokyoDominion.UI
             Text description = ScreenUIFactory.CreateText(cardTransform, "Description", policy.Description,
                 new Vector2(0.0f, top - 92.0f), new Vector2(innerWidth, 60.0f), 20, TextAnchor.UpperLeft);
             description.color = SubtleTextColor;
-            ScreenUIFactory.CreateText(cardTransform, "Effects", DescribeEffects(policy, player),
+            ScreenUIFactory.CreateText(cardTransform, "Effects", DescribeEffects(policy, target),
                 new Vector2(0.0f, top - 160.0f), new Vector2(innerWidth, 70.0f), 22, TextAnchor.UpperLeft);
 
-            float cost = economy.GetPolicyCost(policy);
+            float cost = economy.GetPolicyCost(target, policy);
             ScreenUIFactory.CreateText(cardTransform, "Cost",
                 $"費用 {EconomyFormat.Money(cost)}\n<size=20>成功率 {RouletteBalance.PolicyChance * 100.0f:0}%〜</size>",
                 new Vector2(-innerWidth * 0.25f, bottom + 42.0f), new Vector2(innerWidth * 0.5f, 58.0f), 26,
                 TextAnchor.MiddleLeft, true);
 
-            string blocker = economy.GetPolicyBlocker(policy);
+            string blocker = economy.GetPolicyBlocker(target, policy);
             Button button = ScreenUIFactory.CreateButton(cardTransform, blocker ?? "実行する",
                 new Vector2(innerWidth * 0.25f, bottom + 42.0f), new Vector2(innerWidth * 0.5f, 58.0f),
                 () => Execute(policy), 22);
@@ -162,7 +177,7 @@ namespace TokyoDominion.UI
             return card.gameObject;
         }
 
-        private static string DescribeEffects(PolicyDefinition policy, MunicipalityState player)
+        private static string DescribeEffects(PolicyDefinition policy, MunicipalityState municipality)
         {
             var builder = new StringBuilder("効果: ");
             bool first = true;
@@ -174,7 +189,7 @@ namespace TokyoDominion.UI
                 }
 
                 first = false;
-                float current = player.GetRating(effect.Stat);
+                float current = municipality.GetRating(effect.Stat);
                 float gain = Mathf.Min(EconomyBalance.PolicyGain(effect.Amount, current),
                     MunicipalityState.MaxRating - current);
                 builder.Append(
@@ -184,7 +199,7 @@ namespace TokyoDominion.UI
 
             if (policy.PopulationRate > 0.0f)
             {
-                int people = Mathf.RoundToInt(player.Population * policy.PopulationRate);
+                int people = Mathf.RoundToInt(municipality.Population * policy.PopulationRate);
                 builder.Append("、人口 " + EconomyFormat.Colored(EconomyFormat.SignedPeople(people), EconomyFormat.GainColor));
             }
 
@@ -193,23 +208,24 @@ namespace TokyoDominion.UI
 
         private void Execute(PolicyDefinition policy)
         {
-            if (economy == null)
+            if (economy == null || target == null)
             {
                 return;
             }
 
+            MunicipalityState municipality = target;
             PolicyResult result = default;
             RouletteRequested?.Invoke(new RouletteRequest
             {
-                Title = policy.Name,
-                Description = DescribeEffects(policy, economy.Player),
+                Title = $"{policy.Name}（{municipality.Name}）",
+                Description = DescribeEffects(policy, municipality),
                 BoostEffect = $"成功率 +{RouletteBalance.BoostChance * 100.0f:0}%",
                 GetChance = boost => RouletteBalance.BoostedChance(RouletteBalance.PolicyChance, boost),
-                GetCost = boost => economy.GetPolicyCost(policy, boost),
-                GetBlocker = boost => economy.GetPolicyBlocker(policy, boost),
+                GetCost = boost => economy.GetPolicyCost(municipality, policy, boost),
+                GetBlocker = boost => economy.GetPolicyBlocker(municipality, policy, boost),
                 Execute = boost =>
                 {
-                    if (!economy.TryExecutePolicy(policy, boost, out result, out string error))
+                    if (!economy.TryExecutePolicy(municipality, policy, boost, out result, out string error))
                     {
                         resultText.text = EconomyFormat.Colored($"「{policy.Name}」は実行できません: {error}",
                             EconomyFormat.LossColor);
@@ -222,7 +238,7 @@ namespace TokyoDominion.UI
                 Finished = () =>
                 {
                     Refresh();
-                    resultText.text = $"「{policy.Name}」{(result.Roll.Success ? "が成功しました" : "は失敗しました")}　" +
+                    resultText.text = $"{municipality.Name}の「{policy.Name}」{(result.Roll.Success ? "が成功しました" : "は失敗しました")}　" +
                                       DescribeResult(result, "　");
                     PolicyExecuted?.Invoke(result);
                 },
