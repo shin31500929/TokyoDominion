@@ -171,8 +171,9 @@ namespace TokyoDominion.UI
         {
             float cost = economy.GetPolicyCost(target, policy);
             ScreenUIFactory.CreateText(cardTransform, "Cost",
-                $"費用 {EconomyFormat.Money(cost)}\n<size=20>成功率 {RouletteBalance.PolicyChance * 100.0f:0}%〜</size>",
-                new Vector2(-innerWidth * 0.25f, bottom + 42.0f), new Vector2(innerWidth * 0.5f, 58.0f), 26,
+                $"費用 {EconomyFormat.Money(cost)}\n<size=20>成功率 {RouletteBalance.PolicyChance * 100.0f:0}%</size>\n" +
+                $"<size=18>{EconomyFormat.BoostHint(RouletteBalance.PolicyChance)}</size>",
+                new Vector2(-innerWidth * 0.25f, bottom + 52.0f), new Vector2(innerWidth * 0.5f, 80.0f), 26,
                 TextAnchor.MiddleLeft, true);
 
             string blocker = economy.GetPolicyBlocker(target, policy);
@@ -334,7 +335,6 @@ namespace TokyoDominion.UI
             {
                 Title = $"{policy.Name}（{municipality.Name}）",
                 Description = DescribeEffects(policy, municipality),
-                BoostEffect = $"成功率 +{RouletteBalance.BoostChance * 100.0f:0}%",
                 GetChance = boost => RouletteBalance.BoostedChance(RouletteBalance.PolicyChance, boost),
                 GetCost = boost => economy.GetPolicyCost(municipality, policy, boost),
                 GetBlocker = boost => economy.GetPolicyBlocker(municipality, policy, boost),
