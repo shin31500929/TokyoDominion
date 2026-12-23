@@ -32,8 +32,8 @@ namespace TokyoDominion.UI
         public string Title { get; set; }
         public string Description { get; set; }
 
-        /// <summary>What the extra money buys, e.g. "成功率 +10%".</summary>
-        public string BoostEffect { get; set; }
+        /// <summary>What the extra money buys when that is not the chance itself, e.g. "戦力 +10%".</summary>
+        public Func<int, string> GetBoostEffect { get; set; }
         public Func<int, float> GetChance { get; set; }
         public Func<int, float> GetCost { get; set; }
 
@@ -100,6 +100,14 @@ namespace TokyoDominion.UI
         private const float SpinSeconds = 2.6f;
         private const int SpinTurns = 5;
 
+        /// <summary>A button for one amount of extra money, with the chance that it buys.</summary>
+        private sealed class BoostOption
+        {
+            public Button Button;
+            public Text Price;
+            public Text Chance;
+        }
+
         private enum Phase
         {
             Ready,
@@ -108,6 +116,7 @@ namespace TokyoDominion.UI
         }
 
         private readonly List<GameObject> wheelLabels = new List<GameObject>();
+        private readonly List<BoostOption> boostOptions = new List<BoostOption>();
 
         private Phase phase;
         private RouletteRequest request;
@@ -128,10 +137,7 @@ namespace TokyoDominion.UI
         private Text resultText;
         private Text resultDetailText;
         private GameObject boostBox;
-        private Text boostText;
         private Text costText;
-        private Button lessButton;
-        private Button moreButton;
         private Button mainButton;
         private Button cancelButton;
         private RouletteWheelGraphic wheel;
@@ -239,19 +245,34 @@ namespace TokyoDominion.UI
 
         private void BuildBoostBox(Transform root)
         {
-            Image box = ScreenUIFactory.CreateCard(root, "BoostBox", new Vector2(ColumnX, 65.0f),
-                new Vector2(ColumnWidth, 330.0f), BoxColor);
+            const float boxHeight = 368.0f;
+            const float optionHeight = 56.0f;
+            const float optionGap = 6.0f;
+            float optionWidth = ColumnWidth - 32.0f;
+            Image box = ScreenUIFactory.CreateCard(root, "BoostBox", new Vector2(ColumnX, 54.0f),
+                new Vector2(ColumnWidth, boxHeight), BoxColor);
             boostBox = box.gameObject;
-            ScreenUIFactory.CreateText(box.transform, "BoostTitle", "追加資金で成功率アップ", new Vector2(0.0f, 130.0f),
-                new Vector2(ColumnWidth - 40.0f, 44.0f), 26, TextAnchor.MiddleCenter, true);
-            lessButton = ScreenUIFactory.CreateButton(box.transform, "−", new Vector2(-185.0f, 45.0f),
-                new Vector2(76.0f, 76.0f), () => ChangeBoost(-1), 40);
-            moreButton = ScreenUIFactory.CreateButton(box.transform, "＋", new Vector2(185.0f, 45.0f),
-                new Vector2(76.0f, 76.0f), () => ChangeBoost(1), 40);
-            boostText = ScreenUIFactory.CreateText(box.transform, "BoostLevel", string.Empty, new Vector2(0.0f, 45.0f),
-                new Vector2(280.0f, 100.0f), 24, TextAnchor.MiddleCenter);
-            costText = ScreenUIFactory.CreateText(box.transform, "BoostCost", string.Empty, new Vector2(0.0f, -85.0f),
-                new Vector2(ColumnWidth - 40.0f, 120.0f), 26, TextAnchor.MiddleCenter);
+            float top = boxHeight * 0.5f;
+            ScreenUIFactory.CreateText(box.transform, "BoostTitle", "追加資金で成功率アップ", new Vector2(0.0f, top - 28.0f),
+                new Vector2(ColumnWidth - 40.0f, 40.0f), 26, TextAnchor.MiddleCenter, true);
+            for (int step = 0; step <= RouletteBalance.MaxBoost; step++)
+            {
+                int chosen = step;
+                float y = top - 54.0f - optionHeight * 0.5f - (optionHeight + optionGap) * step;
+                Button button = ScreenUIFactory.CreateButton(box.transform, string.Empty, new Vector2(0.0f, y),
+                    new Vector2(optionWidth, optionHeight), () => SelectBoost(chosen), 22);
+                button.gameObject.name = $"BoostOption{step}";
+                Text price = button.GetComponentInChildren<Text>();
+                price.alignment = TextAnchor.MiddleLeft;
+                price.rectTransform.sizeDelta = new Vector2(optionWidth - 36.0f, optionHeight);
+                Text chance = ScreenUIFactory.CreateText(button.transform, "Chance", string.Empty, Vector2.zero,
+                    new Vector2(optionWidth - 36.0f, optionHeight), 30, TextAnchor.MiddleRight, true);
+                chance.raycastTarget = false;
+                boostOptions.Add(new BoostOption { Button = button, Price = price, Chance = chance });
+            }
+
+            costText = ScreenUIFactory.CreateText(box.transform, "BoostCost", string.Empty,
+                new Vector2(0.0f, -top + 34.0f), new Vector2(ColumnWidth - 40.0f, 56.0f), 24, TextAnchor.MiddleCenter);
         }
 
         private void Open(string title, string description)
@@ -272,11 +293,11 @@ namespace TokyoDominion.UI
 
         // ----- Before the spin -----
 
-        private void ChangeBoost(int step)
+        private void SelectBoost(int step)
         {
             if (phase == Phase.Ready && request != null)
             {
-                boost = RouletteBalance.ClampBoost(boost + step);
+                boost = RouletteBalance.ClampBoost(step);
                 RefreshAction();
             }
         }
@@ -286,26 +307,41 @@ namespace TokyoDominion.UI
             float chance = request.GetChance(boost);
             ShowActionWheel(chance);
             hubText.text = $"<size=20>成功率</size>\n<size=40>{chance * 100.0f:0}%</size>";
-            boostText.text = $"<b>{boost} / {RouletteBalance.MaxBoost}段階</b>\n<size=20>1段階ごとに{request.BoostEffect}</size>";
+            for (int step = 0; step < boostOptions.Count; step++)
+            {
+                RefreshBoostOption(step);
+            }
 
             float cost = request.GetCost(boost);
-            string change = boost > 0
-                ? $"\n<size=20>成功率 {request.GetChance(0) * 100.0f:0}% → {chance * 100.0f:0}%　" +
-                  $"追加 {EconomyFormat.Money(cost - request.GetCost(0))}</size>"
-                : cost > 0.0f ? "\n<size=20>失敗しても費用は戻りません</size>" : string.Empty;
-            costText.text = $"費用 <b>{(cost > 0.0f ? EconomyFormat.Money(cost) : "なし")}</b>{change}";
-
-            SetStepButton(lessButton, boost > 0);
-            // Beyond the highest chance more money would buy nothing.
-            SetStepButton(moreButton, boost < RouletteBalance.MaxBoost && chance < RouletteBalance.MaxChance &&
-                                      request.GetBlocker(boost + 1) == null);
+            costText.text = $"費用の合計 <b>{(cost > 0.0f ? EconomyFormat.Money(cost) : "なし")}</b>" +
+                            (cost > 0.0f ? "\n<size=18>失敗しても費用は戻りません</size>" : string.Empty);
             SetMainButton("回す", request.GetBlocker(boost));
         }
 
-        private static void SetStepButton(Button button, bool enabled)
+        private void RefreshBoostOption(int step)
         {
-            button.interactable = enabled;
-            ScreenUIFactory.SetButtonState(button, false, !enabled);
+            BoostOption option = boostOptions[step];
+            string note = request.GetBoostEffect?.Invoke(step);
+            bool available = true;
+            if (step > 0)
+            {
+                string blocker = request.GetBlocker(step);
+                // Beyond the highest chance more money would buy nothing.
+                bool useless = request.GetChance(step - 1) >= RouletteBalance.MaxChance;
+                available = blocker == null && !useless;
+                note = useless ? "成功率は上限です" : blocker ?? note;
+            }
+
+            string price = step == 0
+                ? "追加なし"
+                : $"追加 {EconomyFormat.Money(request.GetCost(step) - request.GetCost(0))}";
+            option.Price.text = step == 0 || string.IsNullOrEmpty(note) ? price : $"{price}　<size=18>{note}</size>";
+            option.Chance.text = $"{request.GetChance(step) * 100.0f:0}%";
+            Color textColor = available ? Color.white : SubtleTextColor;
+            option.Price.color = textColor;
+            option.Chance.color = textColor;
+            option.Button.interactable = available;
+            ScreenUIFactory.SetButtonState(option.Button, step == boost, !available);
         }
 
         private void SetMainButton(string label, string blocker)

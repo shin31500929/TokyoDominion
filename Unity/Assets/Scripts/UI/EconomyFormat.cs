@@ -1,4 +1,5 @@
 using TokyoDominion.Economy;
+using TokyoDominion.Roulette;
 using UnityEngine;
 
 namespace TokyoDominion.UI
@@ -77,6 +78,13 @@ namespace TokyoDominion.UI
             // The text starts with its sign; show it as an arrow instead.
             string arrow = change > 0.0f ? "▲" : "▼";
             return Colored(arrow + text.Substring(1), change > 0.0f ? GainColor : LossColor);
+        }
+
+        /// <summary>How far extra money can raise an action's chance, or "" when it is already at its highest.</summary>
+        public static string BoostHint(float chance)
+        {
+            float highest = RouletteBalance.BoostedChance(chance, RouletteBalance.MaxBoost);
+            return highest > chance ? Colored($"追加資金で最大{highest * 100.0f:0}%", UITheme.Notice) : string.Empty;
         }
 
         public static string Colored(string text, Color color)

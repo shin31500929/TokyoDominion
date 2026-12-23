@@ -254,7 +254,8 @@ namespace TokyoDominion.UI
             var factors = new List<AcceptanceFactor>(estimate.Factors);
             factors.Sort((a, b) => Mathf.Abs(b.Points).CompareTo(Mathf.Abs(a.Points)));
             var builder = new StringBuilder();
-            builder.Append($"<b>{label}</b>　受諾の見込み ").Append(ColoredChance(estimate.Chance)).Append("\n<size=18>");
+            builder.Append($"<b>{label}</b>　受諾の見込み ").Append(ColoredChance(estimate.Chance))
+                .Append($"　<size=18>{EconomyFormat.BoostHint(estimate.Chance)}</size>\n<size=18>");
             for (int index = 0; index < Mathf.Min(4, factors.Count); index++)
             {
                 AcceptanceFactor factor = factors[index];
@@ -456,7 +457,6 @@ namespace TokyoDominion.UI
             {
                 Title = $"{SelectedName()}に{label}を提案",
                 Description = "追加資金で贈り物をすると、受け入れてもらいやすくなります",
-                BoostEffect = $"成功率 +{RouletteBalance.BoostChance * 100.0f:0}%",
                 GetChance = boost => RouletteBalance.BoostedChance(
                     diplomacy.EstimateAcceptance(playerId, targetId, pact).Chance, boost),
                 GetCost = boost => diplomacy.GetProposalCost(playerId, boost),

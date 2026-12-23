@@ -217,7 +217,8 @@ namespace TokyoDominion.UI
             recruitText.text =
                 $"兵 {EconomyFormat.Colored($"+{amount:N0}人", EconomyFormat.GainColor)}（上限の25%）\n" +
                 $"費用 {EconomyFormat.Money(military.GetRecruitCost(territory))}　" +
-                $"成功率 {RouletteBalance.RecruitChance * 100.0f:0}%〜\n" +
+                $"成功率 {RouletteBalance.RecruitChance * 100.0f:0}%\n" +
+                $"<size=18>{EconomyFormat.BoostHint(RouletteBalance.RecruitChance)}</size>\n" +
                 $"<size=18>上限は15〜64歳人口から</size>";
             SetActionButton(recruitButton, military.GetRecruitBlocker(territory), "編成する", MilitaryColor);
 
@@ -228,7 +229,8 @@ namespace TokyoDominion.UI
                 $"練度 {current:0}→{EconomyFormat.Colored($"{current + gain:0.0}", EconomyFormat.GainColor)}" +
                 $"（戦闘力 ×{MilitaryBalance.Quality(current):0.00}→×{MilitaryBalance.Quality(current + gain):0.00}）\n" +
                 $"費用 {EconomyFormat.Money(military.GetTrainingCost(territory))}　" +
-                $"成功率 {RouletteBalance.TrainingChance * 100.0f:0}%〜";
+                $"成功率 {RouletteBalance.TrainingChance * 100.0f:0}%\n" +
+                $"<size=18>{EconomyFormat.BoostHint(RouletteBalance.TrainingChance)}</size>";
             SetActionButton(trainingButton, military.GetTrainingBlocker(territory), "訓練する", MilitaryColor);
         }
 
@@ -374,7 +376,6 @@ namespace TokyoDominion.UI
             {
                 Title = $"部隊編成　—　{territory.Name}",
                 Description = $"成功すると兵力 +{MilitaryBalance.RecruitAmount(territory):N0}人",
-                BoostEffect = $"成功率 +{RouletteBalance.BoostChance * 100.0f:0}%",
                 GetChance = boost => RouletteBalance.BoostedChance(RouletteBalance.RecruitChance, boost),
                 GetCost = boost => military.GetRecruitCost(territory, boost),
                 GetBlocker = boost => military.GetRecruitBlocker(territory, boost),
@@ -426,7 +427,6 @@ namespace TokyoDominion.UI
             {
                 Title = $"軍事訓練　—　{territory.Name}",
                 Description = "成功すると練度が上がり、兵が強くなります",
-                BoostEffect = $"成功率 +{RouletteBalance.BoostChance * 100.0f:0}%",
                 GetChance = boost => RouletteBalance.BoostedChance(RouletteBalance.TrainingChance, boost),
                 GetCost = boost => military.GetTrainingCost(territory, boost),
                 GetBlocker = boost => military.GetTrainingBlocker(territory, boost),
@@ -477,7 +477,7 @@ namespace TokyoDominion.UI
             InvasionEventRequested?.Invoke(new InvasionEventRequest
             {
                 Title = $"{territory.Name}　→　{target.Name}へ侵攻",
-                Description = "出陣するとイベントが起こり、敵に連合軍が加わることもあります。戦う前に撤退もできます",
+                Description = "出陣するとイベントが起こり、敵に連合軍が加わることも。戦う前に資金の追加や撤退を選べます",
                 Outlook = $"今の勝率 <b>{Percent(before)}</b>\n{DescribeAllies(territory, target)}連合軍が敵に加わる見込み <b>{Percent(coalition)}</b>\n" +
                           EconomyFormat.Colored(prize > 1
                               ? $"勝つと{defender.DisplayName}の{prize}領土をまるごと吸収"
@@ -544,7 +544,7 @@ namespace TokyoDominion.UI
                     $"{MunicipalityLabels.GetTypeLabel(type)}からの出陣: " +
                     $"戦力 −{RouletteBalance.SortieMilitaryRate(type) * 100.0f:0}%・" +
                     $"資金 −{RouletteBalance.SortieFinanceRate(type) * 100.0f:0}%{truce}",
-                BoostEffect = $"戦力 +{RouletteBalance.InvasionBoostStrength * 100.0f:0}%",
+                GetBoostEffect = boost => $"戦力 +{RouletteBalance.InvasionBoostStrength * boost * 100.0f:0}%",
                 GetChance = boost => military.EstimateWinChance(plan, boost),
                 GetCost = boost => military.GetSortieCost(territory, boost),
                 GetBlocker = boost => military.GetInvasionBlocker(territory, target, boost),
