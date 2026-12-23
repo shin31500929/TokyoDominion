@@ -32,6 +32,7 @@ namespace TokyoDominion.UI
         // Kinds of command, deep enough to sit together in the night.
         public static readonly Color Domestic = new Color(0.13f, 0.27f, 0.53f);
         public static readonly Color Economic = new Color(0.55f, 0.33f, 0.10f);
+        public static readonly Color Local = new Color(0.56f, 0.16f, 0.34f);
         public static readonly Color Military = new Color(0.09f, 0.37f, 0.31f);
         public static readonly Color Diplomacy = new Color(0.34f, 0.20f, 0.52f);
         public static readonly Color Neutral = new Color(0.20f, 0.29f, 0.48f);

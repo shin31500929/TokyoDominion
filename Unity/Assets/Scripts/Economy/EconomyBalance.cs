@@ -58,6 +58,9 @@ namespace TokyoDominion.Economy
             return 1.0f + 0.2f * industry / 100.0f;
         }
 
+        /// <summary>
+        /// Tax before the local ability and policy, which <see cref="EconomySystem.GetMonthlyIncome"/> adds.
+        /// </summary>
         public static float MonthlyIncome(MunicipalityState state)
         {
             // The economy is already in the budget (see Revenue), so it is not applied twice.

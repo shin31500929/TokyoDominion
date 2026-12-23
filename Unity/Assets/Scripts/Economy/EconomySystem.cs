@@ -68,6 +68,9 @@ namespace TokyoDominion.Economy
         /// <summary>Troops the player lost to the cost of governing its territories (統治コスト).</summary>
         public int GoverningLosses { get; internal set; }
 
+        /// <summary>Troops the player got back through its local ability.</summary>
+        public int RecoveredTroops { get; internal set; }
+
         /// <summary>Battles and other news of the turn, newest last.</summary>
         public List<string> News { get; } = new List<string>();
 
@@ -184,7 +187,26 @@ namespace TokyoDominion.Economy
         /// </summary>
         public float GetPolicyCost(MunicipalityState target, PolicyDefinition policy, int boost = 0)
         {
-            return RouletteBalance.BoostedCost(EconomyBalance.PolicyCost(policy, target), boost);
+            float cost = EconomyBalance.PolicyCost(policy, target);
+            float discount = LocalBalance.AbilityAmount(GetTreasuryHolder(target), LocalAbilityKind.PolicyCost);
+            if (discount > 0.0f)
+            {
+                cost = Math.Max(0.1f, (float)Math.Round(cost * (1.0f - discount), 1));
+            }
+
+            return RouletteBalance.BoostedCost(cost, boost);
+        }
+
+        /// <summary>The municipality's tax each turn, with what its local ability and policy add.</summary>
+        public float GetMonthlyIncome(MunicipalityState state)
+        {
+            float bonus = state.LocalPolicyTurnsLeft > 0 ? LocalBalance.PolicyTax(state) : 0.0f;
+            if (GetTreasuryHolder(state) == state)
+            {
+                bonus += LocalBalance.AbilityTax(state);
+            }
+
+            return EconomyBalance.MonthlyIncome(state) * (1.0f + bonus);
         }
 
         /// <summary>Whether policies there are the player's to decide: its money goes to their capital.</summary>
@@ -206,6 +228,19 @@ namespace TokyoDominion.Economy
             if (policy == null)
             {
                 return "政策が見つかりません";
+            }
+
+            if (policy.Category == PolicyCategory.Local)
+            {
+                if (target.Specialty?.Policy != policy)
+                {
+                    return "この自治体の政策ではありません";
+                }
+
+                if (target.LocalPolicyTurnsLeft > 0)
+                {
+                    return $"実施中（あと{target.LocalPolicyTurnsLeft}か月）";
+                }
             }
 
             if (PoliciesLeft(policy.Category) <= 0)
@@ -248,7 +283,7 @@ namespace TokyoDominion.Economy
         /// </summary>
         internal PolicyResult CarryOutPolicy(MunicipalityState state, PolicyDefinition policy, int boost)
         {
-            float cost = RouletteBalance.BoostedCost(EconomyBalance.PolicyCost(policy, state), boost);
+            float cost = GetPolicyCost(state, policy, boost);
             MunicipalityState holder = GetTreasuryHolder(state);
             holder.Treasury = (float)Math.Round(holder.Treasury - cost, 1);
 
@@ -268,7 +303,12 @@ namespace TokyoDominion.Economy
             }
 
             int populationBefore = state.Population;
-            state.ExactPopulation *= 1.0 + policy.PopulationRate;
+            state.ExactPopulation *= 1.0 + LocalBalance.PopulationRate(policy, state);
+            if (policy.Category == PolicyCategory.Local)
+            {
+                state.LocalPolicyTurnsLeft = LocalBalance.PolicyTurns;
+            }
+
             state.Revenue = EconomyBalance.Revenue(state);
             return new PolicyResult(policy, roll, cost, state.Population - populationBefore, gains);
         }
@@ -289,7 +329,7 @@ namespace TokyoDominion.Economy
 
             foreach (MunicipalityState state in states)
             {
-                float income = EconomyBalance.MonthlyIncome(state);
+                float income = GetMonthlyIncome(state);
                 MunicipalityState holder = GetTreasuryHolder(state);
                 holder.Treasury = (float)Math.Round(holder.Treasury + income, 1);
                 if (holder == Player)
@@ -299,6 +339,7 @@ namespace TokyoDominion.Economy
 
                 state.ExactPopulation *= 1.0 + EconomyBalance.MonthlyPopulationGrowth(state);
                 DriftTowardBaseline(state);
+                state.LocalPolicyTurnsLeft = Math.Max(0, state.LocalPolicyTurnsLeft - 1);
                 state.Revenue = EconomyBalance.Revenue(state);
             }
 

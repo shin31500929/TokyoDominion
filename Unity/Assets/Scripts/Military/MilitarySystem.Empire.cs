@@ -14,7 +14,7 @@ namespace TokyoDominion.Military
         /// <summary>Troops the faction will lose to the cost of governing when this turn ends.</summary>
         public int GetGoverningLosses(string factionId)
         {
-            float rate = MilitaryBalance.GoverningCost(CountTerritories(factionId));
+            float rate = GetGoverningRate(factionId);
             int total = 0;
             foreach (MunicipalityState territory in GetTerritories(factionId))
             {
@@ -22,6 +22,12 @@ namespace TokyoDominion.Military
             }
 
             return total;
+        }
+
+        private float GetGoverningRate(string factionId)
+        {
+            return MilitaryBalance.GoverningCost(CountTerritories(factionId)) *
+                   (1.0f - GetAbility(factionId, LocalAbilityKind.GoverningCost));
         }
 
         private static int GoverningLosses(MunicipalityState territory, float rate)
@@ -40,7 +46,7 @@ namespace TokyoDominion.Military
                     continue;
                 }
 
-                float rate = MilitaryBalance.GoverningCost(CountTerritories(faction.Id));
+                float rate = GetGoverningRate(faction.Id);
                 foreach (MunicipalityState territory in GetTerritories(faction.Id))
                 {
                     int losses = GoverningLosses(territory, rate);
@@ -50,6 +56,33 @@ namespace TokyoDominion.Military
             }
 
             return playerLosses;
+        }
+
+        /// <summary>
+        /// Brings back troops of the factions whose local ability does so, up to what each territory can keep.
+        /// Returns how many the player got.
+        /// </summary>
+        private int RecoverTroops()
+        {
+            int playerGain = 0;
+            foreach (Faction faction in factions)
+            {
+                float rate = GetAbility(faction.Id, LocalAbilityKind.Recovery);
+                if (rate <= 0.0f)
+                {
+                    continue;
+                }
+
+                foreach (MunicipalityState territory in GetTerritories(faction.Id))
+                {
+                    int room = Math.Max(0, MilitaryBalance.TroopCap(territory) - territory.Troops);
+                    int gain = Math.Min(room, (int)Math.Round(territory.Troops * rate));
+                    territory.Troops += gain;
+                    playerGain += faction.IsPlayer ? gain : 0;
+                }
+            }
+
+            return playerGain;
         }
 
         /// <summary>

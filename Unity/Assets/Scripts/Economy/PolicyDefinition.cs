@@ -6,6 +6,9 @@ namespace TokyoDominion.Economy
     {
         Domestic,
         Economic,
+
+        /// <summary>A policy that only one municipality has; see <see cref="LocalCatalog"/>.</summary>
+        Local,
     }
 
     public enum PolicyStat

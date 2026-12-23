@@ -199,6 +199,12 @@ namespace TokyoDominion.Military
             return 0.6f + 0.8f * military / 100.0f;
         }
 
+        /// <summary>How well a territory's troops fight: its training and a running local policy.</summary>
+        public static float TroopQuality(MunicipalityState territory)
+        {
+            return Quality(territory.Military) * (1.0f + territory.LocalStrengthBonus);
+        }
+
         public static int RecruitAmount(MunicipalityState state)
         {
             int cap = TroopCap(state);
@@ -235,13 +241,13 @@ namespace TokyoDominion.Military
 
         public static float AttackStrength(int troops, MunicipalityState source, bool bySea)
         {
-            return troops * Quality(source.Military) * (bySea ? SeaAttackFactor : 1.0f);
+            return troops * TroopQuality(source) * (bySea ? SeaAttackFactor : 1.0f);
         }
 
         public static float DefenseStrength(MunicipalityState target, bool isCapital)
         {
             // A territory with no troops left still puts up a little resistance.
-            return Math.Max(1, target.Troops) * Quality(target.Military) * DefenseBonus *
+            return Math.Max(1, target.Troops) * TroopQuality(target) * DefenseBonus *
                    (isCapital ? CapitalDefenseFactor : 1.0f);
         }
 

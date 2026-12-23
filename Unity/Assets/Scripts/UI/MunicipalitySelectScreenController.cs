@@ -27,6 +27,7 @@ namespace TokyoDominion.UI
         private StatTableView factTable;
         private StatTableView ratingTable;
         private StatGuideDialogView statGuideDialog;
+        private Text specialtyText;
         private Button startButton;
         private string currentRegion;
         private string selectedMunicipalityId;
@@ -104,13 +105,15 @@ namespace TokyoDominion.UI
                 sourceLines.Add($"能力値: {municipalities.StatsSource}");
             }
 
+            specialtyText = ScreenUIFactory.CreateText(detailPanel.transform, "Specialty", string.Empty,
+                new Vector2(0.0f, -207.0f), new Vector2(620.0f, 66.0f), 22, TextAnchor.MiddleCenter);
             ScreenUIFactory.CreateText(detailPanel.transform, "DataSources", string.Join("\n", sourceLines),
-                new Vector2(0.0f, -225.0f), new Vector2(670.0f, 70.0f), 17, TextAnchor.MiddleCenter);
+                new Vector2(0.0f, -276.0f), new Vector2(670.0f, 62.0f), 17, TextAnchor.MiddleCenter);
 
             startButton = ScreenUIFactory.CreateButton(detailPanel.transform, "この自治体で開始",
-                new Vector2(0.0f, -320.0f), new Vector2(460.0f, 86.0f), StartSelectedGame);
+                new Vector2(0.0f, -354.0f), new Vector2(460.0f, 78.0f), StartSelectedGame);
             ScreenUIFactory.CreateButton(detailPanel.transform, "タイトルへ戻る",
-                new Vector2(0.0f, -425.0f), new Vector2(460.0f, 72.0f), ReturnToTitle);
+                new Vector2(0.0f, -438.0f), new Vector2(460.0f, 66.0f), ReturnToTitle);
             statGuideDialog = StatGuideDialogView.Create(canvas.transform, StatGuide.SelectTopics);
         }
 
@@ -189,6 +192,7 @@ namespace TokyoDominion.UI
                 summaryText.text = "左の一覧か地図から自治体を選んでください";
                 factTable.Hide();
                 ratingTable.Hide();
+                specialtyText.text = string.Empty;
                 return;
             }
 
@@ -205,6 +209,12 @@ namespace TokyoDominion.UI
                 MilitaryBalance.GetDifficultyLabel(troopCap));
             ratingTable.ShowRatings(municipality.Economy, municipality.Industry, municipality.Infrastructure,
                 municipality.Security, municipality.Military, municipality.Diplomacy, municipality.Stability);
+            LocalSpecialty specialty = LocalCatalog.Find(municipality.Id);
+            specialtyText.text = specialty == null
+                ? EconomyFormat.Colored("ご当地の特殊能力はありません", UITheme.SubtleText)
+                : EconomyFormat.Colored($"特殊能力「{specialty.AbilityName}」", UITheme.Notice) + "\n" +
+                  LocalFormat.DescribeAbility(specialty, municipality.Industry) +
+                  $"・税収 +{LocalFormat.Percent(LocalBalance.AbilityTaxBonus * LocalBalance.IndustryScale(municipality.Industry))}";
         }
 
         private void RefreshMunicipalityButtons()

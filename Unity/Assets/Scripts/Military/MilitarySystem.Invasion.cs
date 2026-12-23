@@ -49,7 +49,9 @@ namespace TokyoDominion.Military
                 total += MilitaryBalance.AttackStrength(contingent.Troops, contingent.Territory, bySea);
             }
 
-            return total * (1.0f - RouletteBalance.SortieMilitaryRate(source.Data.Type)) *
+            return total * (1.0f + GetAbility(source.OwnerId, LocalAbilityKind.Strength) +
+                            GetAbility(source.OwnerId, LocalAbilityKind.Attack)) *
+                   (1.0f - RouletteBalance.SortieMilitaryRate(source.Data.Type)) *
                    (1.0f + RouletteBalance.InvasionBoostStrength * RouletteBalance.ClampBoost(boost));
         }
 
@@ -89,7 +91,9 @@ namespace TokyoDominion.Military
                 }
             }
 
-            return total * (IsGuarded(owner) ? owner.GuardFactor : 1.0f);
+            return total * (1.0f + GetAbility(target.OwnerId, LocalAbilityKind.Strength) +
+                            GetAbility(target.OwnerId, LocalAbilityKind.Defense)) *
+                   (IsGuarded(owner) ? owner.GuardFactor : 1.0f);
         }
 
         /// <summary>Defence against a certain attacker, with the help of the defender's allies.</summary>
@@ -115,9 +119,21 @@ namespace TokyoDominion.Military
         {
             return plan != null && economy.TryGetState(plan.SourceId, out MunicipalityState source) &&
                    economy.TryGetState(plan.TargetId, out MunicipalityState target)
-                ? EstimateWinChance(source, target, boost, plan.Event.StrengthChange,
+                ? EstimateWinChance(source, target, boost, GetEventChange(plan),
                     GetCoalitionSupport(plan.CoalitionFactionId))
                 : 0.0f;
+        }
+
+        /// <summary>
+        /// Change of the attack's strength from the event on the way, which the attacker's local ability may
+        /// soften, e.g. -0.05 for −5%.
+        /// </summary>
+        public float GetEventChange(InvasionPlan plan)
+        {
+            float change = plan.Event.StrengthChange;
+            return change < 0.0f && economy.TryGetState(plan.SourceId, out MunicipalityState source)
+                ? change * (1.0f - GetAbility(source.OwnerId, LocalAbilityKind.BadEvents))
+                : change;
         }
 
         private float EstimateWinChance(MunicipalityState source, MunicipalityState target, int boost,
@@ -129,9 +145,18 @@ namespace TokyoDominion.Military
                 return 0.0f;
             }
 
-            return Math.Min(RouletteBalance.MaxChance, MilitaryBalance.WinChance(
+            float chance = Math.Min(RouletteBalance.MaxChance, MilitaryBalance.WinChance(
                 GetAttackStrength(source, link.IsSea, target.OwnerId, boost) * (1.0f + eventChange),
                 GetDefenseStrength(target, source.OwnerId) + coalitionSupport));
+            if (chance <= 0.0f)
+            {
+                // No ability turns a hopeless attack into a gamble.
+                return 0.0f;
+            }
+
+            return Math.Max(0.0f, Math.Min(RouletteBalance.MaxChance,
+                chance + GetAbility(source.OwnerId, LocalAbilityKind.WinChance) -
+                GetAbility(target.OwnerId, LocalAbilityKind.WinChance)));
         }
 
         /// <summary>
@@ -409,7 +434,8 @@ namespace TokyoDominion.Military
             List<Contingent> defenders = GetDefenders(target);
 
             float coalitionSupport = GetCoalitionSupport(plan.CoalitionFactionId);
-            float eventFactor = 1.0f + plan.Event.StrengthChange;
+            float eventChange = GetEventChange(plan);
+            float eventFactor = 1.0f + eventChange;
             float ownAttack = GetSortieStrength(source, link.IsSea, boost) * eventFactor;
             float attackSupport = GetAttackSupport(attacker.Id, defender.Id, link.IsSea) * eventFactor;
             float attackStrength = ownAttack + attackSupport;
@@ -443,6 +469,7 @@ namespace TokyoDominion.Military
                 DefenseAllyIds = GetAllyIds(defender.Id, attacker.Id),
                 AllySupport = defenseStrength - ownDefense - coalitionSupport,
                 Event = plan.Event,
+                EventChange = eventChange,
                 CoalitionFactionId = plan.CoalitionFactionId,
                 CoalitionSupport = coalitionSupport,
                 Roll = roll,
@@ -458,7 +485,8 @@ namespace TokyoDominion.Military
             }
             else
             {
-                result.AttackerLosses = TakeLosses(attackers, MilitaryBalance.BeatenAttackerLossRate);
+                result.AttackerLosses = TakeLosses(attackers,
+                    MilitaryBalance.BeatenAttackerLossRate * GetDefeatFactor(attacker.Id));
                 result.DefenderLosses = TakeLosses(defenders, MilitaryBalance.WinnerLossRate * ratio);
             }
 
@@ -485,6 +513,12 @@ namespace TokyoDominion.Military
 
             turnEndBattles.Add(result);
             return result;
+        }
+
+        /// <summary>What the faction's local ability leaves of its losses from a failed invasion.</summary>
+        private float GetDefeatFactor(string attackerId)
+        {
+            return 1.0f - GetAbility(attackerId, LocalAbilityKind.DefeatLosses);
         }
 
         private List<string> GetAllyIds(string factionId, string enemyId)
@@ -552,7 +586,7 @@ namespace TokyoDominion.Military
                 army.Add(new Contingent(territory, territory.Troops));
             }
 
-            result.CounterLosses = TakeLosses(army, MilitaryBalance.CounterLossRate);
+            result.CounterLosses = TakeLosses(army, MilitaryBalance.CounterLossRate * GetDefeatFactor(attacker.Id));
             if (attacker.CapitalId == source.Id)
             {
                 return;

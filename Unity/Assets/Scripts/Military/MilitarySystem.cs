@@ -164,11 +164,19 @@ namespace TokyoDominion.Military
             {
                 if (state.OwnerId == factionId)
                 {
-                    total += state.Troops * MilitaryBalance.Quality(state.Military);
+                    total += state.Troops * MilitaryBalance.TroopQuality(state);
                 }
             }
 
-            return total;
+            return total * (1.0f + GetAbility(factionId, LocalAbilityKind.Strength));
+        }
+
+        /// <summary>
+        /// The size of the local ability (特殊能力) of the faction's capital if it is of this kind, or else 0.
+        /// </summary>
+        public float GetAbility(string factionId, LocalAbilityKind kind)
+        {
+            return LocalBalance.AbilityAmount(GetCapital(factionId), kind);
         }
 
         public long GetTotalPopulation(string factionId)
@@ -211,8 +219,10 @@ namespace TokyoDominion.Military
         /// <summary>Cost (億円) of the next 部隊編成 in a territory, with extra money.</summary>
         public float GetRecruitCost(MunicipalityState territory, int boost = 0)
         {
-            return RouletteBalance.BoostedCost(MilitaryBalance.RecruitCost(MilitaryBalance.RecruitAmount(territory),
-                GetBudgetPerTroop(territory.OwnerId)), boost);
+            float budgetPerTroop = GetBudgetPerTroop(territory.OwnerId) *
+                                   (1.0f - GetAbility(territory.OwnerId, LocalAbilityKind.RecruitCost));
+            return RouletteBalance.BoostedCost(
+                MilitaryBalance.RecruitCost(MilitaryBalance.RecruitAmount(territory), budgetPerTroop), boost);
         }
 
         /// <summary>Cost (億円) of 軍事訓練 in a territory, with extra money.</summary>
@@ -566,6 +576,7 @@ namespace TokyoDominion.Military
             TurnReport report = economy.ProcessTurnEnd(newTurn, reportBase);
             report.Upkeep = PayUpkeep();
             report.GoverningLosses = PayGoverningCosts();
+            report.RecoveredTroops = RecoverTroops();
 
             report.News.AddRange(turnNews);
 

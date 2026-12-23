@@ -21,11 +21,11 @@ namespace TokyoDominion.Save
     [Serializable]
     public sealed class SaveGameData
     {
-        public const int CurrentVersion = 5;
+        public const int CurrentVersion = 6;
 
         /// <summary>
         /// The oldest version that still loads. Version 2 had no diplomacy, version 3 no assists,
-        /// version 4 no invasions waiting between the event and the battle.
+        /// version 4 no invasions waiting between the event and the battle, version 5 no local policies.
         /// </summary>
         public const int OldestVersion = 2;
 
@@ -80,6 +80,9 @@ namespace TokyoDominion.Save
         public float stability;
         public string ownerId;
         public int troops;
+
+        /// <summary>Months the local policy still works for. Zero in saves from before version 6.</summary>
+        public int localPolicyTurnsLeft;
     }
 
     [Serializable]
@@ -222,6 +225,7 @@ namespace TokyoDominion.Save
                     stability = state.Stability,
                     ownerId = state.OwnerId,
                     troops = state.Troops,
+                    localPolicyTurnsLeft = state.LocalPolicyTurnsLeft,
                 });
             }
 
@@ -357,6 +361,9 @@ namespace TokyoDominion.Save
                 state.Diplomacy = MunicipalityState.Clamp(saved.diplomacy);
                 state.Stability = MunicipalityState.Clamp(saved.stability);
                 state.Troops = Math.Max(0, saved.troops);
+                state.LocalPolicyTurnsLeft = state.Specialty == null
+                    ? 0
+                    : Math.Max(0, Math.Min(LocalBalance.PolicyTurns, saved.localPolicyTurnsLeft));
                 if (military.TryGetFaction(saved.ownerId, out _))
                 {
                     state.OwnerId = saved.ownerId;

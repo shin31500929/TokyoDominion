@@ -53,6 +53,9 @@ namespace TokyoDominion.Military
         /// <summary>What happened on the way to the battle.</summary>
         public BattleEventDefinition Event { get; internal set; }
 
+        /// <summary>What the event did to the attack's strength, after the attacker's local ability.</summary>
+        public float EventChange { get; internal set; }
+
         /// <summary>The neighbour that joined the defender (連合軍), or null, and the strength it brought.</summary>
         public string CoalitionFactionId { get; internal set; }
         public float CoalitionSupport { get; internal set; }

@@ -86,7 +86,7 @@ namespace TokyoDominion.UI
                 case StatTopic.Troops: return "自治体にいる兵の数です。画面上部の数字は勢力全体の合計です。";
                 case StatTopic.Budget: return "自治体の1年間の予算です。手持ちのお金ではなく、財政の大きさを表します。";
                 case StatTopic.Economy: return "地域の稼ぐ力です。お金と人口の両方に効きます。";
-                case StatTopic.Industry: return "企業や工場の集まり具合です。お金に効きます。";
+                case StatTopic.Industry: return "企業や工場の集まり具合です。お金と、ご当地の能力・政策に効きます。";
                 case StatTopic.Infrastructure: return "道路や駅、公共施設の充実度です。";
                 case StatTopic.Security: return "犯罪の少なさ、暮らしの安全さです。";
                 case StatTopic.Training: return "兵の強さです。同じ人数でも、練度が高いほど強く戦えます。";
@@ -132,7 +132,7 @@ namespace TokyoDominion.UI
                 case StatTopic.Budget:
                     return new List<string>
                     {
-                        $"毎ターン、予算の約{Percent(EconomyBalance.MonthlyIncomeRate)}が税収として資金に入る（安定と産業で増減）",
+                        $"毎ターン、予算の約{Percent(EconomyBalance.MonthlyIncomeRate)}が税収として資金に入る（安定、産業、ご当地の能力・政策で増減）",
                         "政策や軍事の費用も予算に合わせて高くなる",
                     };
                 case StatTopic.Economy:
@@ -149,6 +149,8 @@ namespace TokyoDominion.UI
                         $"50で{EconomyBalance.IndustryFactor(50.0f):0.0}倍、" +
                         $"100で{EconomyBalance.IndustryFactor(100.0f):0.0}倍）",
                         "予算は変わらないので、政策や軍事の費用は高くならない",
+                        $"ご当地の特殊能力と政策の効果が大きくなる（0で{LocalBalance.IndustryScale(0.0f):0.0}倍、" +
+                        $"50で{LocalBalance.IndustryScale(50.0f):0.0}倍、100で{LocalBalance.IndustryScale(100.0f):0.0}倍）",
                     };
                 case StatTopic.Infrastructure:
                     return new List<string> { LivingEffect(EconomyBalance.LivingInfrastructureWeight) };
@@ -201,6 +203,7 @@ namespace TokyoDominion.UI
                         $"治安{Percent(EconomyBalance.LivingSecurityWeight)}の割合で決まる",
                         DescribePolicies(policy => policy.PopulationRate,
                             amount => $"+{amount * 100.0f:0.0}%") + "で増える",
+                        "「ご当地」の政策が成功すると、移住者が増える",
                     };
                 case StatTopic.Treasury:
                     return new List<string>
