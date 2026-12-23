@@ -215,27 +215,11 @@ namespace TokyoDominion.UI
 
         private GameObject BuildNoSpecialtyCard(Vector2 areaSize)
         {
-            var names = new List<string>();
-            foreach (LocalSpecialty specialty in LocalCatalog.All)
-            {
-                if (economy.TryGetState(specialty.MunicipalityId, out MunicipalityState state))
-                {
-                    names.Add(economy.IsPlayerTerritory(state)
-                        ? EconomyFormat.Colored(state.Name, EconomyFormat.GainColor)
-                        : state.Name);
-                }
-            }
-
-            var cardSize = new Vector2(areaSize.x, 270.0f);
+            var cardSize = new Vector2(areaSize.x, 120.0f);
             Image card = ScreenUIFactory.CreateCard(cardArea, "NoSpecialtyCard",
                 new Vector2(0.0f, (areaSize.y - cardSize.y) * 0.5f), cardSize, CardColor);
-            float innerWidth = cardSize.x - 48.0f;
             ScreenUIFactory.CreateText(card.transform, "Name", $"{target.Name}には、特殊能力とご当地政策がありません",
-                new Vector2(0.0f, 92.0f), new Vector2(innerWidth, 44.0f), 28, TextAnchor.MiddleLeft, true);
-            ScreenUIFactory.CreateText(card.transform, "Names",
-                "能力と政策がある自治体（緑は自勢力の領土）\n" + string.Join("、", names) +
-                "\n\n領土にした自治体のご当地政策は実行できます。特殊能力は、首都のものだけが働きます。",
-                new Vector2(0.0f, -30.0f), new Vector2(innerWidth, 180.0f), 22, TextAnchor.UpperLeft);
+                Vector2.zero, new Vector2(cardSize.x - 48.0f, 44.0f), 28, TextAnchor.MiddleLeft, true);
             return card.gameObject;
         }
 
