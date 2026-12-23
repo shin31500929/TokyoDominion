@@ -73,17 +73,39 @@ namespace TokyoDominion.Military
             return CountTroops(GetAttackers(source));
         }
 
-        /// <summary>Troops that would defend a territory: its own and the help from the faction's others.</summary>
-        public int GetDefendingTroops(MunicipalityState target)
+        /// <summary>
+        /// Troops that would defend a territory against a certain attacker: its own and the help from
+        /// the faction's others.
+        /// </summary>
+        public int GetDefendingTroops(MunicipalityState target, string attackerId)
         {
-            return CountTroops(GetDefenders(target));
+            return CountTroops(GetDefenders(target, attackerId));
         }
 
-        public float GetDefenseStrength(MunicipalityState target)
+        /// <summary>True when the player started as a town or village, which has 地の利 and 奇襲.</summary>
+        public bool PlayerIsTownOrVillage => GetCapital(PlayerFaction.Id)?.Data.IsTownOrVillage == true;
+
+        /// <summary>True when 地の利 strengthens the defence of a territory.</summary>
+        public bool HasHomeGround(MunicipalityState territory)
+        {
+            return territory != null && territory.OwnerId == PlayerFaction.Id && territory.Data.IsTownOrVillage &&
+                   PlayerIsTownOrVillage;
+        }
+
+        /// <summary>True when an attack is a 奇襲, which keeps the defender's other territories from helping.</summary>
+        public bool IsSurpriseAttack(string attackerId, string defenderId)
+        {
+            return attackerId == PlayerFaction.Id && PlayerIsTownOrVillage && CountTerritories(defenderId) > 1 &&
+                   GetStrength(defenderId) >= GetStrength(attackerId) * MilitaryBalance.SurpriseStrengthRatio;
+        }
+
+        /// <summary>Defence against a certain attacker, without the defender's allies.</summary>
+        private float GetOwnDefense(MunicipalityState target, string attackerId)
         {
             Faction owner = GetOwner(target);
-            float total = MilitaryBalance.DefenseStrength(target, IsCapital(target));
-            foreach (Contingent contingent in GetDefenders(target))
+            float total = MilitaryBalance.DefenseStrength(target, IsCapital(target)) *
+                          (HasHomeGround(target) ? MilitaryBalance.HomeGroundFactor : 1.0f);
+            foreach (Contingent contingent in GetDefenders(target, attackerId))
             {
                 if (contingent.Territory != target)
                 {
@@ -99,7 +121,7 @@ namespace TokyoDominion.Military
         /// <summary>Defence against a certain attacker, with the help of the defender's allies.</summary>
         public float GetDefenseStrength(MunicipalityState target, string attackerId)
         {
-            return GetDefenseStrength(target) + Diplomacy.GetAllySupport(target.OwnerId, attackerId);
+            return GetOwnDefense(target, attackerId) + Diplomacy.GetAllySupport(target.OwnerId, attackerId);
         }
 
         /// <summary>
@@ -179,9 +201,14 @@ namespace TokyoDominion.Military
             return result;
         }
 
-        private List<Contingent> GetDefenders(MunicipalityState target)
+        private List<Contingent> GetDefenders(MunicipalityState target, string attackerId)
         {
             var result = new List<Contingent> { new Contingent(target, target.Troops) };
+            if (IsSurpriseAttack(attackerId, target.OwnerId))
+            {
+                return result;
+            }
+
             foreach (MunicipalityState territory in economy.AllStates)
             {
                 if (territory.OwnerId == target.OwnerId && territory != target)
@@ -431,7 +458,7 @@ namespace TokyoDominion.Military
             Faction attacker = GetOwner(source);
             Faction defender = GetOwner(target);
             List<Contingent> attackers = GetAttackers(source);
-            List<Contingent> defenders = GetDefenders(target);
+            List<Contingent> defenders = GetDefenders(target, attacker.Id);
 
             float coalitionSupport = GetCoalitionSupport(plan.CoalitionFactionId);
             float eventChange = GetEventChange(plan);
@@ -439,7 +466,7 @@ namespace TokyoDominion.Military
             float ownAttack = GetSortieStrength(source, link.IsSea, boost) * eventFactor;
             float attackSupport = GetAttackSupport(attacker.Id, defender.Id, link.IsSea) * eventFactor;
             float attackStrength = ownAttack + attackSupport;
-            float ownDefense = GetDefenseStrength(target);
+            float ownDefense = GetOwnDefense(target, attacker.Id);
             float defenseStrength = GetDefenseStrength(target, attacker.Id) + coalitionSupport;
             float advantage = attackStrength / Math.Max(0.0001f, defenseStrength);
             RouletteRoll roll = RouletteRoll.Spin(random, EstimateWinChance(plan, boost));
@@ -468,6 +495,8 @@ namespace TokyoDominion.Military
                 AttackAllyIds = GetAllyIds(attacker.Id, defender.Id),
                 DefenseAllyIds = GetAllyIds(defender.Id, attacker.Id),
                 AllySupport = defenseStrength - ownDefense - coalitionSupport,
+                IsSurprise = IsSurpriseAttack(attacker.Id, defender.Id),
+                OnHomeGround = HasHomeGround(target),
                 Event = plan.Event,
                 EventChange = eventChange,
                 CoalitionFactionId = plan.CoalitionFactionId,

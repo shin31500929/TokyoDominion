@@ -147,7 +147,10 @@ namespace TokyoDominion.UI
             string capitalMark = military.IsCapital(territory) ? "（首都）" : string.Empty;
             baseText.text =
                 $"拠点　<b>{territory.Name}{capitalMark}</b>　　兵力 {territory.Troops:N0} / " +
-                $"{MilitaryBalance.TroopCap(territory):N0}人　　練度 {territory.Military:0}";
+                $"{MilitaryBalance.TroopCap(territory):N0}人　　練度 {territory.Military:0}" +
+                (military.HasHomeGround(territory)
+                    ? "　　" + EconomyFormat.Colored($"地の利 防御{MilitaryBalance.HomeGroundFactor:0}倍", UITheme.Notice)
+                    : string.Empty);
 
             RefreshActionCards(territory);
             RebuildRows(territory);
@@ -320,7 +323,10 @@ namespace TokyoDominion.UI
                     : chance >= 0.3f ? UITheme.Warning : EconomyFormat.LossColor;
                 string support = military.Diplomacy.GetAllySupport(neighbor.OwnerId, territory.OwnerId) > 0.0f ? AllyMark : string.Empty;
                 string help = military.Diplomacy.GetAllySupport(territory.OwnerId, neighbor.OwnerId) > 0.0f ? AllyMark : string.Empty;
-                info = $"守備 {military.GetDefendingTroops(neighbor):N0}人{support}　" +
+                string surprise = military.IsSurpriseAttack(territory.OwnerId, neighbor.OwnerId)
+                    ? EconomyFormat.Colored("奇襲 ", UITheme.Notice)
+                    : string.Empty;
+                info = $"{surprise}守備 {military.GetDefendingTroops(neighbor, territory.OwnerId):N0}人{support}　" +
                        $"出撃 {military.GetAttackingTroops(territory):N0}人{help}　" +
                        $"勝率 {EconomyFormat.Colored($"{chance * 100.0f:0}%", chanceColor)}";
                 blocker = military.GetInvasionBlocker(territory, neighbor);
@@ -474,11 +480,14 @@ namespace TokyoDominion.UI
             float before = military.EstimateWinChance(territory, target);
             float coalition = military.GetCoalitionChance(territory.OwnerId, defender.Id);
             int prize = military.CountTerritories(defender.Id);
+            string surprise = military.IsSurpriseAttack(territory.OwnerId, defender.Id)
+                ? EconomyFormat.Colored("奇襲！　敵は他の領土から援軍を呼べない", EconomyFormat.GainColor) + "\n"
+                : string.Empty;
             InvasionEventRequested?.Invoke(new InvasionEventRequest
             {
                 Title = $"{territory.Name}　→　{target.Name}へ侵攻",
                 Description = "出陣するとイベントが起こり、敵に連合軍が加わることも。戦う前に資金の追加や撤退を選べます",
-                Outlook = $"今の勝率 <b>{Percent(before)}</b>\n{DescribeAllies(territory, target)}連合軍が敵に加わる見込み <b>{Percent(coalition)}</b>\n" +
+                Outlook = $"今の勝率 <b>{Percent(before)}</b>\n{surprise}{DescribeAllies(territory, target)}連合軍が敵に加わる見込み <b>{Percent(coalition)}</b>\n" +
                           EconomyFormat.Colored(prize > 1
                               ? $"勝つと{defender.DisplayName}の{prize}領土をまるごと吸収"
                               : $"勝つと{target.Name}を獲得", UITheme.Notice),
@@ -540,7 +549,7 @@ namespace TokyoDominion.UI
             {
                 Title = $"{territory.Name}　→　{target.Name}へ侵攻",
                 Description =
-                    $"出撃 {military.GetAttackingTroops(territory):N0}人　守備 {military.GetDefendingTroops(target):N0}人　　" +
+                    $"出撃 {military.GetAttackingTroops(territory):N0}人　守備 {military.GetDefendingTroops(target, territory.OwnerId):N0}人　　" +
                     $"{MunicipalityLabels.GetTypeLabel(type)}からの出陣: " +
                     $"戦力 −{RouletteBalance.SortieMilitaryRate(type) * 100.0f:0}%・" +
                     $"資金 −{RouletteBalance.SortieFinanceRate(type) * 100.0f:0}%{truce}",

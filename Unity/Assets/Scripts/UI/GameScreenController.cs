@@ -933,8 +933,8 @@ namespace TokyoDominion.UI
         }
 
         /// <summary>
-        /// The truce or guard that the municipality's ruler got from a special assist, with the time
-        /// left, as a line of the detail text (empty for none).
+        /// 地の利, and the truce or guard that the municipality's ruler got from a special assist with the
+        /// time left, as a line of the detail text (empty for none).
         /// </summary>
         private static string DescribeAssist(MilitarySystem military, MunicipalityState state)
         {
@@ -946,6 +946,11 @@ namespace TokyoDominion.UI
 
             int turn = military.Diplomacy.CurrentTurn;
             var effects = new List<string>();
+            if (military.HasHomeGround(state))
+            {
+                effects.Add($"地の利 防御{MilitaryBalance.HomeGroundFactor:0}倍");
+            }
+
             if (military.IsUnderTruce(owner))
             {
                 effects.Add($"停戦（あと{owner.TruceUntilTurn - turn}か月）");

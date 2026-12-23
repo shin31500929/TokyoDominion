@@ -46,6 +46,18 @@ namespace TokyoDominion.Military
         /// <summary>A faction's capital is defended harder still: its government and reserves are there.</summary>
         public const float CapitalDefenseFactor = 1.2f;
 
+        // ----- A player who started as a town or village (町村). The other factions do not get these: with
+        // them the wards and cities that a player may start as would hardly survive. -----
+
+        /// <summary>地の利: mountains and islands. Its towns and villages defend this many times as well.</summary>
+        public const float HomeGroundFactor = 2.0f;
+
+        /// <summary>
+        /// 奇襲: an enemy at least this many times stronger is caught by surprise, so its other
+        /// territories send no help.
+        /// </summary>
+        public const float SurpriseStrengthRatio = 1.2f;
+
         /// <summary>Landing from the sea is harder than crossing a land border.</summary>
         public const float SeaAttackFactor = 0.75f;
 

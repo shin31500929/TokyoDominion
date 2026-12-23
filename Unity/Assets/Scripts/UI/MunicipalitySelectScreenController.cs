@@ -198,7 +198,10 @@ namespace TokyoDominion.UI
 
             nameText.text = municipality.Name;
             summaryText.text =
-                $"{MunicipalityLabels.GetRegionLabel(municipality.Region)} / {MunicipalityLabels.GetTypeLabel(municipality.Type)}";
+                $"{MunicipalityLabels.GetRegionLabel(municipality.Region)} / {MunicipalityLabels.GetTypeLabel(municipality.Type)}" +
+                (municipality.IsTownOrVillage
+                    ? "　" + EconomyFormat.Colored("「地の利」と「奇襲」が使える", UITheme.Notice)
+                    : string.Empty);
 
             int troopCap = MilitaryBalance.TroopCap(municipality.WorkingAgePopulation);
             factTable.ShowFacts(

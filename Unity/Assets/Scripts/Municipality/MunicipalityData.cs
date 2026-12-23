@@ -35,6 +35,7 @@ namespace TokyoDominion.Municipality
         public string Code => code;
         public string Name => name;
         public string Type => type;
+        public bool IsTownOrVillage => type == TypeTown || type == TypeVillage;
         public string Region => region;
         public int Population => population;
         public float Economy => economy;
