@@ -124,6 +124,8 @@ namespace TokyoDominion.UI
                         $"侵攻では、その自治体の兵の{Percent(MilitaryBalance.AttackShare)}と、他の領土の兵の" +
                         $"{Percent(MilitaryBalance.SupportShare)}が出撃する。守るときも他の領土から" +
                         $"{Percent(MilitaryBalance.SupportShare)}が駆けつける",
+                        "同盟相手が敵に隣接していれば、攻めるときも守るときも同盟相手の戦闘力の" +
+                        $"{Percent(DiplomacyBalance.AllySupportShare)}が加わる",
                         "勢力の戦力が大きいほど、同盟や不可侵条約の提案を受け入れてもらいやすい",
                         "多いほど毎ターンの維持費が増える",
                     };

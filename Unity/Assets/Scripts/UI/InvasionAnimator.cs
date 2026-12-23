@@ -45,6 +45,8 @@ namespace TokyoDominion.UI
             public string SourceName;
             public string TargetName;
             public Faction Coalition;
+            public string AttackAllies;
+            public string DefenseAllies;
 
             /// <summary>More happens after the battle: a counterattack that succeeds, or the attacker's fall.</summary>
             public bool HasAftermath;
@@ -103,6 +105,7 @@ namespace TokyoDominion.UI
         private const float BannerHeight = BattleScoreboard.Height;
         private const float CaptionWidth = 700.0f;
         private const float CaptionHeight = 62.0f;
+        private const int CaptionLineLength = 25;
 
         /// <summary>From the bottom of the whole map, so that it lies above the islands.</summary>
         private const float CaptionBottom = 262.0f;
@@ -306,6 +309,8 @@ namespace TokyoDominion.UI
                     SourceName = source.Name,
                     TargetName = target.Name,
                     Coalition = military.TryGetFaction(battle.CoalitionFactionId, out Faction coalition) ? coalition : null,
+                    AttackAllies = JoinNames(battle.AttackAllyIds),
+                    DefenseAllies = JoinNames(battle.DefenseAllyIds),
                     HasAftermath = battle.Collapse != null || battle.CounterRoll?.Success == true,
                     Featured = attacker.IsPlayer || defender.IsPlayer,
                     Seed = clips.Count * 100 + attacker.Index,
@@ -963,14 +968,46 @@ namespace TokyoDominion.UI
             stamp.gameObject.SetActive(true);
         }
 
-        /// <summary>The event on the way and the coalition, or an empty text when there were neither.</summary>
+        private string JoinNames(IReadOnlyList<string> factionIds)
+        {
+            var names = new List<string>();
+            foreach (string id in factionIds)
+            {
+                if (military.TryGetFaction(id, out Faction faction))
+                {
+                    names.Add(faction.Name);
+                }
+            }
+
+            return string.Join("・", names);
+        }
+
+        /// <summary>The event on the way and who came to help, or an empty text when there was neither.</summary>
         private static string DescribeConditions(Clip clip)
         {
             float change = clip.Battle.Event.StrengthChange;
-            string text = change == 0.0f ? string.Empty
+            string attack = change == 0.0f ? string.Empty
                 : $"{clip.Battle.Event.Name}で攻撃側{(change > 0.0f ? "+" : "−")}{Mathf.Abs(change) * 100.0f:0}%！";
-            return clip.Coalition == null ? text
-                : (text.Length > 0 ? text + "　" : string.Empty) + $"{clip.Coalition.DisplayName}が守備側に参戦！";
+            if (clip.AttackAllies.Length > 0)
+            {
+                attack += (attack.Length > 0 ? "　" : string.Empty) + $"{clip.AttackAllies}が攻撃側に加勢！";
+            }
+
+            string defense = clip.DefenseAllies;
+            if (clip.Coalition != null)
+            {
+                defense += (defense.Length > 0 ? "・" : string.Empty) + clip.Coalition.Name;
+            }
+
+            if (defense.Length > 0)
+            {
+                defense += "が守備側に加勢！";
+            }
+
+            // Everything on one line where it fits, or else smaller, with a line for each side.
+            string line = attack.Length > 0 && defense.Length > 0 ? $"{attack}　{defense}" : attack + defense;
+            return line.Length <= CaptionLineLength ? line
+                : $"<size=20>{(attack.Length > 0 && defense.Length > 0 ? $"{attack}\n{defense}" : line)}</size>";
         }
 
         private static string DescribeOutcome(Clip clip, bool playerWon)

@@ -123,8 +123,8 @@ namespace TokyoDominion.UI
                 $"不可侵条約 <b>{diplomacy.GetPartners(player.Id, PactKind.NonAggression).Count}</b>/" +
                 $"{DiplomacyBalance.MaxNonAggressionPacts}　　" +
                 $"このターンの提案 残り <b>{diplomacy.ProposalsLeft}</b>回\n" +
-                "<size=20>どちらも互いに侵攻できなくなります。同盟は期限がなく、隣接する同盟軍が守備に加勢します。" +
-                $"不可侵条約は{DiplomacyBalance.NonAggressionTurns}か月。破棄すると信用が下がります。</size>";
+                "<size=20>どちらも互いに侵攻できなくなります。同盟は期限がなく、敵に隣接する同盟相手が" +
+                $"戦闘力の{DiplomacyBalance.AllySupportShare * 100.0f:0}%を貸し合います。不可侵条約は{DiplomacyBalance.NonAggressionTurns}か月。破棄すると信用が下がります。</size>";
 
             RefreshCard(selected);
             RebuildRows(factions);
@@ -245,7 +245,9 @@ namespace TokyoDominion.UI
             string label = DiplomacySystem.GetPactLabel(pact);
             if (current == PactKind.Alliance)
             {
-                return pact == PactKind.Alliance ? "同盟を結んでいます" : string.Empty;
+                return pact == PactKind.Alliance
+                    ? $"同盟を結んでいます\n<size=18>{DescribeSupport(partner)}</size>"
+                    : string.Empty;
             }
 
             AcceptanceEstimate estimate = diplomacy.EstimateAcceptance(military.PlayerFaction.Id, partner.Id, pact);
@@ -262,7 +264,19 @@ namespace TokyoDominion.UI
                         factor.Points > 0.0f ? EconomyFormat.GainColor : EconomyFormat.LossColor));
             }
 
+            if (pact == PactKind.Alliance)
+            {
+                builder.Append('\n').Append(DescribeSupport(partner));
+            }
+
             return builder.Append("</size>").ToString();
+        }
+
+        /// <summary>What the alliance is worth in battle, for both sides.</summary>
+        private string DescribeSupport(Faction partner)
+        {
+            return "敵に隣接していれば合戦で戦闘力 " + EconomyFormat.Colored(
+                $"+{diplomacy.GetAllyContribution(partner.Id):N0}", EconomyFormat.GainColor);
         }
 
         private static string ColoredChance(float chance)
@@ -412,7 +426,8 @@ namespace TokyoDominion.UI
                 return;
             }
 
-            ShowResult($"{SelectedName()}と{DiplomacySystem.GetPactLabel(offer.Pact)}を結びました", EconomyFormat.GainColor);
+            ShowResult($"{SelectedName()}と{DiplomacySystem.GetPactLabel(offer.Pact)}を結びました" +
+                       (offer.Pact == PactKind.Alliance ? DescribeGain(offer.FromId) : string.Empty), EconomyFormat.GainColor);
             AfterAction();
         }
 
@@ -455,9 +470,10 @@ namespace TokyoDominion.UI
                     }
 
                     string answer = roll.Success
-                        ? $"{SelectedName()}が{label}の提案を受け入れました"
+                        ? $"{SelectedName()}が{label}の提案を受け入れました" +
+                          (pact == PactKind.Alliance ? DescribeGain(targetId) : string.Empty)
                         : $"{SelectedName()}に{label}の提案を断られました";
-                    outcome = new RouletteOutcome(roll, roll.Success ? "成功！" : "失敗…", answer);
+                    outcome = new RouletteOutcome(roll, roll.Success ? $"{label}成立！" : "お断り…", answer);
                     return outcome;
                 },
                 Finished = () =>
@@ -467,6 +483,11 @@ namespace TokyoDominion.UI
                     AfterAction();
                 },
             });
+        }
+
+        private string DescribeGain(string allyId)
+        {
+            return $"\n合戦で戦闘力 +{diplomacy.GetAllyContribution(allyId):N0} の加勢";
         }
 
         /// <summary>Breaking a pact cannot be taken back, so the button asks once more.</summary>
@@ -498,7 +519,8 @@ namespace TokyoDominion.UI
 
         private void ShowResult(string text, Color color)
         {
-            resultText.text = EconomyFormat.Colored(text, color);
+            // The roulette shows the same text on several lines.
+            resultText.text = EconomyFormat.Colored(text.Replace('\n', '　'), color);
         }
 
         private void AfterAction()

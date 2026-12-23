@@ -159,30 +159,36 @@ namespace TokyoDominion.Diplomacy
         }
 
         /// <summary>
-        /// Strength that the defender's allies in neighbouring territories add against this attacker.
-        /// An ally that also has a pact with the attacker stays out of the fight.
+        /// Strength that a faction's allies lend it in a battle against this enemy, whether it attacks or
+        /// defends. The allies have no losses.
         /// </summary>
-        public float GetAllySupport(MunicipalityState target, string attackerId)
+        public float GetAllySupport(string factionId, string enemyId)
         {
             float support = 0.0f;
-            if (military.Adjacency == null)
+            foreach (Faction ally in GetSupportingAllies(factionId, enemyId))
             {
-                return support;
-            }
-
-            foreach (AdjacencyLink link in military.Adjacency.GetLinks(target.Id))
-            {
-                if (economy.TryGetState(link.GetOther(target.Id), out MunicipalityState neighbor) &&
-                    neighbor.OwnerId != attackerId &&
-                    GetPact(neighbor.OwnerId, target.OwnerId) == PactKind.Alliance &&
-                    !HasPact(neighbor.OwnerId, attackerId))
-                {
-                    support += MilitaryBalance.AttackStrength(neighbor.Troops, neighbor, link.IsSea) *
-                               DiplomacyBalance.AllySupportShare;
-                }
+                support += GetAllyContribution(ally.Id);
             }
 
             return support;
+        }
+
+        /// <summary>Strength that one ally lends.</summary>
+        public float GetAllyContribution(string allyId)
+        {
+            return military.GetStrength(allyId) * DiplomacyBalance.AllySupportShare;
+        }
+
+        /// <summary>
+        /// The allies that fight for a faction against this enemy: those that border it. One that also has
+        /// a pact with the enemy stays out, so nobody ever fights on both sides.
+        /// </summary>
+        public List<Faction> GetSupportingAllies(string factionId, string enemyId)
+        {
+            List<Faction> allies = GetPartners(factionId, PactKind.Alliance);
+            allies.RemoveAll(ally => ally.Id == enemyId || HasPact(ally.Id, enemyId) ||
+                                     !AreBordering(ally.Id, enemyId));
+            return allies;
         }
 
         // ----- Proposing -----

@@ -154,11 +154,11 @@ namespace TokyoDominion.Military
         {
             foreach (MunicipalityState territory in frontier)
             {
-                float defense = military.GetDefenseStrength(territory);
                 foreach (AdjacencyLink link in military.GetEnemyLinks(territory))
                 {
                     if (economy.TryGetState(link.GetOther(territory.Id), out MunicipalityState enemy) &&
-                        military.GetSortieStrength(enemy, link.IsSea) > defense * 0.8f)
+                        military.GetAttackStrength(enemy, link.IsSea, territory.OwnerId) >
+                        military.GetDefenseStrength(territory, enemy.OwnerId) * 0.8f)
                     {
                         return true;
                     }
@@ -278,6 +278,8 @@ namespace TokyoDominion.Military
                         continue;
                     }
 
+                    // Its own strength has to be enough: counting on allies would let the strong
+                    // swallow the weak much faster.
                     float ratio = military.GetSortieStrength(source, link.IsSea) /
                                   military.GetDefenseStrength(target, source.OwnerId);
                     float score = Math.Min(ratio, MilitaryBalance.AiSafeAdvantage) * GetPrize(target.OwnerId);
