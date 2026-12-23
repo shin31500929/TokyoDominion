@@ -247,7 +247,7 @@ namespace TokyoDominion.UI
             {
                 return pact == PactKind.Alliance
                     ? $"同盟を結んでいます\n<size=18>{DescribeSupport(partner)}</size>"
-                    : string.Empty;
+                    : DescribeUnion(partner);
             }
 
             AcceptanceEstimate estimate = diplomacy.EstimateAcceptance(military.PlayerFaction.Id, partner.Id, pact);
@@ -271,6 +271,14 @@ namespace TokyoDominion.UI
             }
 
             return builder.Append("</size>").ToString();
+        }
+
+        /// <summary>What becomes of the ally once everyone else is beaten.</summary>
+        private string DescribeUnion(Faction partner)
+        {
+            float chance = diplomacy.EstimateUnion(partner.Id).Chance;
+            return $"<b>統一ルーレット</b>　今の成功率 {ColoredChance(chance)}\n" +
+                   "<size=18>同盟相手だけが残ると回ります\n成功すれば仲間に、失敗すれば敵になります</size>";
         }
 
         /// <summary>What the alliance is worth in battle, for both sides.</summary>

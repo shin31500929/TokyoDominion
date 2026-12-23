@@ -10,7 +10,7 @@ namespace TokyoDominion.Military
     /// <summary>
     /// Factions, territories and troops: raising troops (部隊編成), training and moving them. The rules of
     /// invasions are in MilitarySystem.Invasion.cs, those of holding many territories in
-    /// MilitarySystem.Empire.cs. The other factions are run by <see cref="FactionAI"/> at the end of each turn.
+    /// MilitarySystem.Empire.cs, and the roulette for the last allies in MilitarySystem.Union.cs. The other factions are run by <see cref="FactionAI"/> at the end of each turn.
     /// </summary>
     public sealed partial class MilitarySystem
     {

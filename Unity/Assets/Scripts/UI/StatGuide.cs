@@ -169,6 +169,7 @@ namespace TokyoDominion.UI
                         "高いほど同盟や不可侵条約の提案を受け入れてもらいやすい",
                         $"受諾の見込みは、外交{DiplomacyBalance.DiplomacyMiddle:0}を基準に1上がるごとに" +
                         $"+{DiplomacyBalance.ProposerDiplomacyWeight:0.0}%（最大±{DiplomacyBalance.MaxDiplomacyBonus:0}%）",
+                        "同盟相手だけが残ったときの「統一ルーレット」も、首都の外交が高いほど成功しやすい",
                         "他の勢力は、首都の外交が低いほど条約を破りやすい",
                     };
                 case StatTopic.Stability:

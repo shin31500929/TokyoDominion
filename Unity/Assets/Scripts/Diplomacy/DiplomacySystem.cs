@@ -14,6 +14,9 @@ namespace TokyoDominion.Diplomacy
     /// </summary>
     public sealed class DiplomacySystem
     {
+        /// <summary>The <see cref="Relation.TalksResumeTurn"/> of two factions that will never talk again.</summary>
+        private const int NoMoreTalks = int.MaxValue;
+
         private readonly MilitarySystem military;
         private readonly EconomySystem economy;
         private readonly Dictionary<string, Relation> relations = new Dictionary<string, Relation>(StringComparer.Ordinal);
@@ -248,7 +251,9 @@ namespace TokyoDominion.Diplomacy
 
             if (!ignoreTalks && relation != null && relation.TalksResumeTurn > CurrentTurn)
             {
-                return $"交渉拒否（あと{relation.TalksResumeTurn - CurrentTurn}か月）";
+                return relation.TalksResumeTurn == NoMoreTalks
+                    ? "決裂した相手です"
+                    : $"交渉拒否（あと{relation.TalksResumeTurn - CurrentTurn}か月）";
             }
 
             if (current != pact)
@@ -332,6 +337,39 @@ namespace TokyoDominion.Diplomacy
 
             float chance = Math.Max(DiplomacyBalance.MinChance, Math.Min(DiplomacyBalance.MaxChance, total));
             return new AcceptanceEstimate(chance / 100.0f, factors);
+        }
+
+        /// <summary>
+        /// The chance that an ally joins the player when only allies are left, before any extra money:
+        /// from both sides' strength and the player's diplomacy rating and trust.
+        /// </summary>
+        public AcceptanceEstimate EstimateUnion(string allyId)
+        {
+            var factors = new List<AcceptanceFactor>();
+            MunicipalityState capital = military.GetCapital(Player.Id);
+            if (capital == null || military.GetCapital(allyId) == null)
+            {
+                return new AcceptanceEstimate(0.0f, factors);
+            }
+
+            double ratio = military.GetStrength(Player.Id) / Math.Max(1.0f, military.GetStrength(allyId));
+            factors.Add(new AcceptanceFactor("力関係", Clamp(
+                (float)(Math.Log(Math.Max(0.01, ratio), 2.0) * DiplomacyBalance.UnionStrengthWeight),
+                DiplomacyBalance.UnionMaxStrengthBonus)));
+            factors.Add(new AcceptanceFactor("外交力", Clamp(
+                (capital.Diplomacy - DiplomacyBalance.DiplomacyMiddle) * DiplomacyBalance.UnionDiplomacyWeight,
+                DiplomacyBalance.UnionMaxDiplomacyBonus)));
+            factors.Add(new AcceptanceFactor("信用の低さ",
+                (Player.Trust - DiplomacyBalance.MaxTrust) * DiplomacyBalance.UnionTrustWeight));
+            factors.RemoveAll(factor => Math.Abs(factor.Points) < 0.5f);
+
+            float total = DiplomacyBalance.UnionBaseChance;
+            foreach (AcceptanceFactor factor in factors)
+            {
+                total += factor.Points;
+            }
+
+            return new AcceptanceEstimate(Math.Max(DiplomacyBalance.UnionMinChance, total) / 100.0f, factors);
         }
 
         /// <summary>
@@ -473,6 +511,21 @@ namespace TokyoDominion.Diplomacy
             offers.RemoveAll(offer => IsPlayerPair(breakerId, partnerId) &&
                                       (offer.FromId == breakerId || offer.FromId == partnerId));
             military.AddNews($"{NameOf(breakerId)}が{NameOf(partnerId)}との{GetPactLabel(pact)}を破棄");
+        }
+
+        /// <summary>
+        /// Ends the player's alliance with an ally that refused to join. Nobody broke their word, so no
+        /// trust is lost, but the two never make a pact again. As after any broken pact, neither can invade
+        /// the other until the next turn.
+        /// </summary>
+        internal void EndAllianceForGood(string allyId)
+        {
+            Relation relation = GetOrAddRelation(Player.Id, allyId);
+            relation.Pact = PactKind.None;
+            relation.ExpiresTurn = 0;
+            relation.BrokenTurn = CurrentTurn;
+            relation.TalksResumeTurn = NoMoreTalks;
+            offers.RemoveAll(offer => offer.FromId == allyId);
         }
 
         /// <summary>Drops everything that involves a destroyed faction.</summary>
