@@ -518,7 +518,7 @@ namespace TokyoDominion.UI
 
         private string DescribePlan(InvasionPlan plan, float chanceBefore)
         {
-            float change = plan.Event.StrengthChange;
+            float change = military.GetEventChange(plan);
             string effect = change == 0.0f
                 ? "戦闘力に変化なし"
                 : EconomyFormat.Colored($"攻撃の戦闘力 {(change > 0.0f ? "+" : "−")}{Mathf.Abs(change) * 100.0f:0}%",

@@ -26,7 +26,12 @@ namespace TokyoDominion.UI
 
         public static string GetCategoryLabel(PolicyCategory category)
         {
-            return category == PolicyCategory.Domestic ? "内政" : "経済";
+            switch (category)
+            {
+                case PolicyCategory.Domestic: return "内政";
+                case PolicyCategory.Economic: return "経済";
+                default: return "ご当地";
+            }
         }
 
         /// <summary>Money in 100 million yen (億円), with 兆円 for very large sums.</summary>

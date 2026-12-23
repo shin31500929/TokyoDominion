@@ -1059,7 +1059,7 @@ namespace TokyoDominion.UI
         /// <summary>The event on the way and who came to help, or an empty text when there was neither.</summary>
         private static string DescribeConditions(Clip clip)
         {
-            float change = clip.Battle.Event.StrengthChange;
+            float change = clip.Battle.EventChange;
             string attack = change == 0.0f ? string.Empty
                 : $"{clip.Battle.Event.Name}で攻撃側{(change > 0.0f ? "+" : "−")}{Mathf.Abs(change) * 100.0f:0}%！";
             if (clip.AttackAllies.Length > 0)

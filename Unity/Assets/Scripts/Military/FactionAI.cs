@@ -8,7 +8,7 @@ namespace TokyoDominion.Military
 {
     /// <summary>
     /// A simple computer player for every faction but the player's. Each turn a faction keeps a few
-    /// months of troop pay in reserve, spends on a domestic and an economic policy at its capital,
+    /// months of troop pay in reserve, spends on a domestic, an economic and a local policy at its capital,
     /// raises troops where it borders enemies, and attacks the neighbour with the most to win where it
     /// expects a clear advantage.
     /// </summary>
@@ -170,6 +170,7 @@ namespace TokyoDominion.Military
 
         private void CarryOutPolicies(MunicipalityState capital, float reserve)
         {
+            CarryOutLocalPolicy(capital, reserve);
             foreach (PolicyCategory category in new[] { PolicyCategory.Domestic, PolicyCategory.Economic })
             {
                 if (random.NextDouble() < 0.4)
@@ -182,7 +183,7 @@ namespace TokyoDominion.Military
                 float bestScore = float.MaxValue;
                 foreach (PolicyDefinition policy in PolicyCatalog.GetByCategory(category))
                 {
-                    if (capital.Treasury - EconomyBalance.PolicyCost(policy, capital) < reserve)
+                    if (capital.Treasury - economy.GetPolicyCost(capital, policy) < reserve)
                     {
                         continue;
                     }
@@ -197,9 +198,25 @@ namespace TokyoDominion.Military
 
                 if (best != null)
                 {
-                    float cost = EconomyBalance.PolicyCost(best, capital);
+                    float cost = economy.GetPolicyCost(capital, best);
                     economy.CarryOutPolicy(capital, best, ChooseBoost(capital.Treasury, cost, reserve));
                 }
+            }
+        }
+
+        /// <summary>Carries out the capital's own policy (ご当地政策) when it has one that is not running.</summary>
+        private void CarryOutLocalPolicy(MunicipalityState capital, float reserve)
+        {
+            PolicyDefinition policy = capital.Specialty?.Policy;
+            if (policy == null || capital.LocalPolicyTurnsLeft > 0)
+            {
+                return;
+            }
+
+            float cost = economy.GetPolicyCost(capital, policy);
+            if (capital.Treasury - cost >= reserve)
+            {
+                economy.CarryOutPolicy(capital, policy, ChooseBoost(capital.Treasury, cost, reserve));
             }
         }
 

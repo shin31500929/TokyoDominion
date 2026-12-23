@@ -26,10 +26,20 @@ namespace TokyoDominion.Economy
             Stability = data.Stability;
             Treasury = (float)Math.Round(data.Finance * EconomyBalance.StartingTreasuryRate, 1);
             OwnerId = data.OwnerId;
+            Specialty = LocalCatalog.Find(data.Id);
         }
 
         /// <summary>The municipality's fixed data, loaded from JSON.</summary>
         public MunicipalityData Data { get; }
+
+        /// <summary>The municipality's local ability and policy, or null when it has none.</summary>
+        public LocalSpecialty Specialty { get; }
+
+        /// <summary>Months that the local policy still works for; 0 when it is not running.</summary>
+        public int LocalPolicyTurnsLeft { get; internal set; }
+
+        /// <summary>Share of strength that the running local policy adds to the troops here.</summary>
+        public float LocalStrengthBonus => LocalPolicyTurnsLeft > 0 ? LocalBalance.PolicyStrength(this) : 0.0f;
 
         public string Id => Data.Id;
         public string Name => Data.Name;

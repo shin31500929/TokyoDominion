@@ -174,19 +174,20 @@ namespace TokyoDominion.UI
             {
                 ("内政", () => ShowPolicies(PolicyCategory.Domestic)),
                 ("経済", () => ShowPolicies(PolicyCategory.Economic)),
+                ("ご当地", () => ShowPolicies(PolicyCategory.Local)),
                 ("外交", ShowDiplomacy),
                 ("軍事", ShowMilitary),
                 ("マップ", ShowMap),
                 ("システム", ToggleSystemOverlay),
             };
 
-            const float buttonHeight = 84.0f;
+            const float buttonHeight = 74.0f;
             float y = ContentHeight * 0.5f - 20.0f - buttonHeight * 0.5f;
             foreach ((string label, UnityEngine.Events.UnityAction action) in entries)
             {
                 menuButtons[label] = ScreenUIFactory.CreateButton(menu.transform, label, new Vector2(0.0f, y),
                     new Vector2(MenuWidth - 24.0f, buttonHeight), action, 30);
-                y -= buttonHeight + 14.0f;
+                y -= buttonHeight + 10.0f;
             }
 
             noticeText = ScreenUIFactory.CreateText(menu.transform, "MenuNotice", string.Empty,
@@ -460,7 +461,7 @@ namespace TokyoDominion.UI
         }
 
         /// <summary>
-        /// Opens the 内政 or 経済 screen for the municipality shown on the right. If it is not the
+        /// Opens the 内政, 経済 or ご当地 screen for the municipality shown on the right. If it is not the
         /// player's, both change to the player's capital, so that they always show the same place.
         /// </summary>
         private void ShowPolicies(PolicyCategory category)
@@ -732,6 +733,11 @@ namespace TokyoDominion.UI
                 builder.Append($"統治コスト {EconomyFormat.Colored(EconomyFormat.SignedPeople(-report.GoverningLosses), EconomyFormat.LossColor)}\n");
             }
 
+            if (report.RecoveredTroops > 0)
+            {
+                builder.Append($"兵の回復 {EconomyFormat.Colored(EconomyFormat.SignedPeople(report.RecoveredTroops), EconomyFormat.GainColor)}\n");
+            }
+
             builder.Append($"人口 {EconomyFormat.Colored(EconomyFormat.SignedPeople(report.PopulationChange), populationColor)}");
             if (offerCount > 0)
             {
@@ -882,8 +888,9 @@ namespace TokyoDominion.UI
                 state.Diplomacy, state.Stability);
             detailText.text =
                 DescribeAssist(gameManager.Military, state) +
+                DescribeSpecialty(gameManager.Military, state) +
                 $"{MunicipalityLabels.GetRegionLabel(municipality.Region)}の{MunicipalityLabels.GetTypeLabel(municipality.Type)}・" +
-                $"毎ターン税収 {EconomyFormat.Money(EconomyBalance.MonthlyIncome(state))}\n" +
+                $"毎ターン税収 {EconomyFormat.Money(gameManager.Economy.GetMonthlyIncome(state))}\n" +
                 DescribeSeaRoute(gameManager, municipality.Id) +
                 DescribeNeighbors(gameManager, municipality.Id);
 
@@ -952,6 +959,27 @@ namespace TokyoDominion.UI
             return effects.Count == 0
                 ? string.Empty
                 : EconomyFormat.Colored(string.Join("・", effects), UITheme.Notice) + "\n";
+        }
+
+        /// <summary>
+        /// The local ability while it works, and the running local policy, as lines of the detail text.
+        /// </summary>
+        private static string DescribeSpecialty(MilitarySystem military, MunicipalityState state)
+        {
+            if (state.Specialty == null)
+            {
+                return string.Empty;
+            }
+
+            string text = military == null || military.IsCapital(state)
+                ? $"能力「{state.Specialty.AbilityName}」\n　{LocalFormat.DescribeAbility(state.Specialty, state.Industry)}\n"
+                : string.Empty;
+            if (state.LocalPolicyTurnsLeft > 0)
+            {
+                text += $"ご当地政策を実施中（あと{state.LocalPolicyTurnsLeft}か月）\n";
+            }
+
+            return text.Length == 0 ? text : EconomyFormat.Colored(text.TrimEnd('\n'), UITheme.Notice) + "\n";
         }
 
         private static string DescribePact(MilitarySystem military, Faction owner)

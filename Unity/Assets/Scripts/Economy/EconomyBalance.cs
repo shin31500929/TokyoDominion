@@ -49,10 +49,23 @@ namespace TokyoDominion.Economy
             return 0.9f + 0.2f * stability / 100.0f;
         }
 
+        /// <summary>
+        /// How much industry adds to tax collection: 1.0 at 0, 1.2 at 100. It only ever adds, so places
+        /// with hardly any industry, such as small villages, are not made poorer.
+        /// </summary>
+        public static float IndustryFactor(float industry)
+        {
+            return 1.0f + 0.2f * industry / 100.0f;
+        }
+
+        /// <summary>
+        /// Tax before the local ability and policy, which <see cref="EconomySystem.GetMonthlyIncome"/> adds.
+        /// </summary>
         public static float MonthlyIncome(MunicipalityState state)
         {
             // The economy is already in the budget (see Revenue), so it is not applied twice.
-            return state.Revenue * MonthlyIncomeRate * StabilityFactor(state.Stability);
+            return state.Revenue * MonthlyIncomeRate * StabilityFactor(state.Stability) *
+                   IndustryFactor(state.Industry);
         }
 
         /// <summary>
