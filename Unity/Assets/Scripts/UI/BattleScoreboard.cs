@@ -18,7 +18,12 @@ namespace TokyoDominion.UI
         private const float BarY = -24.0f;
         private const float SideWidth = BarWidth * 0.5f - 46.0f;
 
-        private static readonly Color NumberColor = new Color(1.0f, 0.93f, 0.78f);
+        private static readonly Color NumberColor = new Color(0.96f, 0.94f, 0.93f);
+
+        private static readonly Color VersusColor = new Color(1.0f, 0.24f, 0.25f);
+
+        /// <summary>The two sides meet at the angle of the cut through the logo.</summary>
+        private const float SplitTilt = -35.0f;
 
         private Text title;
         private Side left;
@@ -126,9 +131,10 @@ namespace TokyoDominion.UI
             right = CreateSide("Defender", 1.0f);
             Text versus = ScreenUIFactory.CreateText(transform, "Versus", "VS", new Vector2(0.0f, 14.0f),
                 new Vector2(80.0f, 46.0f), 34, TextAnchor.MiddleCenter, true);
-            versus.color = UITheme.Notice;
+            versus.color = VersusColor;
             split = ScreenUIFactory.CreateImage(transform, "BarSplit", new Vector2(0.0f, BarY),
-                new Vector2(6.0f, BarHeight + 12.0f), Color.white).rectTransform;
+                new Vector2(6.0f, BarHeight + 22.0f), Color.white).rectTransform;
+            split.localEulerAngles = new Vector3(0.0f, 0.0f, SplitTilt);
             Text caption = ScreenUIFactory.CreateText(transform, "StrengthCaption", "戦闘力", new Vector2(0.0f, -56.0f),
                 new Vector2(100.0f, 28.0f), 18, TextAnchor.MiddleCenter);
             caption.color = UITheme.SubtleText;

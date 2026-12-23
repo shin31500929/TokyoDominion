@@ -119,6 +119,7 @@ namespace TokyoDominion.UI
         private RectTransform labelLayer;
         private Button rankingButton;
         private bool areStrengthsVisible = true;
+        private bool isSelectionLit = true;
         private Vector2 mainlandCenter;
         private float pixelsPerKm;
         private string selectedId;
@@ -250,6 +251,13 @@ namespace TokyoDominion.UI
         internal void SetRankingButtonVisible(bool visible)
         {
             rankingButton.gameObject.SetActive(visible);
+        }
+
+        /// <summary>Keeps the selected land in its faction's plain colour, so that only its border marks it.</summary>
+        internal void SetSelectionLit(bool lit)
+        {
+            isSelectionLit = lit;
+            RefreshStyles();
         }
 
         /// <summary>Hides the factions' 戦闘力 while other numbers stand in their place.</summary>
@@ -594,7 +602,7 @@ namespace TokyoDominion.UI
             {
                 bool selected = entry.Key == selectedId;
                 Color fill = fillColors.TryGetValue(entry.Key, out Color relationColor) ? relationColor : OtherColor;
-                if (selected)
+                if (selected && isSelectionLit)
                 {
                     fill = Color.Lerp(fill, Color.white, 0.25f);
                 }
