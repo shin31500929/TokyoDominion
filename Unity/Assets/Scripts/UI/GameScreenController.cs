@@ -5,6 +5,7 @@ using TokyoDominion.Diplomacy;
 using TokyoDominion.Economy;
 using TokyoDominion.Military;
 using TokyoDominion.Municipality;
+using TokyoDominion.Roulette;
 using TokyoDominion.Save;
 using UnityEngine;
 using UnityEngine.UI;
@@ -96,7 +97,7 @@ namespace TokyoDominion.UI
             SelectMenu("マップ");
             SelectMunicipality(player.Id);
             // A loaded game may have been saved before the player spun.
-            ShowPendingAssist(gameManager);
+            ShowPendingRoulettes(gameManager);
         }
 
         private void BuildTopBar(Transform parent)
@@ -362,14 +363,74 @@ namespace TokyoDominion.UI
             diplomacyPanel.RouletteRequested += rouletteDialog.ShowAction;
         }
 
-        /// <summary>Opens the special assist roulette when the player has a spin waiting.</summary>
-        private void ShowPendingAssist(GameManager gameManager)
+        /// <summary>
+        /// Opens the roulettes that wait for the player, one after the other: the special assist, then the
+        /// union with the last allies.
+        /// </summary>
+        private void ShowPendingRoulettes(GameManager gameManager)
         {
-            if (gameManager.Military != null && !gameManager.IsGameOver &&
-                gameManager.Military.Assist.IsPlayerSpinPending)
+            if (gameManager.Military == null || gameManager.IsGameOver)
             {
-                rouletteDialog.ShowAssist(gameManager.Military, () => RefreshAll(gameManager));
+                return;
             }
+
+            if (gameManager.Military.Assist.IsPlayerSpinPending)
+            {
+                rouletteDialog.ShowAssist(gameManager.Military, () =>
+                {
+                    RefreshAll(gameManager);
+                    ShowPendingUnion(gameManager);
+                });
+                return;
+            }
+
+            ShowPendingUnion(gameManager);
+        }
+
+        /// <summary>
+        /// Opens the union roulette once the player's allies are the only other factions left. It cannot be
+        /// put off. A second ally follows when the first one joins.
+        /// </summary>
+        private void ShowPendingUnion(GameManager gameManager)
+        {
+            MilitarySystem military = gameManager.Military;
+            Faction ally = military == null || gameManager.IsGameOver ? null : military.FindUnionPartner();
+            if (ally == null)
+            {
+                return;
+            }
+
+            int territories = military.CountTerritories(ally.Id);
+            rouletteDialog.ShowAction(new RouletteRequest
+            {
+                Title = EconomyFormat.Colored($"統一ルーレット　—　同盟相手 {ally.DisplayName}", UITheme.Notice),
+                Description = "残るは同盟相手だけ。成功すれば仲間に加わり、失敗すれば同盟が決裂して敵になります",
+                GetChance = boost => RouletteBalance.BoostedChance(
+                    military.Diplomacy.EstimateUnion(ally.Id).Chance, boost),
+                GetCost = military.GetUnionCost,
+                GetBlocker = boost => military.GetUnionBlocker(ally.Id, boost),
+                CancelLabel = null,
+                Execute = boost =>
+                {
+                    if (!military.TryUnite(ally.Id, boost, out RouletteRoll roll, out string error))
+                    {
+                        Debug.LogError($"Could not spin the union roulette: {error}");
+                        return null;
+                    }
+
+                    return roll.Success
+                        ? new RouletteOutcome(roll, "統一に賛同！",
+                            $"{ally.DisplayName}の{territories}自治体が\n兵と資金ごと仲間に加わりました")
+                        : new RouletteOutcome(roll, "同盟決裂…",
+                            $"{ally.DisplayName}は敵になりました\n次のターンから侵攻できます\n（信用は下がりません）");
+                },
+                Finished = () =>
+                {
+                    RefreshAll(gameManager);
+                    CheckGameOver(gameManager);
+                    ShowPendingUnion(gameManager);
+                },
+            });
         }
 
         private void RefreshAll(GameManager gameManager)
@@ -560,6 +621,8 @@ namespace TokyoDominion.UI
             RefreshOfferBadge(gameManager);
             mapView?.ShowFactions(gameManager.Military, gameManager.Economy);
             ShowMunicipality(shownMunicipalityId);
+            // The last enemy may just have become an ally.
+            ShowPendingUnion(gameManager);
         }
 
         /// <summary>Shows on the 外交 menu button how many proposals wait for an answer.</summary>
@@ -582,6 +645,7 @@ namespace TokyoDominion.UI
             mapView?.ShowFactions(gameManager.Military, gameManager.Economy);
             ShowMunicipality(militaryPanel.BaseId);
             CheckGameOver(gameManager);
+            ShowPendingUnion(gameManager);
         }
 
         private void OnPolicyExecuted(PolicyResult result)
@@ -665,7 +729,7 @@ namespace TokyoDominion.UI
                 ShowTurnReport(gameManager.Economy.LastReport, gameManager.Military.Diplomacy.Offers.Count);
                 RefreshAll(gameManager);
                 CheckGameOver(gameManager);
-                ShowPendingAssist(gameManager);
+                ShowPendingRoulettes(gameManager);
                 ShowCollapse(gameManager.Military);
             });
         }

@@ -46,7 +46,10 @@ namespace TokyoDominion.UI
         /// <summary>Called when the player closes the result, to refresh the screen behind.</summary>
         public Action Finished { get; set; }
 
-        /// <summary>The button that gives the action up, and what doing so costs. By default nothing happens.</summary>
+        /// <summary>
+        /// The button that gives the action up, and what doing so costs. By default nothing happens. Without a
+        /// label there is no such button, and the roulette has to be spun.
+        /// </summary>
         public string CancelLabel { get; set; } = "やめる";
         public Action Cancelled { get; set; }
     }
@@ -162,7 +165,8 @@ namespace TokyoDominion.UI
             boost = 0;
             boostBox.SetActive(true);
             Open(newRequest.Title, newRequest.Description);
-            SetLabel(cancelButton, newRequest.CancelLabel);
+            SetLabel(cancelButton, newRequest.CancelLabel ?? string.Empty);
+            cancelButton.gameObject.SetActive(newRequest.CancelLabel != null);
             RefreshAction();
         }
 

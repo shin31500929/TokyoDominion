@@ -40,6 +40,12 @@ namespace TokyoDominion.Roulette
         public const float InvasionBoostBudgetRate = 0.02f;
         public const float ProposalBoostBudgetRate = 0.015f;
 
+        /// <summary>
+        /// Price of each step for the union roulette, as a share of the annual budget of all the player's
+        /// territories: by then the capital's own budget is small change.
+        /// </summary>
+        public const float UnionBoostBudgetRate = 0.005f;
+
         /// <summary>The other factions keep this many times their reserve before paying for a boost.</summary>
         public const float AiBoostReserveFactor = 1.5f;
 
@@ -67,6 +73,11 @@ namespace TokyoDominion.Roulette
         public static float ProposalBoostCost(float revenue, int boost)
         {
             return BoostPrice(revenue * ProposalBoostBudgetRate, boost);
+        }
+
+        public static float UnionBoostCost(float revenue, int boost)
+        {
+            return BoostPrice(revenue * UnionBoostBudgetRate, boost);
         }
 
         private static float BoostPrice(float step, int boost)
