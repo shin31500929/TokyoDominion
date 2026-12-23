@@ -57,11 +57,13 @@ namespace TokyoDominion.UI
             }
 
             left.Name.text = attacker.DisplayName;
-            left.Troops.text = $"出撃 {result.AttackingTroops:N0}人{DescribeSupport(result.AttackSupport)}";
+            left.Troops.text = AddMark($"出撃 {result.AttackingTroops:N0}人{DescribeSupport(result.AttackSupport)}",
+                result.IsSurprise, "奇襲");
             left.Bar.color = attackColor;
             right.Name.text = coalition == null ? defender.DisplayName : defender.Name + "連合軍";
-            right.Troops.text = $"守備 {result.DefendingTroops:N0}人" +
-                                DescribeSupport(result.AllySupport + result.CoalitionSupport);
+            right.Troops.text = AddMark(
+                $"守備 {result.DefendingTroops:N0}人{DescribeSupport(result.AllySupport + result.CoalitionSupport)}",
+                result.OnHomeGround, "地の利");
             right.Bar.color = defenseColor;
             gameObject.SetActive(true);
             SetProgress(0.0f);
@@ -71,6 +73,12 @@ namespace TokyoDominion.UI
         private static string DescribeSupport(float support)
         {
             return support >= 0.5f ? $"　援軍 +{support:N0}" : string.Empty;
+        }
+
+        /// <summary>Adds a special rule at work to the line, which is then a little smaller to fit.</summary>
+        private static string AddMark(string text, bool applies, string mark)
+        {
+            return applies ? $"<size=17>{text}　{EconomyFormat.Colored(mark, UITheme.Notice)}</size>" : text;
         }
 
         /// <summary>Replaces the troops with how many were lost, once the battle is decided.</summary>

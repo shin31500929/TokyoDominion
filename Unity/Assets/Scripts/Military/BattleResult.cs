@@ -50,6 +50,12 @@ namespace TokyoDominion.Military
         public IReadOnlyList<string> AttackAllyIds { get; internal set; } = Array.Empty<string>();
         public IReadOnlyList<string> DefenseAllyIds { get; internal set; } = Array.Empty<string>();
 
+        /// <summary>奇襲: the defender's other territories could not help.</summary>
+        public bool IsSurprise { get; internal set; }
+
+        /// <summary>地の利: the defender knew the land.</summary>
+        public bool OnHomeGround { get; internal set; }
+
         /// <summary>What happened on the way to the battle.</summary>
         public BattleEventDefinition Event { get; internal set; }
 

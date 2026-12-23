@@ -181,7 +181,10 @@ namespace TokyoDominion.UI
                 case StatTopic.Difficulty:
                     return new List<string>
                     {
-                        "表示だけの目安で、選んだあとのルールは変わらない",
+                        "表示だけの目安で、難易度そのものではルールは変わらない",
+                        $"町か村で始めると「地の利」が付き、自分の町村の防御力が{MilitaryBalance.HomeGroundFactor:0}倍になる",
+                        $"町か村で始めると「奇襲」も使え、自分の{MilitaryBalance.SurpriseStrengthRatio:0.0}倍以上強い相手は、" +
+                        "攻められても他の領土から援軍を呼べない",
                     };
                 default: throw new ArgumentOutOfRangeException(nameof(topic), topic, null);
             }
