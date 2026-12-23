@@ -1,3 +1,4 @@
+using TokyoDominion.Core;
 using UnityEngine;
 
 namespace TokyoDominion.Audio
@@ -9,11 +10,16 @@ namespace TokyoDominion.Audio
     public sealed class BgmPlayer : MonoBehaviour
     {
         private const string BgmResourcePath = "Audio/Bgm";
-        private const float Volume = 0.6f;
+
+        private AudioSource source;
+
+        /// <summary>False when the audio file is missing.</summary>
+        public static bool IsPlaying { get; private set; }
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         private static void StartBgm()
         {
+            IsPlaying = false;
             AudioClip clip = Resources.Load<AudioClip>(BgmResourcePath);
             if (clip == null)
             {
@@ -21,21 +27,38 @@ namespace TokyoDominion.Audio
                 return;
             }
 
-            var player = new GameObject("BgmPlayer", typeof(BgmPlayer));
-            DontDestroyOnLoad(player);
+            var playerObject = new GameObject("BgmPlayer");
+            DontDestroyOnLoad(playerObject);
 
             // The scenes and the runtime UICamera have no listener, and nothing is heard without one.
             if (FindFirstObjectByType<AudioListener>() == null)
             {
-                player.AddComponent<AudioListener>();
+                playerObject.AddComponent<AudioListener>();
             }
 
-            AudioSource source = player.AddComponent<AudioSource>();
+            playerObject.AddComponent<BgmPlayer>().Play(clip);
+            IsPlaying = true;
+        }
+
+        private void Play(AudioClip clip)
+        {
+            source = gameObject.AddComponent<AudioSource>();
             source.clip = clip;
             source.loop = true;
-            source.volume = Volume;
             source.spatialBlend = 0.0f;
+            ApplyVolume();
             source.Play();
+            GameSettings.BgmVolumeChanged += ApplyVolume;
+        }
+
+        private void OnDestroy()
+        {
+            GameSettings.BgmVolumeChanged -= ApplyVolume;
+        }
+
+        private void ApplyVolume()
+        {
+            source.volume = (float)GameSettings.BgmVolume / GameSettings.MaxBgmVolume;
         }
     }
 }
