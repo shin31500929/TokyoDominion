@@ -81,9 +81,9 @@ namespace TokyoDominion.UI
         /// <summary>The same, held longer for what follows the battle.</summary>
         private static readonly Timing AftermathTiming = new Timing(0.45f, 0.95f, 1.6f, 0.9f, 3.0f);
         private static readonly Color BannerColor = new Color(0.020f, 0.022f, 0.050f, 0.92f);
-        private static readonly Color TargetColor = new Color(1.0f, 0.83f, 0.20f);
-        private static readonly Color WonStampColor = new Color(0.72f, 0.06f, 0.10f, 0.96f);
-        private static readonly Color LostStampColor = new Color(0.10f, 0.12f, 0.22f, 0.96f);
+        private static readonly Color TargetColor = new Color(1.0f, 0.20f, 0.22f);
+        private static readonly Color TargetLandColor = new Color(0.94f, 0.91f, 0.92f);
+        private static readonly Color ClashLandColor = new Color(0.95f, 0.10f, 0.14f);
 
         private const float CameraSeconds = 0.4f;
 
@@ -113,8 +113,6 @@ namespace TokyoDominion.UI
 
         /// <summary>From the bottom of the whole map, so that it lies above the islands.</summary>
         private const float CaptionBottom = 262.0f;
-        private const float StampTilt = 6.0f;
-        private const int StampFontSize = 72;
         private const int NewsLines = 3;
 
         /// <summary>A win below this chance is called a comeback.</summary>
@@ -166,8 +164,7 @@ namespace TokyoDominion.UI
         private BattleScoreboard scoreboard;
         private Image caption;
         private Text captionText;
-        private Image stamp;
-        private Text stampText;
+        private InvasionStamp stamp;
         private FactionRankingView rankingView;
         private Clip bannerClip;
 
@@ -234,6 +231,7 @@ namespace TokyoDominion.UI
             ScheduleEpilogue(economy, battles);
             HideTexts();
             map.SetRankingButtonVisible(false);
+            map.SetSelectionLit(false);
             overlay.SetActive(true);
             overlay.transform.SetAsLastSibling();
             gameObject.SetActive(true);
@@ -254,15 +252,7 @@ namespace TokyoDominion.UI
                 .AddComponent<EffectGraphic>();
             effects.raycastTarget = false;
 
-            stamp = ScreenUIFactory.CreateCard(overlay.transform, "InvasionStamp", Vector2.zero,
-                new Vector2(100.0f, 116.0f), WonStampColor);
-            stamp.rectTransform.localEulerAngles = new Vector3(0.0f, 0.0f, StampTilt);
-            stampText = ScreenUIFactory.CreateText(stamp.transform, "InvasionStampText", string.Empty, Vector2.zero,
-                new Vector2(900.0f, 110.0f), StampFontSize, TextAnchor.MiddleCenter, true);
-            stampText.raycastTarget = false;
-            Outline outline = stampText.gameObject.AddComponent<Outline>();
-            outline.effectColor = new Color(0.01f, 0.012f, 0.03f, 0.95f);
-            outline.effectDistance = new Vector2(3.0f, -3.0f);
+            stamp = InvasionStamp.Create(overlay.transform);
 
             var topPosition = new Vector2(0.0f, size.y * 0.5f - BannerHeight * 0.5f - 12.0f);
             scoreboard = BattleScoreboard.Create(overlay.transform, topPosition, BannerColor);
@@ -296,7 +286,7 @@ namespace TokyoDominion.UI
                 Text tag = ScreenUIFactory.CreateText(overlay.transform, "TargetTag", string.Empty, Vector2.zero,
                     new Vector2(180.0f, 36.0f), 26, TextAnchor.MiddleCenter, true);
                 tag.raycastTarget = false;
-                tag.color = TargetColor;
+                tag.color = Color.white;
                 Outline outline = tag.gameObject.AddComponent<Outline>();
                 outline.effectColor = new Color(0.01f, 0.012f, 0.03f, 0.95f);
                 outline.effectDistance = new Vector2(2.5f, -2.5f);
@@ -526,6 +516,7 @@ namespace TokyoDominion.UI
             effects.Apply();
             map.CurrentCamera = cameraBefore;
             map.SetRankingButtonVisible(true);
+            map.SetSelectionLit(true);
             map.SetStrengthsVisible(true);
             overlay.SetActive(false);
             gameObject.SetActive(false);
@@ -614,7 +605,7 @@ namespace TokyoDominion.UI
 
             if (rankingBefore != null)
             {
-                float size = Mathf.Lerp(0.85f, 1.0f, InvasionEffects.EaseOutBack(time / 0.3f));
+                float size = Mathf.Lerp(0.85f, 1.0f, InvasionEffects.EaseOut(time / 0.3f));
                 rankingView.transform.localScale = new Vector3(size, size, 1.0f);
                 return;
             }
@@ -656,8 +647,8 @@ namespace TokyoDominion.UI
                 float hit = Mathf.Clamp01(1.0f - sinceHit / 0.25f);
                 if (map.TryGetGraphic(target.Id, out MunicipalityShapeGraphic graphic))
                 {
-                    graphic.SetFlash(Color.Lerp(TargetColor, Color.white, hit),
-                        Mathf.Lerp(0.42f + 0.10f * Mathf.Sin(sinceHit * 6.0f), 0.95f, hit));
+                    graphic.SetFlash(Color.Lerp(TargetLandColor, Color.white, hit),
+                        Mathf.Lerp(0.26f + 0.08f * Mathf.Sin(sinceHit * 6.0f), 0.95f, hit));
                 }
 
                 InvasionEffects.DrawTarget(effects, position, size * (1.0f + 0.35f * hit),
@@ -719,6 +710,12 @@ namespace TokyoDominion.UI
             var path = new InvasionPath(map.GetPosition(battle.SourceId), map.GetPosition(battle.TargetId));
             float outcome = Mathf.Clamp01((time - timing.ClashEnd) / (timing.OutcomeEnd - timing.ClashEnd));
             float fade = Mathf.Clamp01((timing.End - time) / 0.25f);
+
+            if (clip.Featured)
+            {
+                InvasionEffects.DrawNight(effects, path.End, ((RectTransform)overlay.transform).sizeDelta,
+                    Mathf.Clamp01(time / 0.3f) * fade, time);
+            }
 
             float arrow = Mathf.SmoothStep(0.0f, 1.0f, time / timing.Arrow);
             InvasionEffects.DrawArrow(effects, path, arrow, clip.Featured ? 26.0f : 14.0f, color,
@@ -793,7 +790,8 @@ namespace TokyoDominion.UI
             if (time < timing.ClashEnd)
             {
                 float pulse = Mathf.Abs(Mathf.Sin((time - timing.MarchEnd) * 13.0f));
-                graphic.SetFlash(new Color(1.0f, 0.45f, 0.30f), pulse * 0.55f);
+                // The player's own land is red already, so it darkens instead.
+                graphic.SetFlash(clip.Defender.IsPlayer ? UITheme.Background : ClashLandColor, pulse * 0.5f);
             }
             else if (clip.Battle.AttackerWon && time < timing.OutcomeEnd)
             {
@@ -911,7 +909,7 @@ namespace TokyoDominion.UI
             }
 
             ShowCaption(EconomyFormat.Colored(text, isPlayerHit ? EconomyFormat.LossColor : UITheme.Notice));
-            ShowStamp(battle.Collapse != null ? isPlayerHit ? "帝国崩壊…" : "敵国崩壊！"
+            stamp.Show(battle.Collapse != null ? isPlayerHit ? "帝国崩壊…" : "敵国崩壊！"
                 : battle.CounterTookSource ? isPlayerHit ? $"{clip.SourceName} 陥落…" : $"{clip.SourceName} GET！"
                 : isPlayerHit ? "反撃された…" : "反撃成功！", !isPlayerHit);
             clip.StampTime = time;
@@ -957,7 +955,7 @@ namespace TokyoDominion.UI
             scoreboard.Hide();
             banner.gameObject.SetActive(false);
             caption.gameObject.SetActive(false);
-            stamp.gameObject.SetActive(false);
+            stamp.Hide();
             rankingView.Hide();
             foreach (Text tag in targetTags)
             {
@@ -1027,19 +1025,10 @@ namespace TokyoDominion.UI
             ShowCaption(EconomyFormat.Colored(DescribeOutcome(clip, playerWon),
                 playerWon ? UITheme.Notice : EconomyFormat.LossColor));
 
-            ShowStamp(clip.Attacker.IsPlayer
+            stamp.Show(clip.Attacker.IsPlayer
                 ? !playerWon ? "敗北…"
                 : battle.AbsorbedIds.Count > 0 ? $"{battle.AbsorbedIds.Count + 1}領土 GET！" : $"{clip.TargetName} GET！"
                 : playerWon ? "防衛成功！" : $"{clip.TargetName} 陥落…", playerWon);
-        }
-
-        private void ShowStamp(string text, bool playerWon)
-        {
-            stampText.text = text;
-            stampText.color = playerWon ? new Color(1.0f, 0.88f, 0.42f) : new Color(0.80f, 0.85f, 0.95f);
-            stamp.color = playerWon ? WonStampColor : LostStampColor;
-            stamp.rectTransform.sizeDelta = new Vector2(MeasureStamp(stampText.text) + 80.0f, 116.0f);
-            stamp.gameObject.SetActive(true);
         }
 
         private string JoinNames(IReadOnlyList<string> factionIds)
@@ -1118,19 +1107,7 @@ namespace TokyoDominion.UI
                 Color.Lerp(TokyoMapView.GetArmyColor(faction), Color.white, 0.4f));
         }
 
-        /// <summary>About how wide the stamp's text is: Latin letters take less room.</summary>
-        private static float MeasureStamp(string text)
-        {
-            float width = 0.0f;
-            foreach (char letter in text)
-            {
-                width += letter < 128 ? StampFontSize * 0.62f : StampFontSize;
-            }
-
-            return width;
-        }
-
-        /// <summary>The big stamp below the target, which lands from large to its own size.</summary>
+        /// <summary>The big stamp below the target.</summary>
         private void UpdateStamp(Clip clip, Vector2 target, float time, float fade)
         {
             if (!clip.Resolved || bannerClip != clip)
@@ -1139,22 +1116,11 @@ namespace TokyoDominion.UI
             }
 
             Vector2 half = ((RectTransform)overlay.transform).sizeDelta * 0.5f;
-            float reach = stamp.rectTransform.sizeDelta.x * 0.5f + 20.0f;
-            stamp.rectTransform.anchoredPosition = new Vector2(
+            float reach = stamp.Width * 0.5f + 20.0f;
+            stamp.SetPosition(new Vector2(
                 Mathf.Clamp(target.x, -half.x + reach, half.x - reach),
-                Mathf.Clamp(target.y - 125.0f, -half.y + CaptionBottom + 130.0f, half.y - BannerHeight - 110.0f));
-            float landed = Mathf.Clamp01(time / 0.22f);
-            float size = Mathf.Lerp(2.2f, 1.0f, landed * landed);
-            stamp.rectTransform.localScale = new Vector3(size, size, 1.0f);
-            SetAlpha(stamp, landed * fade * 0.96f);
-            SetAlpha(stampText, landed * fade);
-        }
-
-        private static void SetAlpha(Graphic graphic, float alpha)
-        {
-            Color color = graphic.color;
-            color.a = alpha;
-            graphic.color = color;
+                Mathf.Clamp(target.y - 125.0f, -half.y + CaptionBottom + 130.0f, half.y - BannerHeight - 110.0f)));
+            stamp.SetProgress(time, fade);
         }
     }
 }
