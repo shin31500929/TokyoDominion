@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using TokyoDominion.Core;
 using TokyoDominion.Economy;
 using TokyoDominion.Map;
 using TokyoDominion.Military;
@@ -53,6 +54,9 @@ namespace TokyoDominion.UI
             public bool AftermathShown;
             public float StampTime;
             public bool Featured;
+
+            /// <summary>Not played, by the player's settings. The map only takes on its result in its turn.</summary>
+            public bool Omitted;
             public MapCamera Camera;
             public float Start;
             public int Seed;
@@ -181,6 +185,28 @@ namespace TokyoDominion.UI
             shade.gameObject.SetActive(false);
             animator.overlay.SetActive(false);
             return animator;
+        }
+
+        /// <summary>
+        /// False when there are no battles, or only ones that the player's settings leave out.
+        /// </summary>
+        public static bool HasBattleToShow(MilitarySystem military, IReadOnlyList<BattleResult> battles)
+        {
+            if (GameSettings.ShowOtherBattles)
+            {
+                return battles.Count > 0;
+            }
+
+            string playerId = military.PlayerFaction.Id;
+            foreach (BattleResult battle in battles)
+            {
+                if (battle.AttackerFactionId == playerId || battle.DefenderFactionId == playerId)
+                {
+                    return true;
+                }
+            }
+
+            return false;
         }
 
         /// <summary>
@@ -315,6 +341,15 @@ namespace TokyoDominion.UI
                     Featured = attacker.IsPlayer || defender.IsPlayer,
                     Seed = clips.Count * 100 + attacker.Index,
                 };
+                if (!clip.Featured && !GameSettings.ShowOtherBattles)
+                {
+                    clip.Omitted = true;
+                    clip.Camera = view;
+                    clip.Start = endTime;
+                    clips.Add(clip);
+                    continue;
+                }
+
                 clip.Camera = clip.Featured
                     ? map.GetCameraFor(battle.SourceId, battle.TargetId)
                     : map.WholeMainlandCamera;
@@ -429,7 +464,8 @@ namespace TokyoDominion.UI
 
         private void Update()
         {
-            clock += Mathf.Min(Time.unscaledDeltaTime, MaxFrameSeconds) * (IsAtNormalSpeed() ? 1.0f : quickSpeed);
+            clock += Mathf.Min(Time.unscaledDeltaTime, MaxFrameSeconds) * GameSettings.EffectSpeed *
+                (IsAtNormalSpeed() ? 1.0f : quickSpeed);
             if (clock >= endTime)
             {
                 Finish();
@@ -460,7 +496,7 @@ namespace TokyoDominion.UI
 
         private void Skip()
         {
-            if (clock >= SkipGuardSeconds)
+            if (clock >= SkipGuardSeconds * GameSettings.EffectSpeed)
             {
                 Finish();
             }
@@ -506,7 +542,16 @@ namespace TokyoDominion.UI
             foreach (Clip clip in clips)
             {
                 float time = clock - clip.Start;
-                if (time >= 0.0f)
+                if (time < 0.0f)
+                {
+                    continue;
+                }
+
+                if (clip.Omitted)
+                {
+                    ApplyOmitted(clip);
+                }
+                else
                 {
                     DrawClip(clip, time);
                 }
@@ -774,17 +819,7 @@ namespace TokyoDominion.UI
                 {
                     clip.PreviousFill = graphic.FillColor;
                     SetRevealArea(clip, graphic);
-                    // The rest of the beaten faction's land changes hands at the same moment.
-                    var newOwners = new Dictionary<string, string>(StringComparer.Ordinal)
-                    {
-                        [battle.TargetId] = battle.AttackerFactionId,
-                    };
-                    foreach (string id in battle.AbsorbedIds)
-                    {
-                        newOwners[id] = battle.AttackerFactionId;
-                    }
-
-                    map.ShowNewOwners(military, newOwners);
+                    ShowConquest(battle);
                 }
             }
 
@@ -797,11 +832,42 @@ namespace TokyoDominion.UI
             ShowResult(clip);
         }
 
-        /// <summary>The counterattack took its toll, and perhaps the attacker's whole empire fell with it.</summary>
-        private void ShowAftermath(Clip clip, float time)
+        /// <summary>Puts the result of a battle that is not played on the map, so that later ones start from it.</summary>
+        private void ApplyOmitted(Clip clip)
         {
-            clip.AftermathShown = true;
-            BattleResult battle = clip.Battle;
+            if (clip.Resolved)
+            {
+                return;
+            }
+
+            clip.Resolved = true;
+            if (clip.Battle.AttackerWon)
+            {
+                ShowConquest(clip.Battle);
+            }
+
+            ShowAftermathOwners(clip.Battle);
+            map.ShowStrengthsAfter(clip.Battle);
+        }
+
+        /// <summary>The target and the rest of the beaten faction's land change hands at the same moment.</summary>
+        private void ShowConquest(BattleResult battle)
+        {
+            var newOwners = new Dictionary<string, string>(StringComparer.Ordinal)
+            {
+                [battle.TargetId] = battle.AttackerFactionId,
+            };
+            foreach (string id in battle.AbsorbedIds)
+            {
+                newOwners[id] = battle.AttackerFactionId;
+            }
+
+            map.ShowNewOwners(military, newOwners);
+        }
+
+        /// <summary>What a counterattack took, and the land set free by the attacker's fall.</summary>
+        private void ShowAftermathOwners(BattleResult battle)
+        {
             var newOwners = new Dictionary<string, string>(StringComparer.Ordinal);
             if (battle.CounterTookSource)
             {
@@ -818,6 +884,14 @@ namespace TokyoDominion.UI
             }
 
             map.ShowNewOwners(military, newOwners);
+        }
+
+        /// <summary>The counterattack took its toll, and perhaps the attacker's whole empire fell with it.</summary>
+        private void ShowAftermath(Clip clip, float time)
+        {
+            clip.AftermathShown = true;
+            BattleResult battle = clip.Battle;
+            ShowAftermathOwners(battle);
             map.ShowStrengthsAfter(battle);
             bool isPlayerHit = clip.Attacker.IsPlayer;
             string text = battle.Collapse != null
