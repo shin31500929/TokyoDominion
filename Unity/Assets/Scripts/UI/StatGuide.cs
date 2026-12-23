@@ -219,7 +219,7 @@ namespace TokyoDominion.UI
                 case StatTopic.Troops:
                     return new List<string>
                     {
-                        $"軍事の「部隊編成」で、上限の{Percent(MilitaryBalance.RecruitShare)}まで一度に増やせる",
+                        $"軍事の「部隊編成」で、上限の{Percent(MilitaryBalance.RecruitShare)}まで一度に増やせる。「一括編成」なら全領土をまとめて編成できる",
                         "隣り合う自分の領土から移動できる",
                         "戦いで減る。攻めて敗れると、反撃を受けてさらに減ることがある",
                         $"領土が2つ以上あると、統治コストで毎ターン減る（1つ増えるごとに" +

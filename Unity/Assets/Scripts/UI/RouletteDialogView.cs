@@ -18,7 +18,43 @@ namespace TokyoDominion.UI
             Detail = detail;
         }
 
+        /// <summary>
+        /// For an action that spins once for each of several places: every draw. The wheel ends up with a slice
+        /// for each of them.
+        /// </summary>
+        public RouletteOutcome(IReadOnlyList<RouletteRoll> rolls, string headline, string detail)
+            : this(rolls[0], headline, detail)
+        {
+            Rolls = rolls;
+        }
+
         public RouletteRoll Roll { get; }
+
+        /// <summary>Every draw when there were several, otherwise null.</summary>
+        public IReadOnlyList<RouletteRoll> Rolls { get; }
+
+        /// <summary>True when the action, or at least one of its draws, succeeded.</summary>
+        public bool Success
+        {
+            get
+            {
+                if (Rolls == null)
+                {
+                    return Roll.Success;
+                }
+
+                foreach (RouletteRoll roll in Rolls)
+                {
+                    if (roll.Success)
+                    {
+                        return true;
+                    }
+                }
+
+                return false;
+            }
+        }
+
         public string Headline { get; }
         public string Detail { get; }
     }
@@ -36,6 +72,15 @@ namespace TokyoDominion.UI
         public Func<int, string> GetBoostEffect { get; set; }
         public Func<int, float> GetChance { get; set; }
         public Func<int, float> GetCost { get; set; }
+
+        /// <summary>
+        /// What the button for an amount of extra money says instead of that amount. Null, or returning null,
+        /// for the amount.
+        /// </summary>
+        public Func<int, string> GetPriceLabel { get; set; }
+
+        /// <summary>Text to put before the note below the cost, e.g. what would be left. None by default.</summary>
+        public Func<int, string> GetCostNote { get; set; }
 
         /// <summary>Why the action cannot be done with this much extra money, or null when it can.</summary>
         public Func<int, string> GetBlocker { get; set; }
@@ -133,10 +178,12 @@ namespace TokyoDominion.UI
         private string resultHeadline;
         private string resultDetail;
         private Color resultColor;
+        private IReadOnlyList<RouletteRoll> resultRolls;
 
         private Text titleText;
         private Text descriptionText;
         private Text hubText;
+        private Text pointerText;
         private Text resultText;
         private Text resultDetailText;
         private GameObject boostBox;
@@ -231,7 +278,7 @@ namespace TokyoDominion.UI
             wheel.raycastTarget = false;
             hubText = ScreenUIFactory.CreateText(root, "WheelHub", string.Empty, new Vector2(WheelX, WheelY),
                 new Vector2(160.0f, 100.0f), 24, TextAnchor.MiddleCenter, true);
-            ScreenUIFactory.CreateText(root, "WheelPointer", "▼", new Vector2(WheelX, WheelY + WheelSize * 0.5f + 6.0f),
+            pointerText = ScreenUIFactory.CreateText(root, "WheelPointer", "▼", new Vector2(WheelX, WheelY + WheelSize * 0.5f + 6.0f),
                 new Vector2(80.0f, 60.0f), 48, TextAnchor.MiddleCenter, true);
 
             BuildBoostBox(root);
@@ -289,6 +336,8 @@ namespace TokyoDominion.UI
             resultText.text = string.Empty;
             resultDetailText.text = string.Empty;
             hubText.text = string.Empty;
+            resultRolls = null;
+            pointerText.gameObject.SetActive(true);
             wheel.rectTransform.localEulerAngles = Vector3.zero;
             cancelButton.gameObject.SetActive(true);
             gameObject.SetActive(true);
@@ -318,7 +367,9 @@ namespace TokyoDominion.UI
 
             float cost = request.GetCost(boost);
             costText.text = $"費用の合計 <b>{(cost > 0.0f ? EconomyFormat.Money(cost) : "なし")}</b>" +
-                            (cost > 0.0f ? "\n<size=18>失敗しても費用は戻りません</size>" : string.Empty);
+                            (cost > 0.0f
+                                ? $"\n<size=18>{request.GetCostNote?.Invoke(boost)}失敗しても費用は戻りません</size>"
+                                : string.Empty);
             SetMainButton("回す", request.GetBlocker(boost));
         }
 
@@ -338,7 +389,8 @@ namespace TokyoDominion.UI
 
             string price = step == 0
                 ? "追加なし"
-                : $"追加 {EconomyFormat.Money(request.GetCost(step) - request.GetCost(0))}";
+                : request.GetPriceLabel?.Invoke(step) ??
+                  $"追加 {EconomyFormat.Money(request.GetCost(step) - request.GetCost(0))}";
             option.Price.text = step == 0 || string.IsNullOrEmpty(note) ? price : $"{price}　<size=18>{note}</size>";
             option.Chance.text = $"{request.GetChance(step) * 100.0f:0}%";
             Color textColor = available ? Color.white : SubtleTextColor;
@@ -376,6 +428,27 @@ namespace TokyoDominion.UI
             }
 
             wheel.SetSlices(slices);
+        }
+
+        /// <summary>The wheel after several draws: a slice for each, in order, clockwise from the top.</summary>
+        private void ShowTallyWheel(IReadOnlyList<RouletteRoll> rolls)
+        {
+            ClearLabels();
+            int successes = 0;
+            var slices = new List<WheelSlice>();
+            for (int index = 0; index < rolls.Count; index++)
+            {
+                bool success = rolls[index].Success;
+                successes += success ? 1 : 0;
+                AddActionSlice(slices, (float)index / rolls.Count, (index + 1.0f) / rolls.Count,
+                    success ? "○" : "×", success ? SuccessColor : FailureColor);
+            }
+
+            wheel.SetSlices(slices);
+            wheel.rectTransform.localEulerAngles = Vector3.zero;
+            // No single place on this wheel was drawn.
+            pointerText.gameObject.SetActive(false);
+            hubText.text = $"<size=20>成功</size>\n<size=36>{successes}</size><size=22>/{rolls.Count}</size>";
         }
 
         private void AddActionSlice(List<WheelSlice> slices, float start, float end, string mark, Color color)
@@ -495,7 +568,8 @@ namespace TokyoDominion.UI
 
             resultHeadline = outcome.Headline;
             resultDetail = outcome.Detail;
-            resultColor = outcome.Roll.Success ? EconomyFormat.GainColor : EconomyFormat.LossColor;
+            resultRolls = outcome.Rolls;
+            resultColor = outcome.Success ? EconomyFormat.GainColor : EconomyFormat.LossColor;
             boostBox.SetActive(false);
             StartSpin(GetWheelPosition(outcome.Roll));
         }
@@ -580,6 +654,11 @@ namespace TokyoDominion.UI
         {
             phase = Phase.Done;
             wheel.rectTransform.localEulerAngles = new Vector3(0.0f, 0.0f, targetAngle);
+            if (resultRolls != null)
+            {
+                ShowTallyWheel(resultRolls);
+            }
+
             resultText.text = EconomyFormat.Colored(resultHeadline, resultColor);
             resultDetailText.text = resultDetail;
             SetMainButton(doneLabel, null);

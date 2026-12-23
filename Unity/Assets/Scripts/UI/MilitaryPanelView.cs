@@ -13,7 +13,8 @@ namespace TokyoDominion.UI
     /// <summary>
     /// The 軍事 screen that replaces the map. It works on one of the player's territories at a time
     /// (the 拠点): raise troops there (部隊編成), train them, and send them into a neighbouring
-    /// municipality (侵攻) or to a neighbouring territory of the player's own (移動).
+    /// municipality (侵攻) or to a neighbouring territory of the player's own (移動). 一括編成 raises troops in
+    /// all of the player's territories.
     /// </summary>
     public sealed class MilitaryPanelView : MonoBehaviour
     {
@@ -26,6 +27,9 @@ namespace TokyoDominion.UI
         private static readonly Color MoveColor = UITheme.Neutral;
 
         private const float RowHeight = 66.0f;
+
+        /// <summary>How many failed territories the result of a 一括編成 names.</summary>
+        private const int MaxNamedFailures = 6;
 
         private readonly List<GameObject> rows = new List<GameObject>();
 
@@ -40,6 +44,7 @@ namespace TokyoDominion.UI
         private Text trainingText;
         private Text resultText;
         private Button recruitButton;
+        private Button bulkRecruitButton;
         private Button trainingButton;
         private RectTransform rowArea;
         private string baseId;
@@ -183,6 +188,7 @@ namespace TokyoDominion.UI
             float cardY = top - 310.0f;
             BuildActionCard("部隊編成", new Vector2(-cardWidth * 0.5f - 10.0f, cardY), new Vector2(cardWidth, 150.0f),
                 Recruit, out recruitText, out recruitButton);
+            BuildBulkRecruitButton();
             BuildActionCard("軍事訓練", new Vector2(cardWidth * 0.5f + 10.0f, cardY), new Vector2(cardWidth, 150.0f),
                 Train, out trainingText, out trainingButton);
 
@@ -214,8 +220,27 @@ namespace TokyoDominion.UI
                 new Vector2(innerWidth * 0.36f, 64.0f), action, 22);
         }
 
+        /// <summary>Puts 一括編成 above the card's own button, which makes room for it.</summary>
+        private void BuildBulkRecruitButton()
+        {
+            const float height = 58.0f;
+            const float offset = 33.0f;
+            RectTransform single = (RectTransform)recruitButton.transform;
+            float x = single.anchoredPosition.x;
+            single.sizeDelta = new Vector2(single.sizeDelta.x, height);
+            single.anchoredPosition = new Vector2(x, -offset);
+            bulkRecruitButton = ScreenUIFactory.CreateButton(single.parent, "一括編成", new Vector2(x, offset),
+                single.sizeDelta, RecruitAll, 22);
+        }
+
         private void RefreshActionCards(MunicipalityState territory)
         {
+            string playerId = military.PlayerFaction.Id;
+            bulkRecruitButton.gameObject.SetActive(military.CountTerritories(playerId) > 1);
+            string bulkBlocker = military.GetBulkRecruitBlocker(playerId);
+            SetActionButton(bulkRecruitButton, bulkBlocker,
+                $"一括編成 <size=17>{military.GetBulkRecruitTargets(playerId).Count}か所</size>", MilitaryColor);
+
             int amount = MilitaryBalance.RecruitAmount(territory);
             recruitText.text =
                 $"兵 {EconomyFormat.Colored($"+{amount:N0}人", EconomyFormat.GainColor)}（上限の25%）\n" +
@@ -395,6 +420,69 @@ namespace TokyoDominion.UI
             }, $"{territory.Name}の部隊編成");
         }
 
+        /// <summary>Raises troops in every territory that can, or in as many as the money allows.</summary>
+        private void RecruitAll()
+        {
+            string playerId = military.PlayerFaction.Id;
+            List<MunicipalityState> targets = military.GetBulkRecruitTargets(playerId);
+            int waiting = military.CountRecruitable(playerId);
+            int most = 0;
+            foreach (MunicipalityState target in targets)
+            {
+                most += MilitaryBalance.RecruitAmount(target);
+            }
+
+            RequestRoulette(new RouletteRequest
+            {
+                Title = $"一括編成　—　{targets.Count}か所",
+                Description = $"全部成功すると兵力 +{most:N0}人　" +
+                              (targets.Count < waiting
+                                  ? $"資金が足りる{targets.Count}か所だけを、敵に接する領土から編成します"
+                                  : "成功・失敗は領土ごとに決まります"),
+                GetBoostEffect = boost => CountTargets(boost) < targets.Count ? $"{CountTargets(boost)}か所だけ" : null,
+                // With fewer territories the difference in cost says nothing, and can even be negative.
+                GetPriceLabel = boost => CountTargets(boost) < targets.Count
+                    ? $"合計 {EconomyFormat.Money(military.GetBulkRecruitCost(playerId, boost))}"
+                    : null,
+                GetChance = boost => RouletteBalance.BoostedChance(RouletteBalance.RecruitChance, boost),
+                GetCost = boost => military.GetBulkRecruitCost(playerId, boost),
+                GetCostNote = boost =>
+                    $"残りの資金 {EconomyFormat.Money(military.GetTreasury(playerId) - military.GetBulkRecruitCost(playerId, boost))}・",
+                GetBlocker = boost => military.GetBulkRecruitBlocker(playerId, boost),
+                Execute = boost => military.TryRecruitAll(playerId, boost, out BulkRecruitResult result, out string error)
+                    ? DescribeBulkResult(result)
+                    : ShowError(error),
+            }, "一括編成");
+
+            int CountTargets(int boost) => military.GetBulkRecruitTargets(playerId, boost).Count;
+        }
+
+        private static RouletteOutcome DescribeBulkResult(BulkRecruitResult result)
+        {
+            var rolls = new List<RouletteRoll>();
+            var failed = new List<string>();
+            foreach (RecruitResult recruit in result.Recruits)
+            {
+                rolls.Add(recruit.Roll);
+                if (!recruit.Roll.Success)
+                {
+                    failed.Add(recruit.Territory.Name);
+                }
+            }
+
+            string detail = result.Raised > 0
+                ? EconomyFormat.Colored($"兵力 +{result.Raised:N0}人", EconomyFormat.GainColor) + "\n"
+                : string.Empty;
+            detail += EconomyFormat.Colored("資金 " + EconomyFormat.SignedMoney(-result.Cost), EconomyFormat.LossColor);
+            if (failed.Count > 0)
+            {
+                string rest = failed.Count > MaxNamedFailures ? $" ほか{failed.Count - MaxNamedFailures}か所" : string.Empty;
+                detail += $"\n<size=20>失敗: {string.Join("・", failed.GetRange(0, Mathf.Min(MaxNamedFailures, failed.Count)))}{rest}</size>";
+            }
+
+            return new RouletteOutcome(rolls, $"{result.Successes}/{rolls.Count}か所で成功", detail);
+        }
+
         /// <summary>
         /// Opens the roulette. Once its result is closed, the panel shows it too and the screen refreshes.
         /// </summary>
@@ -408,7 +496,7 @@ namespace TokyoDominion.UI
             {
                 resultText.text = $"{actionName}　" +
                                   EconomyFormat.Colored(outcome.Headline,
-                                      outcome.Roll.Success ? EconomyFormat.GainColor : EconomyFormat.LossColor) +
+                                      outcome.Success ? EconomyFormat.GainColor : EconomyFormat.LossColor) +
                                   "　" + outcome.Detail.Replace("\n", "　");
                 (afterAction ?? AfterAction)();
             };
