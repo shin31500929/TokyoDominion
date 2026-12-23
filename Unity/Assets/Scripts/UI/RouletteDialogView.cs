@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using TokyoDominion.Core;
 using TokyoDominion.Military;
 using TokyoDominion.Roulette;
 using UnityEngine;
@@ -523,7 +524,7 @@ namespace TokyoDominion.UI
                 return;
             }
 
-            spinTime += Time.unscaledDeltaTime;
+            spinTime += Time.unscaledDeltaTime * GameSettings.EffectSpeed;
             float remaining = 1.0f - Mathf.Clamp01(spinTime / SpinSeconds);
             if (remaining <= 0.0f)
             {

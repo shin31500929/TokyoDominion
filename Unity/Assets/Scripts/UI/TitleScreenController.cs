@@ -25,6 +25,7 @@ namespace TokyoDominion.UI
         private readonly List<CanvasGroup> menuItems = new List<CanvasGroup>();
         private readonly List<Vector2> menuPositions = new List<Vector2>();
         private Text messageText;
+        private SettingsDialogView settingsDialog;
         private Image curtain;
         private float elapsed;
 
@@ -33,6 +34,7 @@ namespace TokyoDominion.UI
             Canvas canvas = ScreenUIFactory.CreateCanvas("TitleCanvas");
             TitleBackdrop.Create(canvas.transform);
             BuildMenu(canvas.transform);
+            settingsDialog = SettingsDialogView.Create(canvas.transform);
 
             curtain = ScreenUIFactory.CreateImage(canvas.transform, "Curtain", Vector2.zero, Vector2.zero,
                 Color.black);
@@ -73,7 +75,7 @@ namespace TokyoDominion.UI
                 AddEntry(parent, "続きから", DescribeSave(null), ref top, false, false, ContinueGame);
             }
 
-            AddEntry(parent, "設定", "準備中", ref top, false, false, null);
+            AddEntry(parent, "設定", null, ref top, false, true, ShowSettings);
             AddEntry(parent, "終了", null, ref top, false, true, QuitGame);
 
             messageText = ScreenUIFactory.CreateText(parent, "TitleMessage", string.Empty,
@@ -170,6 +172,11 @@ namespace TokyoDominion.UI
             }
 
             SceneManager.LoadScene(MunicipalitySelectScreenController.SceneName);
+        }
+
+        private void ShowSettings()
+        {
+            settingsDialog.Show();
         }
 
         private static void QuitGame()

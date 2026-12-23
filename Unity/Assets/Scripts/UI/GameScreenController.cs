@@ -41,6 +41,7 @@ namespace TokyoDominion.UI
         private Text noticeText;
         private GameObject systemOverlay;
         private Text systemNoteText;
+        private SettingsDialogView settingsDialog;
         private TokyoMapView mapView;
         private InvasionAnimator invasionAnimator;
         private PolicyPanelView policyPanel;
@@ -286,18 +287,21 @@ namespace TokyoDominion.UI
             systemOverlay = shade.gameObject;
 
             Image dialog = ScreenUIFactory.CreatePanel(shade.transform, "SystemDialog", Vector2.zero,
-                new Vector2(600.0f, 440.0f));
-            ScreenUIFactory.CreateText(dialog.transform, "SystemTitle", "システム", new Vector2(0.0f, 165.0f),
+                new Vector2(600.0f, 530.0f));
+            ScreenUIFactory.CreateText(dialog.transform, "SystemTitle", "システム", new Vector2(0.0f, 210.0f),
                 new Vector2(540.0f, 60.0f), 36, TextAnchor.MiddleCenter, true);
             systemNoteText = ScreenUIFactory.CreateText(dialog.transform, "SystemNote", string.Empty,
-                new Vector2(0.0f, 95.0f), new Vector2(540.0f, 80.0f), 21, TextAnchor.MiddleCenter);
+                new Vector2(0.0f, 140.0f), new Vector2(540.0f, 80.0f), 21, TextAnchor.MiddleCenter);
             systemNoteText.color = SubtleTextColor;
-            Button saveButton = ScreenUIFactory.CreateButton(dialog.transform, "セーブ", new Vector2(0.0f, 10.0f),
+            Button saveButton = ScreenUIFactory.CreateButton(dialog.transform, "セーブ", new Vector2(0.0f, 55.0f),
                 new Vector2(440.0f, 70.0f), SaveGame, 28);
             ScreenUIFactory.SetButtonState(saveButton, true);
-            ScreenUIFactory.CreateButton(dialog.transform, "タイトルへ戻る", new Vector2(0.0f, -75.0f),
+            settingsDialog = SettingsDialogView.Create(parent);
+            ScreenUIFactory.CreateButton(dialog.transform, "設定", new Vector2(0.0f, -30.0f),
+                new Vector2(440.0f, 64.0f), settingsDialog.Show, 26);
+            ScreenUIFactory.CreateButton(dialog.transform, "タイトルへ戻る", new Vector2(0.0f, -112.0f),
                 new Vector2(440.0f, 64.0f), gameManager.ReturnToTitle, 26);
-            ScreenUIFactory.CreateButton(dialog.transform, "閉じる", new Vector2(0.0f, -160.0f),
+            ScreenUIFactory.CreateButton(dialog.transform, "閉じる", new Vector2(0.0f, -192.0f),
                 new Vector2(440.0f, 60.0f), ToggleSystemOverlay, 26);
             systemOverlay.SetActive(false);
         }
@@ -678,7 +682,7 @@ namespace TokyoDominion.UI
         private void PlayInvasions(GameManager gameManager, IReadOnlyList<BattleResult> battles,
             FactionRanking rankingBefore, System.Action onFinished)
         {
-            if (invasionAnimator == null || battles.Count == 0)
+            if (invasionAnimator == null || !InvasionAnimator.HasBattleToShow(gameManager.Military, battles))
             {
                 onFinished();
                 return;
