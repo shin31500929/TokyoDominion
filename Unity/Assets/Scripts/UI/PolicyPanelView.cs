@@ -245,7 +245,7 @@ namespace TokyoDominion.UI
             ScreenUIFactory.CreateText(cardTransform, "Industry", DescribeIndustry(target),
                 new Vector2(0.0f, top - 168.0f), new Vector2(innerWidth, 36.0f), 21, TextAnchor.MiddleLeft);
             Text basis = ScreenUIFactory.CreateText(cardTransform, "Basis",
-                $"根拠　{specialty.Basis}（{specialty.Rank}）", new Vector2(0.0f, top - 212.0f),
+                $"由来　{specialty.Basis}（{specialty.Rank}）", new Vector2(0.0f, top - 212.0f),
                 new Vector2(innerWidth, 36.0f), 21, TextAnchor.MiddleLeft);
             basis.color = SubtleTextColor;
             return card.gameObject;
