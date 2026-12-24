@@ -14,19 +14,22 @@ namespace TokyoDominion.UI
 {
     /// <summary>
     /// The main game screen: a status bar on top, the command menu on the left, the map of
-    /// Tokyo in the middle and the selected municipality's details on the right.
+    /// Tokyo in the middle and the selected municipality's details on the right. The command screens
+    /// cover the map and the details, so that their buttons are large enough for a finger.
     /// </summary>
     public sealed class GameScreenController : MonoBehaviour
     {
         private static readonly Color BarColor = new Color(0.024f, 0.026f, 0.054f, 0.97f);
         private static readonly Color SubtleTextColor = UITheme.SubtleText;
 
-        private const float TopBarHeight = 110.0f;
-        private const float Margin = 12.0f;
-        private const float MenuWidth = 220.0f;
-        private const float PanelWidth = 460.0f;
-        private const float ReferenceWidth = 1920.0f;
-        private const float ReferenceHeight = 1080.0f;
+        private const float TopBarHeight = 88.0f;
+        private const float Margin = 10.0f;
+        private const float StatusWidth = 152.0f;
+        private const float MenuWidth = 170.0f;
+        private const float PanelWidth = 336.0f;
+        private const int MaxNews = 5;
+        private const float ReferenceWidth = ScreenUIFactory.LayoutWidth;
+        private const float ReferenceHeight = ScreenUIFactory.LayoutHeight;
 
         private readonly Dictionary<string, Text> statusValues = new Dictionary<string, Text>();
         private readonly Dictionary<string, Text> statusDeltas = new Dictionary<string, Text>();
@@ -39,7 +42,12 @@ namespace TokyoDominion.UI
         private StatTableView factTable;
         private StatTableView ratingTable;
         private Text detailText;
-        private Text noticeText;
+        private GameObject detailPanel;
+        private RectTransform detailItems;
+        private float detailTextTop;
+        private GameObject reportPanel;
+        private RectTransform reportItems;
+        private Text reportText;
         private GameObject systemOverlay;
         private Text systemNoteText;
         private SettingsDialogView settingsDialog;
@@ -78,10 +86,11 @@ namespace TokyoDominion.UI
             BuildTopBar(canvas.transform);
             BuildMenu(canvas.transform);
             BuildMap(canvas.transform, gameManager, player);
+            BuildDetailPanel(canvas.transform);
             BuildPolicyPanel(canvas.transform);
             BuildMilitaryPanel(canvas.transform);
             BuildDiplomacyPanel(canvas.transform);
-            BuildDetailPanel(canvas.transform);
+            BuildReportPanel(canvas.transform);
             BuildSystemOverlay(canvas.transform, gameManager);
             BuildRankingOverlay(canvas.transform);
             BuildResultOverlay(canvas.transform, gameManager);
@@ -111,12 +120,6 @@ namespace TokyoDominion.UI
             ScreenUIFactory.CreateImage(barTransform, "TopBarLine", new Vector2(0.0f, -TopBarHeight * 0.5f + 1.0f),
                 new Vector2(ReferenceWidth * 2.0f, 2.0f), UITheme.Primary);
 
-            ScreenUIFactory.CreateText(barTransform, "GameTitle", "TOKYO DOMINION",
-                new Vector2(left + 220.0f, 16.0f), new Vector2(400.0f, 50.0f), 36, TextAnchor.MiddleLeft, true);
-            Text subtitle = ScreenUIFactory.CreateText(barTransform, "GameSubtitle", "東京統一戦略シミュレーション",
-                new Vector2(left + 220.0f, -28.0f), new Vector2(400.0f, 34.0f), 20, TextAnchor.MiddleLeft);
-            subtitle.color = SubtleTextColor;
-
             // Each value shows its change since the end of the previous turn in green or red.
             var items = new (string Label, StatTopic Topic)[]
             {
@@ -127,36 +130,36 @@ namespace TokyoDominion.UI
                 ("治安", StatTopic.Security),
                 ("安定", StatTopic.Stability),
             };
-            float x = -440.0f;
+            float x = left + Margin + StatusWidth * 0.5f;
             foreach ((string label, StatTopic topic) in items)
             {
                 GameObject item = ScreenUIFactory.CreateRectObject(label + "Status", barTransform,
-                    new Vector2(x, 0.0f), new Vector2(165.0f, TopBarHeight - 6.0f));
+                    new Vector2(x, 0.0f), new Vector2(StatusWidth, TopBarHeight - 4.0f));
                 ScreenUIFactory.MakeTappable(item, () => ExplainStat(topic));
                 Transform itemTransform = item.transform;
                 Text caption = ScreenUIFactory.CreateText(itemTransform, label + "Caption",
-                    label + StatGuide.TapMark, new Vector2(0.0f, 32.0f), new Vector2(165.0f, 26.0f), 19,
+                    label + StatGuide.TapMark, new Vector2(0.0f, 27.0f), new Vector2(StatusWidth, 24.0f), 18,
                     TextAnchor.MiddleLeft);
                 caption.color = SubtleTextColor;
                 Text value = ScreenUIFactory.CreateText(itemTransform, label + "Value", string.Empty,
-                    Vector2.zero, new Vector2(165.0f, 42.0f), 30, TextAnchor.MiddleLeft, true);
+                    new Vector2(0.0f, 1.0f), new Vector2(StatusWidth, 32.0f), 26, TextAnchor.MiddleLeft, true);
                 value.horizontalOverflow = HorizontalWrapMode.Overflow;
                 statusValues[label] = value;
                 Text delta = ScreenUIFactory.CreateText(itemTransform, label + "Delta", string.Empty,
-                    new Vector2(0.0f, -34.0f), new Vector2(165.0f, 26.0f), 19, TextAnchor.MiddleLeft, true);
+                    new Vector2(0.0f, -27.0f), new Vector2(StatusWidth, 24.0f), 18, TextAnchor.MiddleLeft, true);
                 delta.horizontalOverflow = HorizontalWrapMode.Overflow;
                 statusDeltas[label] = delta;
-                x += 170.0f;
+                x += StatusWidth;
             }
 
             dateText = ScreenUIFactory.CreateText(barTransform, "TurnCaption", "ターン",
-                new Vector2(615.0f, 22.0f), new Vector2(200.0f, 30.0f), 20, TextAnchor.MiddleCenter);
+                new Vector2(358.0f, 22.0f), new Vector2(200.0f, 28.0f), 19, TextAnchor.MiddleCenter);
             dateText.color = SubtleTextColor;
             turnText = ScreenUIFactory.CreateText(barTransform, "TurnValue", string.Empty,
-                new Vector2(615.0f, -16.0f), new Vector2(160.0f, 46.0f), 36, TextAnchor.MiddleCenter, true);
+                new Vector2(358.0f, -14.0f), new Vector2(160.0f, 42.0f), 34, TextAnchor.MiddleCenter, true);
 
-            Button advance = ScreenUIFactory.CreateButton(barTransform, "次のターン ≫", new Vector2(840.0f, 0.0f),
-                new Vector2(210.0f, 76.0f), AdvanceTurn, 26);
+            Button advance = ScreenUIFactory.CreateButton(barTransform, "次のターン ≫", new Vector2(565.0f, 1.0f),
+                new Vector2(210.0f, 78.0f), AdvanceTurn, 27);
             ScreenUIFactory.SetButtonState(advance, true);
         }
 
@@ -182,25 +185,31 @@ namespace TokyoDominion.UI
                 ("システム", ToggleSystemOverlay),
             };
 
-            const float buttonHeight = 74.0f;
-            float y = ContentHeight * 0.5f - 20.0f - buttonHeight * 0.5f;
+            const float gap = 8.0f;
+            float pitch = (ContentHeight - 24.0f + gap) / entries.Length;
+            float buttonHeight = pitch - gap;
+            float y = ContentHeight * 0.5f - 12.0f - buttonHeight * 0.5f;
             foreach ((string label, UnityEngine.Events.UnityAction action) in entries)
             {
                 menuButtons[label] = ScreenUIFactory.CreateButton(menu.transform, label, new Vector2(0.0f, y),
-                    new Vector2(MenuWidth - 24.0f, buttonHeight), action, 30);
-                y -= buttonHeight + 10.0f;
+                    new Vector2(MenuWidth - 20.0f, buttonHeight), action, 28);
+                y -= pitch;
             }
-
-            noticeText = ScreenUIFactory.CreateText(menu.transform, "MenuNotice", string.Empty,
-                new Vector2(0.0f, -ContentHeight * 0.5f + 162.0f), new Vector2(MenuWidth - 24.0f, 300.0f), 20,
-                TextAnchor.LowerCenter);
-            noticeText.color = SubtleTextColor;
         }
 
         private static void GetCenterArea(out Vector2 position, out Vector2 size)
         {
             float left = -ReferenceWidth * 0.5f + Margin * 2.0f + MenuWidth;
             float right = ReferenceWidth * 0.5f - Margin * 2.0f - PanelWidth;
+            position = new Vector2((left + right) * 0.5f, ContentCenterY);
+            size = new Vector2(right - left, ContentHeight);
+        }
+
+        /// <summary>The place of the command screens: everything to the right of the menu.</summary>
+        private static void GetWideArea(out Vector2 position, out Vector2 size)
+        {
+            float left = -ReferenceWidth * 0.5f + Margin * 2.0f + MenuWidth;
+            float right = ReferenceWidth * 0.5f - Margin;
             position = new Vector2((left + right) * 0.5f, ContentCenterY);
             size = new Vector2(right - left, ContentHeight);
         }
@@ -212,12 +221,13 @@ namespace TokyoDominion.UI
             if (gameManager.MapShapes == null || gameManager.MapShapes.Count == 0)
             {
                 ScreenUIFactory.CreateText(parent, "MapUnavailable", "地図データを読み込めませんでした",
-                    position, new Vector2(size.x, 80.0f), 30, TextAnchor.MiddleCenter);
+                    position, new Vector2(size.x, 80.0f), 28, TextAnchor.MiddleCenter);
                 return;
             }
 
             mapView = TokyoMapView.Create(parent, position, size, gameManager.MapShapes, gameManager.Municipalities);
             mapView.MunicipalitySelected += ShowMunicipality;
+            mapView.MunicipalitySelected += _ => HideReport();
             mapView.RankingRequested += ShowRanking;
             mapView.ShowFactions(gameManager.Military, gameManager.Economy);
             mapView.FocusOn(player.Id);
@@ -225,7 +235,7 @@ namespace TokyoDominion.UI
 
         private void BuildPolicyPanel(Transform parent)
         {
-            GetCenterArea(out Vector2 position, out Vector2 size);
+            GetWideArea(out Vector2 position, out Vector2 size);
             policyPanel = PolicyPanelView.Create(parent, position, size);
             policyPanel.PolicyExecuted += OnPolicyExecuted;
             policyPanel.Hide();
@@ -233,7 +243,7 @@ namespace TokyoDominion.UI
 
         private void BuildMilitaryPanel(Transform parent)
         {
-            GetCenterArea(out Vector2 position, out Vector2 size);
+            GetWideArea(out Vector2 position, out Vector2 size);
             militaryPanel = MilitaryPanelView.Create(parent, position, size);
             militaryPanel.Changed += OnMilitaryChanged;
             militaryPanel.InvasionFought += PlayPlayerInvasion;
@@ -242,7 +252,7 @@ namespace TokyoDominion.UI
 
         private void BuildDiplomacyPanel(Transform parent)
         {
-            GetCenterArea(out Vector2 position, out Vector2 size);
+            GetWideArea(out Vector2 position, out Vector2 size);
             diplomacyPanel = DiplomacyPanelView.Create(parent, position, size);
             diplomacyPanel.Changed += OnDiplomacyChanged;
             diplomacyPanel.Hide();
@@ -253,33 +263,87 @@ namespace TokyoDominion.UI
             float x = ReferenceWidth * 0.5f - Margin - PanelWidth * 0.5f;
             Image panel = ScreenUIFactory.CreatePanel(parent, "DetailPanel", new Vector2(x, ContentCenterY),
                 new Vector2(PanelWidth, ContentHeight));
+            detailPanel = panel.gameObject;
             Transform panelTransform = panel.transform;
             float top = ContentHeight * 0.5f;
-            float innerWidth = PanelWidth - 40.0f;
+            float innerWidth = PanelWidth - 32.0f;
 
             selectedNameText = ScreenUIFactory.CreateText(panelTransform, "SelectedName", string.Empty,
-                new Vector2(0.0f, top - 50.0f), new Vector2(innerWidth, 60.0f), 42, TextAnchor.MiddleLeft, true);
+                new Vector2(0.0f, top - 36.0f), new Vector2(innerWidth, 48.0f), 34, TextAnchor.MiddleLeft, true);
             badgeText = ScreenUIFactory.CreateText(panelTransform, "Badge", string.Empty,
-                new Vector2(0.0f, top - 106.0f), new Vector2(innerWidth, 52.0f), 21, TextAnchor.MiddleLeft, true);
-
-            ScreenUIFactory.CreateImage(panelTransform, "StatsDivider", new Vector2(0.0f, top - 136.0f),
+                new Vector2(0.0f, top - 86.0f), new Vector2(innerWidth, 48.0f), 19, TextAnchor.MiddleLeft, true);
+            ScreenUIFactory.CreateImage(panelTransform, "StatsDivider", new Vector2(0.0f, top - 114.0f),
                 new Vector2(innerWidth, 2.0f), new Color(1.0f, 1.0f, 1.0f, 0.12f));
-            factTable = StatTableView.CreateFacts(panelTransform, "Facts", new Vector2(0.0f, top - 140.0f), innerWidth,
-                34.0f, 22, 2, "人口", "兵力", "資金", "予算");
-            ratingTable = StatTableView.CreateRatings(panelTransform, "Ratings", new Vector2(0.0f, top - 216.0f),
-                innerWidth, 32.0f, 22, "経済", "産業", "インフラ", "治安", "練度", "外交", "安定");
+
+            const float buttonArea = 98.0f;
+            float scrollHeight = ContentHeight - 116.0f - buttonArea;
+            detailItems = ScreenUIFactory.CreateScrollArea(panelTransform, "DetailScroll",
+                new Vector2(0.0f, top - 116.0f - scrollHeight * 0.5f), new Vector2(innerWidth, scrollHeight));
+            const float rowHeight = 46.0f;
+            const int factCount = 4;
+            factTable = StatTableView.CreateFacts(detailItems, "Facts", Vector2.zero, innerWidth, rowHeight, 22, 1,
+                "人口", "兵力", "資金", "予算");
+            ratingTable = StatTableView.CreateRatings(detailItems, "Ratings", new Vector2(0.0f, -rowHeight * factCount),
+                innerWidth, rowHeight, 22, "経済", "産業", "インフラ", "治安", "練度", "外交", "安定");
             factTable.ExplainOnTap(ExplainStat, StatTopic.Population, StatTopic.Troops, StatTopic.Treasury,
                 StatTopic.Budget);
             ratingTable.ExplainOnTap(ExplainStat, StatGuide.Ratings);
 
-            ScreenUIFactory.CreateText(panelTransform, "DetailCaption", "詳細情報",
-                new Vector2(0.0f, top - 474.0f), new Vector2(innerWidth, 36.0f), 24, TextAnchor.MiddleLeft, true);
-            detailText = ScreenUIFactory.CreateText(panelTransform, "Detail", string.Empty,
-                new Vector2(0.0f, top - 604.0f), new Vector2(innerWidth, 220.0f), 21, TextAnchor.UpperLeft);
+            detailTextTop = rowHeight * (factCount + StatGuide.Ratings.Length) + 14.0f;
+            detailText = ScreenUIFactory.CreateText(detailItems, "Detail", string.Empty, Vector2.zero,
+                new Vector2(innerWidth, 0.0f), 20, TextAnchor.UpperLeft);
+            detailText.lineSpacing = 1.15f;
+            detailText.raycastTarget = false;
 
-            float bottom = -ContentHeight * 0.5f;
-            ScreenUIFactory.CreateButton(panelTransform, "自分の自治体を表示", new Vector2(0.0f, bottom + 56.0f),
-                new Vector2(innerWidth, 64.0f), ShowPlayerMunicipality, 26);
+            ScreenUIFactory.CreateButton(panelTransform, "自分の自治体へ", new Vector2(0.0f, -top + 50.0f),
+                new Vector2(innerWidth, 76.0f), ShowPlayerMunicipality, 25);
+        }
+
+        /// <summary>
+        /// The turn's report, over the details. Closing it, picking a municipality or opening a screen
+        /// brings back what is under it.
+        /// </summary>
+        private void BuildReportPanel(Transform parent)
+        {
+            float x = ReferenceWidth * 0.5f - Margin - PanelWidth * 0.5f;
+            Image panel = ScreenUIFactory.CreatePanel(parent, "ReportPanel", new Vector2(x, ContentCenterY),
+                new Vector2(PanelWidth, ContentHeight));
+            panel.raycastTarget = true;
+            reportPanel = panel.gameObject;
+            float top = ContentHeight * 0.5f;
+            float innerWidth = PanelWidth - 32.0f;
+            const float buttonArea = 98.0f;
+            float scrollHeight = ContentHeight - 16.0f - buttonArea;
+            reportItems = ScreenUIFactory.CreateScrollArea(panel.transform, "ReportScroll",
+                new Vector2(0.0f, top - 16.0f - scrollHeight * 0.5f), new Vector2(innerWidth, scrollHeight));
+            reportText = ScreenUIFactory.CreateText(reportItems, "ReportText", string.Empty, Vector2.zero,
+                new Vector2(innerWidth, 0.0f), 22, TextAnchor.UpperLeft);
+            reportText.lineSpacing = 1.25f;
+            reportText.raycastTarget = false;
+            ScreenUIFactory.CreateButton(panel.transform, "閉じる", new Vector2(0.0f, -top + 50.0f),
+                new Vector2(innerWidth, 76.0f), HideReport, 25);
+            reportPanel.SetActive(false);
+        }
+
+        private void ShowReport(string report)
+        {
+            reportText.text = report;
+            FitScrollText(reportItems, reportText, 0.0f, true);
+            reportPanel.SetActive(true);
+        }
+
+        private void HideReport()
+        {
+            reportPanel.SetActive(false);
+        }
+
+        /// <summary>Puts a text this far below the top of a scroll area, which then ends with it.</summary>
+        private static void FitScrollText(RectTransform items, Text text, float top, bool backToTop)
+        {
+            float height = text.preferredHeight;
+            text.rectTransform.sizeDelta = new Vector2(text.rectTransform.sizeDelta.x, height);
+            text.rectTransform.anchoredPosition = new Vector2(0.0f, -top - height * 0.5f);
+            ScreenUIFactory.SetScrollHeight(items, top + height + 12.0f, backToTop);
         }
 
         private void BuildSystemOverlay(Transform parent, GameManager gameManager)
@@ -289,22 +353,22 @@ namespace TokyoDominion.UI
             systemOverlay = shade.gameObject;
 
             Image dialog = ScreenUIFactory.CreatePanel(shade.transform, "SystemDialog", Vector2.zero,
-                new Vector2(600.0f, 530.0f));
-            ScreenUIFactory.CreateText(dialog.transform, "SystemTitle", "システム", new Vector2(0.0f, 210.0f),
+                new Vector2(640.0f, 620.0f));
+            ScreenUIFactory.CreateText(dialog.transform, "SystemTitle", "システム", new Vector2(0.0f, 258.0f),
                 new Vector2(540.0f, 60.0f), 36, TextAnchor.MiddleCenter, true);
             systemNoteText = ScreenUIFactory.CreateText(dialog.transform, "SystemNote", string.Empty,
-                new Vector2(0.0f, 140.0f), new Vector2(540.0f, 80.0f), 21, TextAnchor.MiddleCenter);
+                new Vector2(0.0f, 188.0f), new Vector2(580.0f, 80.0f), 21, TextAnchor.MiddleCenter);
             systemNoteText.color = SubtleTextColor;
-            Button saveButton = ScreenUIFactory.CreateButton(dialog.transform, "セーブ", new Vector2(0.0f, 55.0f),
-                new Vector2(440.0f, 70.0f), SaveGame, 28);
+            Button saveButton = ScreenUIFactory.CreateButton(dialog.transform, "セーブ", new Vector2(0.0f, 88.0f),
+                new Vector2(480.0f, 84.0f), SaveGame, 28);
             ScreenUIFactory.SetButtonState(saveButton, true);
             settingsDialog = SettingsDialogView.Create(parent);
-            ScreenUIFactory.CreateButton(dialog.transform, "設定", new Vector2(0.0f, -30.0f),
-                new Vector2(440.0f, 64.0f), settingsDialog.Show, 26);
-            ScreenUIFactory.CreateButton(dialog.transform, "タイトルへ戻る", new Vector2(0.0f, -112.0f),
-                new Vector2(440.0f, 64.0f), gameManager.ReturnToTitle, 26);
-            ScreenUIFactory.CreateButton(dialog.transform, "閉じる", new Vector2(0.0f, -192.0f),
-                new Vector2(440.0f, 60.0f), ToggleSystemOverlay, 26);
+            ScreenUIFactory.CreateButton(dialog.transform, "設定", new Vector2(0.0f, -10.0f),
+                new Vector2(480.0f, 84.0f), settingsDialog.Show, 26);
+            ScreenUIFactory.CreateButton(dialog.transform, "タイトルへ戻る", new Vector2(0.0f, -108.0f),
+                new Vector2(480.0f, 84.0f), gameManager.ReturnToTitle, 26);
+            ScreenUIFactory.CreateButton(dialog.transform, "閉じる", new Vector2(0.0f, -206.0f),
+                new Vector2(480.0f, 84.0f), ToggleSystemOverlay, 26);
             systemOverlay.SetActive(false);
         }
 
@@ -316,8 +380,8 @@ namespace TokyoDominion.UI
             rankingOverlay = shade.gameObject;
             rankingView = FactionRankingView.Create(shade.transform, Vector2.zero, places);
             ScreenUIFactory.CreateButton(rankingView.transform, "閉じる",
-                new Vector2(FactionRankingView.Width * 0.5f - 114.0f, FactionRankingView.GetHeight(places) * 0.5f - 42.0f),
-                new Vector2(180.0f, 52.0f), () => rankingOverlay.SetActive(false), 24);
+                new Vector2(FactionRankingView.Width * 0.5f - 114.0f, FactionRankingView.GetHeight(places) * 0.5f - 48.0f),
+                new Vector2(180.0f, 76.0f), () => rankingOverlay.SetActive(false), 24);
             rankingOverlay.SetActive(false);
         }
 
@@ -348,9 +412,9 @@ namespace TokyoDominion.UI
                 new Vector2(0.0f, 20.0f), new Vector2(680.0f, 120.0f), 24, TextAnchor.MiddleCenter);
             resultBodyText.color = SubtleTextColor;
             ScreenUIFactory.CreateButton(dialog.transform, "タイトルへ戻る", new Vector2(-170.0f, -130.0f),
-                new Vector2(300.0f, 70.0f), gameManager.ReturnToTitle, 26);
+                new Vector2(320.0f, 88.0f), gameManager.ReturnToTitle, 26);
             ScreenUIFactory.CreateButton(dialog.transform, "地図を見る", new Vector2(170.0f, -130.0f),
-                new Vector2(300.0f, 70.0f), () => resultOverlay.SetActive(false), 26);
+                new Vector2(320.0f, 88.0f), () => resultOverlay.SetActive(false), 26);
             resultOverlay.SetActive(false);
         }
 
@@ -510,7 +574,8 @@ namespace TokyoDominion.UI
         private void ShowMap()
         {
             SelectMenu("マップ");
-            noticeText.text = string.Empty;
+            HideReport();
+            detailPanel.SetActive(true);
             policyPanel?.Hide();
             militaryPanel?.Hide();
             diplomacyPanel?.Hide();
@@ -534,7 +599,8 @@ namespace TokyoDominion.UI
             }
 
             SelectMenu(EconomyFormat.GetCategoryLabel(category));
-            noticeText.text = string.Empty;
+            HideReport();
+            detailPanel.SetActive(false);
             militaryPanel?.Hide();
             diplomacyPanel?.Hide();
             if (mapView != null)
@@ -570,7 +636,8 @@ namespace TokyoDominion.UI
             }
 
             SelectMenu("軍事");
-            noticeText.text = string.Empty;
+            HideReport();
+            detailPanel.SetActive(false);
             policyPanel?.Hide();
             diplomacyPanel?.Hide();
             if (mapView != null)
@@ -595,7 +662,8 @@ namespace TokyoDominion.UI
             }
 
             SelectMenu("外交");
-            noticeText.text = string.Empty;
+            HideReport();
+            detailPanel.SetActive(false);
             policyPanel?.Hide();
             militaryPanel?.Hide();
             if (mapView != null)
@@ -726,8 +794,8 @@ namespace TokyoDominion.UI
             // The turn's news and values wait until the map has shown how they came about.
             PlayInvasions(gameManager, gameManager.Military.TurnEndBattles, ranking, () =>
             {
-                ShowTurnReport(gameManager.Economy.LastReport, gameManager.Military.Diplomacy.Offers.Count);
                 RefreshAll(gameManager);
+                ShowTurnReport(gameManager.Economy.LastReport, gameManager.Military.Diplomacy.Offers.Count);
                 CheckGameOver(gameManager);
                 ShowPendingRoulettes(gameManager);
                 ShowCollapse(gameManager.Military);
@@ -753,6 +821,7 @@ namespace TokyoDominion.UI
                 return;
             }
 
+            HideReport();
             var covering = new List<GameObject>();
             foreach (Component panel in new Component[] { policyPanel, militaryPanel, diplomacyPanel })
             {
@@ -764,6 +833,7 @@ namespace TokyoDominion.UI
             }
 
             mapView.gameObject.SetActive(true);
+            detailPanel.SetActive(true);
             invasionAnimator.Play(gameManager.Military, gameManager.Economy, battles, rankingBefore, () =>
             {
                 foreach (GameObject panel in covering)
@@ -772,6 +842,7 @@ namespace TokyoDominion.UI
                 }
 
                 mapView.gameObject.SetActive(covering.Count == 0);
+                detailPanel.SetActive(covering.Count == 0);
                 onFinished();
             });
         }
@@ -810,10 +881,10 @@ namespace TokyoDominion.UI
             }
 
             AppendNews(builder, report.News);
-            noticeText.text = builder.ToString();
+            ShowReport(builder.ToString());
         }
 
-        /// <summary>The turn's battles and pacts: those involving the player first, at most two.</summary>
+        /// <summary>The turn's battles and pacts: those involving the player first, at most MaxNews.</summary>
         private static void AppendNews(StringBuilder builder, List<string> news)
         {
             if (news == null || news.Count == 0)
@@ -840,8 +911,8 @@ namespace TokyoDominion.UI
                 }
             }
 
-            builder.Append($"\n<size=17>ニュース（{news.Count}件）");
-            for (int index = 0; index < Mathf.Min(2, ordered.Count); index++)
+            builder.Append($"\n\n<size=20>ニュース（{news.Count}件）");
+            for (int index = 0; index < Mathf.Min(MaxNews, ordered.Count); index++)
             {
                 builder.Append("\n・").Append(ordered[index]);
             }
@@ -900,7 +971,7 @@ namespace TokyoDominion.UI
             {
                 int troops = gameManager.Military.GetTotalTroops(gameManager.Military.PlayerFaction.Id);
                 int troopChange = troops - gameManager.Military.PlayerTroopsAtTurnStart;
-                SetStatus("兵力", $"{troops:N0}人",
+                SetStatus("兵力", troops < 100000 ? $"{troops:N0}人" : EconomyFormat.Population(troops),
                     EconomyFormat.Delta(EconomyFormat.SignedPeople(troopChange), troopChange, 1.0f));
             }
 
@@ -927,6 +998,7 @@ namespace TokyoDominion.UI
             GameManager gameManager = GameManager.Instance;
             MunicipalityData municipality = null;
             MunicipalityState state = null;
+            bool isOther = shownMunicipalityId != municipalityId;
             shownMunicipalityId = municipalityId;
             if (gameManager == null || municipalityId == null ||
                 !gameManager.Municipalities.TryGetById(municipalityId, out municipality) ||
@@ -937,6 +1009,7 @@ namespace TokyoDominion.UI
                 factTable.Hide();
                 ratingTable.Hide();
                 detailText.text = "地図の自治体をタップしてください";
+                FitScrollText(detailItems, detailText, 14.0f, true);
                 return;
             }
 
@@ -957,6 +1030,7 @@ namespace TokyoDominion.UI
                 $"毎ターン税収 {EconomyFormat.Money(gameManager.Economy.GetMonthlyIncome(state))}\n" +
                 DescribeSeaRoute(gameManager, municipality.Id) +
                 DescribeNeighbors(gameManager, municipality.Id);
+            FitScrollText(detailItems, detailText, detailTextTop, isOther);
 
             if (policyPanel != null && gameManager.Economy.IsPlayerTerritory(state))
             {

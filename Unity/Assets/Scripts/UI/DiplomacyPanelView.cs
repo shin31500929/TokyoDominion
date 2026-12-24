@@ -11,9 +11,9 @@ using UnityEngine.UI;
 namespace TokyoDominion.UI
 {
     /// <summary>
-    /// The 外交 screen that replaces the map. The card at the top shows the chosen faction, how it
+    /// The 外交 screen that covers the map and the details. The card on the right shows the chosen faction, how it
     /// would take a proposal and why, with buttons to propose, answer or break a pact. The list
-    /// below holds every faction: proposals received first, then partners, neighbours and the rest.
+    /// on the left holds every faction: proposals received first, then partners, neighbours and the rest.
     /// </summary>
     public sealed class DiplomacyPanelView : MonoBehaviour
     {
@@ -25,8 +25,10 @@ namespace TokyoDominion.UI
         private static readonly Color AcceptColor = UITheme.Military;
         private static readonly Color BreakColor = UITheme.Danger;
 
-        private const float RowHeight = 62.0f;
-        private const float CardHeight = 270.0f;
+        private const float RowHeight = 88.0f;
+        private const float ButtonHeight = 84.0f;
+        private const float ListWidth = 460.0f;
+        private const float ColumnGap = 12.0f;
 
         private readonly List<GameObject> rows = new List<GameObject>();
 
@@ -34,6 +36,7 @@ namespace TokyoDominion.UI
         private EconomySystem economy;
         private DiplomacySystem diplomacy;
         private Vector2 size;
+        private Vector2 rowSize;
         private Text titleText;
         private Text summaryText;
         private Text partnerText;
@@ -57,6 +60,8 @@ namespace TokyoDominion.UI
         public static DiplomacyPanelView Create(Transform parent, Vector2 position, Vector2 size)
         {
             Image background = ScreenUIFactory.CreatePanel(parent, "DiplomacyPanel", position, size);
+            // Taps must not reach what the panel covers.
+            background.raycastTarget = true;
             DiplomacyPanelView view = background.gameObject.AddComponent<DiplomacyPanelView>();
             view.size = size;
             view.Build();
@@ -123,7 +128,7 @@ namespace TokyoDominion.UI
                 $"不可侵条約 <b>{diplomacy.GetPartners(player.Id, PactKind.NonAggression).Count}</b>/" +
                 $"{DiplomacyBalance.MaxNonAggressionPacts}　　" +
                 $"このターンの提案 残り <b>{diplomacy.ProposalsLeft}</b>回\n" +
-                "<size=20>どちらも互いに侵攻できなくなります。同盟は期限がなく、敵に隣接する同盟相手が" +
+                "<size=18>どちらも互いに侵攻できなくなります。同盟は期限がなく、敵に隣接する同盟相手が" +
                 $"戦闘力の{DiplomacyBalance.AllySupportShare * 100.0f:0}%を貸し合います。不可侵条約は{DiplomacyBalance.NonAggressionTurns}か月。破棄すると信用が下がります。</size>";
 
             RefreshCard(selected);
@@ -133,55 +138,64 @@ namespace TokyoDominion.UI
         private void Build()
         {
             float top = size.y * 0.5f;
-            float innerWidth = size.x - 48.0f;
+            float innerWidth = size.x - 40.0f;
 
             ScreenUIFactory.CreateImage(transform, "DiplomacyTitleAccent",
-                new Vector2(-innerWidth * 0.5f + 4.0f, top - 50.0f), new Vector2(8.0f, 48.0f), UITheme.Primary);
+                new Vector2(-innerWidth * 0.5f + 4.0f, top - 32.0f), new Vector2(8.0f, 38.0f), UITheme.Primary);
             titleText = ScreenUIFactory.CreateText(transform, "DiplomacyTitle", string.Empty,
-                new Vector2(16.0f, top - 50.0f), new Vector2(innerWidth - 24.0f, 56.0f), 38, TextAnchor.MiddleLeft,
+                new Vector2(10.0f, top - 32.0f), new Vector2(innerWidth - 20.0f, 44.0f), 32, TextAnchor.MiddleLeft,
                 true);
             summaryText = ScreenUIFactory.CreateText(transform, "DiplomacySummary", string.Empty,
-                new Vector2(0.0f, top - 126.0f), new Vector2(innerWidth, 90.0f), 24, TextAnchor.MiddleLeft);
+                new Vector2(0.0f, top - 94.0f), new Vector2(innerWidth, 76.0f), 21, TextAnchor.MiddleLeft);
 
-            float cardY = top - 186.0f - CardHeight * 0.5f;
-            Image card = ScreenUIFactory.CreateCard(transform, "PartnerCard", new Vector2(0.0f, cardY),
-                new Vector2(innerWidth, CardHeight), CardColor);
-            BuildCard(card.transform, innerWidth - 40.0f);
+            float areaTop = top - 140.0f;
+            float areaBottom = -top + 42.0f;
+            float height = areaTop - areaBottom;
+            float centerY = (areaTop + areaBottom) * 0.5f;
+            rowSize = new Vector2(ListWidth - 32.0f, RowHeight);
+            rowArea = ScreenUIFactory.CreateScrollGrid(transform, "FactionList",
+                new Vector2((ListWidth - innerWidth) * 0.5f, centerY), new Vector2(ListWidth, height), rowSize,
+                new Vector2(0.0f, 8.0f), 1);
+
+            var cardSize = new Vector2(innerWidth - ListWidth - ColumnGap, height);
+            Image card = ScreenUIFactory.CreateCard(transform, "PartnerCard",
+                new Vector2((innerWidth - cardSize.x) * 0.5f, centerY), cardSize, CardColor);
+            BuildCard(card.transform, cardSize);
 
             resultText = ScreenUIFactory.CreateText(transform, "DiplomacyResult", string.Empty,
-                new Vector2(0.0f, cardY - CardHeight * 0.5f - 28.0f), new Vector2(innerWidth, 40.0f), 23,
-                TextAnchor.MiddleLeft, true);
-
-            float listTop = cardY - CardHeight * 0.5f - 54.0f;
-            float listBottom = -size.y * 0.5f + 20.0f;
-            rowArea = ScreenUIFactory.CreateScrollGrid(transform, "FactionList",
-                new Vector2(0.0f, (listTop + listBottom) * 0.5f), new Vector2(innerWidth, listTop - listBottom),
-                new Vector2(innerWidth - 32.0f, RowHeight), new Vector2(0.0f, 8.0f), 1);
+                new Vector2(0.0f, -top + 22.0f), new Vector2(innerWidth, 32.0f), 20, TextAnchor.MiddleLeft, true);
         }
 
-        private void BuildCard(Transform card, float width)
+        private void BuildCard(Transform card, Vector2 cardSize)
         {
-            float top = CardHeight * 0.5f;
+            float width = cardSize.x - 32.0f;
+            float top = cardSize.y * 0.5f;
             partnerText = ScreenUIFactory.CreateText(card, "PartnerName", string.Empty,
-                new Vector2(0.0f, top - 32.0f), new Vector2(width, 44.0f), 28, TextAnchor.MiddleLeft, true);
+                new Vector2(0.0f, top - 28.0f), new Vector2(width, 40.0f), 28, TextAnchor.MiddleLeft, true);
             partnerInfoText = ScreenUIFactory.CreateText(card, "PartnerInfo", string.Empty,
-                new Vector2(0.0f, top - 72.0f), new Vector2(width, 34.0f), 22, TextAnchor.MiddleLeft);
+                new Vector2(0.0f, top - 78.0f), new Vector2(width, 52.0f), 20, TextAnchor.MiddleLeft);
             partnerInfoText.color = SubtleTextColor;
 
-            float half = (width - 20.0f) * 0.5f;
-            allianceText = ScreenUIFactory.CreateText(card, "AllianceEstimate", string.Empty,
-                new Vector2(-half * 0.5f - 10.0f, top - 138.0f), new Vector2(half, 86.0f), 21, TextAnchor.UpperLeft);
-            nonAggressionText = ScreenUIFactory.CreateText(card, "NonAggressionEstimate", string.Empty,
-                new Vector2(half * 0.5f + 10.0f, top - 138.0f), new Vector2(half, 86.0f), 21, TextAnchor.UpperLeft);
+            // Two rows of buttons: the proposals, and below them the way out of a pact.
+            const float gap = 10.0f;
+            float buttonWidth = (width - gap) * 0.5f;
+            float lowerY = -top + ButtonHeight * 0.5f + 14.0f;
+            float upperY = lowerY + ButtonHeight + gap;
+            leftButton = ScreenUIFactory.CreateButton(card, "同盟を提案",
+                new Vector2(-(buttonWidth + gap) * 0.5f, upperY), new Vector2(buttonWidth, ButtonHeight), PressLeft, 24);
+            rightButton = ScreenUIFactory.CreateButton(card, "不可侵条約を提案",
+                new Vector2((buttonWidth + gap) * 0.5f, upperY), new Vector2(buttonWidth, ButtonHeight), PressRight, 24);
+            breakButton = ScreenUIFactory.CreateButton(card, "破棄", new Vector2(0.0f, lowerY),
+                new Vector2(width, ButtonHeight), PressBreak, 24);
 
-            float buttonWidth = (width - 40.0f) / 3.0f;
-            float buttonY = -top + 44.0f;
-            leftButton = ScreenUIFactory.CreateButton(card, "同盟を提案", new Vector2(-buttonWidth - 20.0f, buttonY),
-                new Vector2(buttonWidth, 60.0f), PressLeft, 22);
-            rightButton = ScreenUIFactory.CreateButton(card, "不可侵条約を提案", new Vector2(0.0f, buttonY),
-                new Vector2(buttonWidth, 60.0f), PressRight, 22);
-            breakButton = ScreenUIFactory.CreateButton(card, "破棄", new Vector2(buttonWidth + 20.0f, buttonY),
-                new Vector2(buttonWidth, 60.0f), PressBreak, 22);
+            float textTop = top - 112.0f;
+            float textHeight = textTop - (upperY + ButtonHeight * 0.5f) - 8.0f;
+            allianceText = ScreenUIFactory.CreateText(card, "AllianceEstimate", string.Empty,
+                new Vector2(-(buttonWidth + gap) * 0.5f, textTop - textHeight * 0.5f),
+                new Vector2(buttonWidth, textHeight), 20, TextAnchor.UpperLeft);
+            nonAggressionText = ScreenUIFactory.CreateText(card, "NonAggressionEstimate", string.Empty,
+                new Vector2((buttonWidth + gap) * 0.5f, textTop - textHeight * 0.5f),
+                new Vector2(buttonWidth, textHeight), 20, TextAnchor.UpperLeft);
         }
 
         private void RefreshCard(Faction partner)
@@ -206,7 +220,7 @@ namespace TokyoDominion.UI
             partnerText.text = $"{partner.DisplayName}　<size=22>{DescribeRelation(partner)}</size>";
             partnerInfoText.text =
                 $"首都 {capital.Name}　　領土 {military.CountTerritories(partner.Id)}　　" +
-                $"兵力 {military.GetTotalTroops(partner.Id):N0}人　　戦力比 {DescribeStrength(partner)}　　" +
+                $"兵力 {military.GetTotalTroops(partner.Id):N0}人\n戦力比 {DescribeStrength(partner)}　　" +
                 $"外交力 {capital.Diplomacy:0}　　信用 {partner.Trust:0}";
 
             if (offer != null)
@@ -254,13 +268,13 @@ namespace TokyoDominion.UI
             var factors = new List<AcceptanceFactor>(estimate.Factors);
             factors.Sort((a, b) => Mathf.Abs(b.Points).CompareTo(Mathf.Abs(a.Points)));
             var builder = new StringBuilder();
-            builder.Append($"<b>{label}</b>　受諾の見込み ").Append(ColoredChance(estimate.Chance))
-                .Append($"　<size=18>{EconomyFormat.BoostHint(estimate.Chance)}</size>\n<size=18>");
+            builder.Append($"<b>{label}</b>　見込み ").Append(ColoredChance(estimate.Chance))
+                .Append($"\n<size=18>{EconomyFormat.BoostHint(estimate.Chance)}</size>\n<size=18>");
             for (int index = 0; index < Mathf.Min(4, factors.Count); index++)
             {
                 AcceptanceFactor factor = factors[index];
                 string points = (factor.Points > 0.0f ? "+" : "−") + $"{Mathf.Abs(factor.Points):0}";
-                builder.Append(index == 0 ? string.Empty : "　").Append(factor.Label).Append(' ').Append(
+                builder.Append(index == 0 ? string.Empty : index % 2 == 0 ? "\n" : "　").Append(factor.Label).Append(' ').Append(
                     EconomyFormat.Colored(points,
                         factor.Points > 0.0f ? EconomyFormat.GainColor : EconomyFormat.LossColor));
             }
@@ -284,7 +298,7 @@ namespace TokyoDominion.UI
         /// <summary>What the alliance is worth in battle, for both sides.</summary>
         private string DescribeSupport(Faction partner)
         {
-            return "敵に隣接していれば合戦で戦闘力 " + EconomyFormat.Colored(
+            return "敵に隣接なら合戦で " + EconomyFormat.Colored(
                 $"+{diplomacy.GetAllyContribution(partner.Id):N0}", EconomyFormat.GainColor);
         }
 
@@ -370,10 +384,10 @@ namespace TokyoDominion.UI
 
         private GameObject BuildRow(Faction faction)
         {
-            // The list's cell width (see Build); the grid sets the row's size and position.
-            float width = size.x - 80.0f;
+            // The grid sets the row's position.
+            float width = rowSize.x;
             Image background = ScreenUIFactory.CreateCard(rowArea, faction.Id + "Row", Vector2.zero,
-                new Vector2(width, RowHeight), faction.Id == selectedId ? SelectedRowColor : CardColor);
+                rowSize, faction.Id == selectedId ? SelectedRowColor : CardColor);
             background.raycastTarget = true;
             GameObject row = background.gameObject;
             Button button = row.AddComponent<Button>();
@@ -382,25 +396,24 @@ namespace TokyoDominion.UI
             string factionId = faction.Id;
             button.onClick.AddListener(() => Select(factionId));
 
-            ScreenUIFactory.CreateImage(row.transform, "FactionSwatch", new Vector2(-width * 0.5f + 16.0f, 0.0f),
+            ScreenUIFactory.CreateImage(row.transform, "FactionSwatch", new Vector2(-width * 0.5f + 14.0f, 0.0f),
                 new Vector2(10.0f, RowHeight - 16.0f), TokyoMapView.GetFactionColor(military, faction));
             PactOffer offer = diplomacy.GetOffer(faction.Id);
             string relation = offer != null
                 ? EconomyFormat.Colored($"{DiplomacySystem.GetPactLabel(offer.Pact)}の提案あり", UITheme.Notice)
                 : DescribeRelation(faction);
-            AddRowText(row.transform, "Name", $"<b>{faction.DisplayName}</b>", -width * 0.5f + 36.0f, 280.0f, 24);
-            AddRowText(row.transform, "Relation", relation, -width * 0.5f + 326.0f, 330.0f, 21);
+            AddRowText(row.transform, "Name", $"<b>{faction.DisplayName}</b>　<size=18>{relation}</size>", 18.0f, 24);
             AddRowText(row.transform, "Info",
                 $"領土 {military.CountTerritories(faction.Id)}　兵力 {military.GetTotalTroops(faction.Id):N0}人　" +
-                $"戦力比 {DescribeStrength(faction)}",
-                -width * 0.5f + 666.0f, width - 680.0f, 21);
+                $"戦力比 {DescribeStrength(faction)}", -20.0f, 19);
             return row;
         }
 
-        private static void AddRowText(Transform row, string name, string value, float left, float width, int fontSize)
+        private void AddRowText(Transform row, string name, string value, float y, int fontSize)
         {
-            Text text = ScreenUIFactory.CreateText(row, name, value, new Vector2(left + width * 0.5f, 0.0f),
-                new Vector2(width, RowHeight), fontSize, TextAnchor.MiddleLeft);
+            float width = rowSize.x - 40.0f;
+            Text text = ScreenUIFactory.CreateText(row, name, value, new Vector2(12.0f, y), new Vector2(width, 34.0f),
+                fontSize, TextAnchor.MiddleLeft);
             text.raycastTarget = false;
         }
 

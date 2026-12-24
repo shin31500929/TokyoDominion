@@ -11,7 +11,8 @@ using UnityEngine.UI;
 namespace TokyoDominion.UI
 {
     /// <summary>
-    /// The 軍事 screen that replaces the map. It works on one of the player's territories at a time
+    /// The 軍事 screen that covers the map and the details: the base and its troops on the left, its
+    /// neighbours on the right. It works on one of the player's territories at a time
     /// (the 拠点): raise troops there (部隊編成), train them, and send them into a neighbouring
     /// municipality (侵攻) or to a neighbouring territory of the player's own (移動). 一括編成 raises troops in
     /// all of the player's territories.
@@ -26,7 +27,10 @@ namespace TokyoDominion.UI
         private static readonly Color InvadeColor = UITheme.Danger;
         private static readonly Color MoveColor = UITheme.Neutral;
 
-        private const float RowHeight = 66.0f;
+        private const float RowHeight = 96.0f;
+        private const float ButtonHeight = 80.0f;
+        private const float ColumnWidth = 500.0f;
+        private const float ColumnGap = 12.0f;
 
         /// <summary>How many failed territories the result of a 一括編成 names.</summary>
         private const int MaxNamedFailures = 6;
@@ -37,6 +41,7 @@ namespace TokyoDominion.UI
         private EconomySystem economy;
         private MunicipalityManager municipalities;
         private Vector2 size;
+        private Vector2 rowSize;
         private Text titleText;
         private Text summaryText;
         private Text baseText;
@@ -71,6 +76,8 @@ namespace TokyoDominion.UI
         public static MilitaryPanelView Create(Transform parent, Vector2 position, Vector2 size)
         {
             Image background = ScreenUIFactory.CreatePanel(parent, "MilitaryPanel", position, size);
+            // Taps must not reach what the panel covers.
+            background.raycastTarget = true;
             MilitaryPanelView view = background.gameObject.AddComponent<MilitaryPanelView>();
             view.size = size;
             view.Build();
@@ -142,7 +149,7 @@ namespace TokyoDominion.UI
                 $"総兵力 <b>{military.GetTotalTroops(player.Id):N0}人</b>　　" +
                 $"領土 {military.CountTerritories(player.Id)}　　" +
                 $"兵の維持費 {EconomyFormat.Money(military.GetUpkeep(player.Id))}{governingText}/ターン\n" +
-                $"<size=20>侵攻では拠点の兵の{MilitaryBalance.AttackShare * 100.0f:0}%と、他の領土の兵の" +
+                $"<size=18>侵攻では拠点の兵の{MilitaryBalance.AttackShare * 100.0f:0}%と、他の領土の兵の" +
                 $"{MilitaryBalance.SupportShare * 100.0f:0}%が出撃します。" +
                 $"{MunicipalityLabels.GetTypeLabel(type)}からの出陣は" +
                 EconomyFormat.Colored($"戦力 −{RouletteBalance.SortieMilitaryRate(type) * 100.0f:0}%・" +
@@ -151,10 +158,10 @@ namespace TokyoDominion.UI
 
             string capitalMark = military.IsCapital(territory) ? "（首都）" : string.Empty;
             baseText.text =
-                $"拠点　<b>{territory.Name}{capitalMark}</b>　　兵力 {territory.Troops:N0} / " +
-                $"{MilitaryBalance.TroopCap(territory):N0}人　　練度 {territory.Military:0}" +
+                $"<size=26><b>{territory.Name}{capitalMark}</b></size>\n兵力 {territory.Troops:N0} / " +
+                $"{MilitaryBalance.TroopCap(territory):N0}人　練度 {territory.Military:0}" +
                 (military.HasHomeGround(territory)
-                    ? "　　" + EconomyFormat.Colored($"地の利 防御{MilitaryBalance.HomeGroundFactor:0}倍", UITheme.Notice)
+                    ? "　" + EconomyFormat.Colored($"地の利 防御{MilitaryBalance.HomeGroundFactor:0}倍", UITheme.Notice)
                     : string.Empty);
 
             RefreshActionCards(territory);
@@ -164,73 +171,84 @@ namespace TokyoDominion.UI
         private void Build()
         {
             float top = size.y * 0.5f;
-            float innerWidth = size.x - 48.0f;
+            float innerWidth = size.x - 40.0f;
 
             ScreenUIFactory.CreateImage(transform, "MilitaryTitleAccent",
-                new Vector2(-innerWidth * 0.5f + 4.0f, top - 50.0f), new Vector2(8.0f, 48.0f), UITheme.Primary);
+                new Vector2(-innerWidth * 0.5f + 4.0f, top - 32.0f), new Vector2(8.0f, 38.0f), UITheme.Primary);
             titleText = ScreenUIFactory.CreateText(transform, "MilitaryTitle", string.Empty,
-                new Vector2(16.0f, top - 50.0f), new Vector2(innerWidth - 24.0f, 56.0f), 38, TextAnchor.MiddleLeft,
+                new Vector2(10.0f, top - 32.0f), new Vector2(innerWidth - 20.0f, 44.0f), 32, TextAnchor.MiddleLeft,
                 true);
             summaryText = ScreenUIFactory.CreateText(transform, "MilitarySummary", string.Empty,
-                new Vector2(0.0f, top - 118.0f), new Vector2(innerWidth, 70.0f), 24, TextAnchor.MiddleLeft);
+                new Vector2(0.0f, top - 82.0f), new Vector2(innerWidth, 56.0f), 21, TextAnchor.MiddleLeft);
+
+            float areaTop = top - 116.0f;
+            float areaBottom = -top + 42.0f;
+            float columnX = (ColumnWidth - innerWidth) * 0.5f;
 
             // Base selector: the arrows step through the player's territories, front line first.
-            Image baseRow = ScreenUIFactory.CreateCard(transform, "BaseRow", new Vector2(0.0f, top - 192.0f),
-                new Vector2(innerWidth, 60.0f), CardColor);
-            ScreenUIFactory.CreateButton(baseRow.transform, "◀", new Vector2(-innerWidth * 0.5f + 40.0f, 0.0f),
-                new Vector2(64.0f, 52.0f), () => StepBase(-1), 26);
-            ScreenUIFactory.CreateButton(baseRow.transform, "▶", new Vector2(innerWidth * 0.5f - 40.0f, 0.0f),
-                new Vector2(64.0f, 52.0f), () => StepBase(1), 26);
+            const float baseHeight = 92.0f;
+            Image baseRow = ScreenUIFactory.CreateCard(transform, "BaseRow",
+                new Vector2(columnX, areaTop - baseHeight * 0.5f), new Vector2(ColumnWidth, baseHeight), CardColor);
+            var arrowSize = new Vector2(80.0f, ButtonHeight);
+            float arrowX = ColumnWidth * 0.5f - arrowSize.x * 0.5f - 6.0f;
+            ScreenUIFactory.CreateButton(baseRow.transform, "◀", new Vector2(-arrowX, 0.0f), arrowSize,
+                () => StepBase(-1), 30);
+            ScreenUIFactory.CreateButton(baseRow.transform, "▶", new Vector2(arrowX, 0.0f), arrowSize,
+                () => StepBase(1), 30);
             baseText = ScreenUIFactory.CreateText(baseRow.transform, "BaseText", string.Empty, Vector2.zero,
-                new Vector2(innerWidth - 180.0f, 56.0f), 26, TextAnchor.MiddleCenter);
+                new Vector2(ColumnWidth - 184.0f, baseHeight - 8.0f), 19, TextAnchor.MiddleCenter);
 
-            float cardWidth = (innerWidth - 20.0f) * 0.5f;
-            float cardY = top - 310.0f;
-            BuildActionCard("部隊編成", new Vector2(-cardWidth * 0.5f - 10.0f, cardY), new Vector2(cardWidth, 150.0f),
-                Recruit, out recruitText, out recruitButton);
+            const float gap = 8.0f;
+            float cardHeight = (areaTop - areaBottom - baseHeight - gap * 2.0f) * 0.5f;
+            var cardSize = new Vector2(ColumnWidth, cardHeight);
+            float cardY = areaTop - baseHeight - gap - cardHeight * 0.5f;
+            BuildActionCard("部隊編成", new Vector2(columnX, cardY), cardSize, Recruit, out recruitText, out recruitButton);
             BuildBulkRecruitButton();
-            BuildActionCard("軍事訓練", new Vector2(cardWidth * 0.5f + 10.0f, cardY), new Vector2(cardWidth, 150.0f),
-                Train, out trainingText, out trainingButton);
+            BuildActionCard("軍事訓練", new Vector2(columnX, cardY - cardHeight - gap), cardSize, Train,
+                out trainingText, out trainingButton);
 
+            float listWidth = innerWidth - ColumnWidth - ColumnGap;
+            float listX = (innerWidth - listWidth) * 0.5f;
+            const float captionHeight = 34.0f;
             ScreenUIFactory.CreateText(transform, "NeighborCaption", "隣接する自治体（侵攻・兵の移動）",
-                new Vector2(0.0f, top - 412.0f), new Vector2(innerWidth, 36.0f), 24, TextAnchor.MiddleLeft, true);
-
-            float listTop = top - 436.0f;
-            float listBottom = -size.y * 0.5f + 76.0f;
+                new Vector2(listX, areaTop - captionHeight * 0.5f), new Vector2(listWidth, captionHeight), 22,
+                TextAnchor.MiddleLeft, true);
+            float listTop = areaTop - captionHeight - 4.0f;
+            rowSize = new Vector2(listWidth - 32.0f, RowHeight);
             rowArea = ScreenUIFactory.CreateScrollGrid(transform, "NeighborList",
-                new Vector2(0.0f, (listTop + listBottom) * 0.5f), new Vector2(innerWidth, listTop - listBottom),
-                new Vector2(innerWidth - 32.0f, RowHeight), new Vector2(0.0f, 8.0f), 1);
+                new Vector2(listX, (listTop + areaBottom) * 0.5f), new Vector2(listWidth, listTop - areaBottom),
+                rowSize, new Vector2(0.0f, 8.0f), 1);
 
             resultText = ScreenUIFactory.CreateText(transform, "MilitaryResult", string.Empty,
-                new Vector2(0.0f, -size.y * 0.5f + 38.0f), new Vector2(innerWidth, 60.0f), 22,
-                TextAnchor.MiddleLeft, true);
+                new Vector2(0.0f, -top + 22.0f), new Vector2(innerWidth, 32.0f), 20, TextAnchor.MiddleLeft, true);
         }
 
         private void BuildActionCard(string title, Vector2 position, Vector2 cardSize,
             UnityEngine.Events.UnityAction action, out Text body, out Button button)
         {
             Image card = ScreenUIFactory.CreateCard(transform, title + "Card", position, cardSize, CardColor);
-            float innerWidth = cardSize.x - 32.0f;
-            ScreenUIFactory.CreateText(card.transform, "Title", title, new Vector2(0.0f, cardSize.y * 0.5f - 30.0f),
-                new Vector2(innerWidth, 40.0f), 28, TextAnchor.MiddleLeft, true);
+            const float padding = 14.0f;
+            const float buttonWidth = 176.0f;
+            float textWidth = cardSize.x - buttonWidth - padding * 3.0f;
+            float textX = -cardSize.x * 0.5f + padding + textWidth * 0.5f;
+            ScreenUIFactory.CreateText(card.transform, "Title", title, new Vector2(textX, cardSize.y * 0.5f - 26.0f),
+                new Vector2(textWidth, 36.0f), 26, TextAnchor.MiddleLeft, true);
             body = ScreenUIFactory.CreateText(card.transform, "Body", string.Empty,
-                new Vector2(-innerWidth * 0.2f, -18.0f), new Vector2(innerWidth * 0.6f, 90.0f), 21,
-                TextAnchor.MiddleLeft);
-            button = ScreenUIFactory.CreateButton(card.transform, title, new Vector2(innerWidth * 0.32f, -22.0f),
-                new Vector2(innerWidth * 0.36f, 64.0f), action, 22);
+                new Vector2(textX, -20.0f), new Vector2(textWidth, cardSize.y - 56.0f), 20, TextAnchor.MiddleLeft);
+            button = ScreenUIFactory.CreateButton(card.transform, title,
+                new Vector2((cardSize.x - buttonWidth) * 0.5f - padding, 0.0f), new Vector2(buttonWidth, ButtonHeight),
+                action, 24);
         }
 
         /// <summary>Puts 一括編成 above the card's own button, which makes room for it.</summary>
         private void BuildBulkRecruitButton()
         {
-            const float height = 58.0f;
-            const float offset = 33.0f;
+            const float offset = ButtonHeight * 0.5f + 5.0f;
             RectTransform single = (RectTransform)recruitButton.transform;
             float x = single.anchoredPosition.x;
-            single.sizeDelta = new Vector2(single.sizeDelta.x, height);
             single.anchoredPosition = new Vector2(x, -offset);
             bulkRecruitButton = ScreenUIFactory.CreateButton(single.parent, "一括編成", new Vector2(x, offset),
-                single.sizeDelta, RecruitAll, 22);
+                single.sizeDelta, RecruitAll, 24);
         }
 
         private void RefreshActionCards(MunicipalityState territory)
@@ -239,7 +257,7 @@ namespace TokyoDominion.UI
             bulkRecruitButton.gameObject.SetActive(military.CountTerritories(playerId) > 1);
             string bulkBlocker = military.GetBulkRecruitBlocker(playerId);
             SetActionButton(bulkRecruitButton, bulkBlocker,
-                $"一括編成 <size=17>{military.GetBulkRecruitTargets(playerId).Count}か所</size>", MilitaryColor);
+                $"一括編成\n<size=19>{military.GetBulkRecruitTargets(playerId).Count}か所</size>", MilitaryColor);
 
             int amount = MilitaryBalance.RecruitAmount(territory);
             recruitText.text =
@@ -255,7 +273,7 @@ namespace TokyoDominion.UI
                 MunicipalityState.MaxRating - current);
             trainingText.text =
                 $"練度 {current:0}→{EconomyFormat.Colored($"{current + gain:0.0}", EconomyFormat.GainColor)}" +
-                $"（戦闘力 ×{MilitaryBalance.Quality(current):0.00}→×{MilitaryBalance.Quality(current + gain):0.00}）\n" +
+                $"\n<size=18>戦闘力 ×{MilitaryBalance.Quality(current):0.00}→×{MilitaryBalance.Quality(current + gain):0.00}</size>\n" +
                 $"費用 {EconomyFormat.Money(military.GetTrainingCost(territory))}　" +
                 $"成功率 {RouletteBalance.TrainingChance * 100.0f:0}%\n" +
                 $"<size=18>{EconomyFormat.BoostHint(RouletteBalance.TrainingChance)}</size>";
@@ -307,11 +325,11 @@ namespace TokyoDominion.UI
 
         private GameObject BuildRow(MunicipalityState territory, MunicipalityState neighbor, AdjacencyLink link)
         {
-            // The list's cell width (see Build); the grid sets the row's size and position.
-            float width = size.x - 80.0f;
+            // The grid sets the row's position.
+            float width = rowSize.x;
 
             GameObject row = ScreenUIFactory.CreateCard(rowArea, neighbor.Id + "Row", Vector2.zero,
-                new Vector2(width, RowHeight), neighbor.Id == targetId ? TargetRowColor : CardColor).gameObject;
+                rowSize, neighbor.Id == targetId ? TargetRowColor : CardColor).gameObject;
 
             Faction owner = military.GetOwner(neighbor);
             bool own = owner != null && owner.IsPlayer;
@@ -319,13 +337,16 @@ namespace TokyoDominion.UI
             int territories = owner == null ? 1 : military.CountTerritories(owner.Id);
             string route = link.IsSea ? "・海路" : string.Empty;
 
-            ScreenUIFactory.CreateImage(row.transform, "OwnerSwatch", new Vector2(-width * 0.5f + 16.0f, 0.0f),
+            ScreenUIFactory.CreateImage(row.transform, "OwnerSwatch", new Vector2(-width * 0.5f + 14.0f, 0.0f),
                 new Vector2(10.0f, RowHeight - 16.0f), ownerColor);
             string ownerLabel = own ? "自勢力" : territories == 1 ? "独立"
                 : $"{owner.DisplayName}・{territories}領土";
+            const float buttonWidth = 150.0f;
+            float textWidth = width - buttonWidth - 48.0f;
+            float textX = -width * 0.5f + 28.0f + textWidth * 0.5f;
             ScreenUIFactory.CreateText(row.transform, "Name",
                 $"<b>{neighbor.Name}</b> <size=18>{ownerLabel}{route}</size>",
-                new Vector2(-width * 0.5f + 200.0f, 0.0f), new Vector2(340.0f, RowHeight), 24, TextAnchor.MiddleLeft);
+                new Vector2(textX, RowHeight * 0.5f - 21.0f), new Vector2(textWidth, 32.0f), 24, TextAnchor.MiddleLeft);
 
             string info;
             string blocker;
@@ -335,7 +356,7 @@ namespace TokyoDominion.UI
             if (own)
             {
                 int moving = MilitaryBalance.AttackForce(territory);
-                info = $"兵力 {neighbor.Troops:N0}人　→ 移動 {moving:N0}人";
+                info = $"兵力 {neighbor.Troops:N0}人\n移動させる兵 {moving:N0}人";
                 blocker = military.GetMoveBlocker(territory, neighbor);
                 buttonLabel = "兵を移動";
                 buttonColor = MoveColor;
@@ -351,19 +372,19 @@ namespace TokyoDominion.UI
                 string surprise = military.IsSurpriseAttack(territory.OwnerId, neighbor.OwnerId)
                     ? EconomyFormat.Colored("奇襲 ", UITheme.Notice)
                     : string.Empty;
-                info = $"{surprise}守備 {military.GetDefendingTroops(neighbor, territory.OwnerId):N0}人{support}　" +
-                       $"出撃 {military.GetAttackingTroops(territory):N0}人{help}　" +
-                       $"勝率 {EconomyFormat.Colored($"{chance * 100.0f:0}%", chanceColor)}";
+                info = $"守備 {military.GetDefendingTroops(neighbor, territory.OwnerId):N0}人{support}　{surprise}" +
+                       $"勝率 {EconomyFormat.Colored($"<b>{chance * 100.0f:0}%</b>", chanceColor)}\n" +
+                       $"出撃 {military.GetAttackingTroops(territory):N0}人{help}";
                 blocker = military.GetInvasionBlocker(territory, neighbor);
                 buttonLabel = "侵攻";
                 buttonColor = InvadeColor;
                 action = () => Invade(neighbor.Id);
             }
 
-            ScreenUIFactory.CreateText(row.transform, "Info", info, new Vector2(width * 0.075f, 0.0f),
-                new Vector2(width * 0.48f, RowHeight), 21, TextAnchor.MiddleLeft);
+            ScreenUIFactory.CreateText(row.transform, "Info", info, new Vector2(textX, -16.0f),
+                new Vector2(textWidth, 52.0f), 20, TextAnchor.MiddleLeft);
             Button button = ScreenUIFactory.CreateButton(row.transform, buttonLabel,
-                new Vector2(width * 0.5f - 105.0f, 0.0f), new Vector2(190.0f, RowHeight - 14.0f), action, 22);
+                new Vector2((width - buttonWidth) * 0.5f - 8.0f, 0.0f), new Vector2(buttonWidth, ButtonHeight), action, 25);
             SetActionButton(button, blocker, buttonLabel, buttonColor);
             return row;
         }

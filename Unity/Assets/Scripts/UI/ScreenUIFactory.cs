@@ -6,6 +6,14 @@ namespace TokyoDominion.UI
 {
     internal static class ScreenUIFactory
     {
+        /// <summary>
+        /// The layout of every screen but the title, in canvas units. It is small on purpose: on a phone held
+        /// sideways, about 6 cm high, one unit is half a point, so a button needs a side of 76 or more
+        /// (close to the 44 points a finger needs) and text a size of 18 or more.
+        /// </summary>
+        public const float LayoutWidth = 1360.0f;
+        public const float LayoutHeight = 765.0f;
+
         private const string BackdropPath = "Title/Backdrop";
 
         /// <summary>
@@ -58,7 +66,27 @@ namespace TokyoDominion.UI
             return regularFont != null;
         }
 
-        public static Canvas CreateCanvas(string name)
+        /// <summary>A screen's canvas, at least as large as the given layout at any aspect ratio.</summary>
+        public static Canvas CreateCanvas(string name, float width = LayoutWidth, float height = LayoutHeight)
+        {
+            Canvas canvas = CreateBareCanvas(name, width, height);
+            Image background = canvas.gameObject.AddComponent<Image>();
+            background.color = UITheme.Background;
+            background.raycastTarget = false;
+            EnsureEventSystem();
+            EnsureCamera();
+            return canvas;
+        }
+
+        /// <summary>A canvas over the screen's own, for windows on a screen that has another layout size.</summary>
+        public static Canvas CreateDialogCanvas(string name)
+        {
+            Canvas canvas = CreateBareCanvas(name, LayoutWidth, LayoutHeight);
+            canvas.sortingOrder = 1;
+            return canvas;
+        }
+
+        private static Canvas CreateBareCanvas(string name, float width, float height)
         {
             var canvasObject = new GameObject(name, typeof(RectTransform), typeof(Canvas),
                 typeof(CanvasScaler), typeof(GraphicRaycaster));
@@ -67,16 +95,10 @@ namespace TokyoDominion.UI
 
             CanvasScaler scaler = canvasObject.GetComponent<CanvasScaler>();
             scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
-            scaler.referenceResolution = new Vector2(1920.0f, 1080.0f);
-            // Expand keeps the whole 1920x1080 layout on screen at any aspect ratio
-            // (wider screens get side margins, narrower ones get top and bottom margins).
+            scaler.referenceResolution = new Vector2(width, height);
+            // Expand keeps the whole layout on screen at any aspect ratio (wider screens get side
+            // margins, narrower ones get top and bottom margins).
             scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.Expand;
-
-            Image background = canvasObject.AddComponent<Image>();
-            background.color = UITheme.Background;
-            background.raycastTarget = false;
-            EnsureEventSystem();
-            EnsureCamera();
             return canvas;
         }
 
@@ -229,6 +251,47 @@ namespace TokyoDominion.UI
             return content;
         }
 
+        /// <summary>
+        /// An area that scrolls up and down. Children go into the returned rect, whose origin is the middle of
+        /// its top edge; set its content's height with <see cref="SetScrollHeight"/>.
+        /// </summary>
+        public static RectTransform CreateScrollArea(Transform parent, string name, Vector2 position, Vector2 size)
+        {
+            // Invisible, but it lets a drag that starts between the items scroll too.
+            Image area = CreateImage(parent, name, position, size, Color.clear, true);
+            area.gameObject.AddComponent<RectMask2D>();
+            ScrollRect scrollRect = area.gameObject.AddComponent<ScrollRect>();
+            scrollRect.horizontal = false;
+            scrollRect.vertical = true;
+            scrollRect.movementType = ScrollRect.MovementType.Clamped;
+            scrollRect.scrollSensitivity = 30.0f;
+
+            RectTransform content = CreateRectObject(name + "Content", area.transform, Vector2.zero, size)
+                .GetComponent<RectTransform>();
+            content.anchorMin = new Vector2(0.5f, 1.0f);
+            content.anchorMax = new Vector2(0.5f, 1.0f);
+            content.pivot = new Vector2(0.5f, 1.0f);
+            scrollRect.viewport = area.rectTransform;
+            scrollRect.content = content;
+
+            RectTransform origin = CreateRectObject(name + "Items", content, Vector2.zero, Vector2.zero)
+                .GetComponent<RectTransform>();
+            origin.anchorMin = new Vector2(0.5f, 1.0f);
+            origin.anchorMax = new Vector2(0.5f, 1.0f);
+            return origin;
+        }
+
+        /// <summary>Sets how much there is to scroll in an area made by <see cref="CreateScrollArea"/>.</summary>
+        public static void SetScrollHeight(RectTransform items, float height, bool backToTop)
+        {
+            var content = (RectTransform)items.parent;
+            content.sizeDelta = new Vector2(content.sizeDelta.x, height);
+            if (backToTop)
+            {
+                content.anchoredPosition = Vector2.zero;
+            }
+        }
+
         public static Image CreateImage(Transform parent, string name, Vector2 position, Vector2 size, Color color,
             bool raycastTarget = false)
         {
@@ -316,6 +379,10 @@ namespace TokyoDominion.UI
             }
 
             var eventSystem = new GameObject("EventSystem", typeof(EventSystem), typeof(StandaloneInputModule));
+            // A finger always moves a little during a tap. Unity's 10 pixels are about 0.5 mm on a phone, so
+            // many taps on the map and in lists would count as drags; allow about 1.5 mm instead.
+            EventSystem events = eventSystem.GetComponent<EventSystem>();
+            events.pixelDragThreshold = Mathf.Max(events.pixelDragThreshold, Mathf.RoundToInt(Screen.dpi * 0.06f));
             Object.DontDestroyOnLoad(eventSystem);
         }
     }

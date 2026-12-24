@@ -112,7 +112,7 @@ namespace TokyoDominion.UI
         private const int CaptionLineLength = 25;
 
         /// <summary>From the bottom of the whole map, so that it lies above the islands.</summary>
-        private const float CaptionBottom = 262.0f;
+        private const float CaptionBottom = 200.0f;
         private const int NewsLines = 3;
 
         /// <summary>A win below this chance is called a comeback.</summary>
@@ -230,7 +230,7 @@ namespace TokyoDominion.UI
             Schedule(economy, battles);
             ScheduleEpilogue(economy, battles);
             HideTexts();
-            map.SetRankingButtonVisible(false);
+            map.SetControlsVisible(false);
             map.SetSelectionLit(false);
             overlay.SetActive(true);
             overlay.transform.SetAsLastSibling();
@@ -273,9 +273,9 @@ namespace TokyoDominion.UI
             rankingView = FactionRankingView.Create(overlay.transform, Vector2.zero, RankingPlaces);
 
             Image hint = ScreenUIFactory.CreateCard(overlay.transform, "SkipHint",
-                new Vector2(size.x * 0.5f - 98.0f, size.y * 0.5f - 40.0f), new Vector2(172.0f, 52.0f), BannerColor);
+                new Vector2(size.x * 0.5f - 98.0f, topPosition.y - BannerHeight * 0.5f - 30.0f), new Vector2(172.0f, 44.0f), BannerColor);
             ScreenUIFactory.CreateText(hint.transform, "SkipHintText", "タップでスキップ", Vector2.zero,
-                new Vector2(166.0f, 48.0f), 19, TextAnchor.MiddleCenter, true);
+                new Vector2(166.0f, 40.0f), 19, TextAnchor.MiddleCenter, true);
         }
 
         /// <summary>The win chance shown at a target. More are made as the player's borders grow.</summary>
@@ -515,7 +515,7 @@ namespace TokyoDominion.UI
             effects.Clear();
             effects.Apply();
             map.CurrentCamera = cameraBefore;
-            map.SetRankingButtonVisible(true);
+            map.SetControlsVisible(true);
             map.SetSelectionLit(true);
             map.SetStrengthsVisible(true);
             overlay.SetActive(false);

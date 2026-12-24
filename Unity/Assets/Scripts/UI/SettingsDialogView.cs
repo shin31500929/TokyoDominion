@@ -10,18 +10,18 @@ namespace TokyoDominion.UI
     internal sealed class SettingsDialogView : MonoBehaviour
     {
         private const float DialogWidth = 1120.0f;
-        private const float DialogHeight = 660.0f;
+        private const float DialogHeight = 716.0f;
         private const float Padding = 32.0f;
-        private const float HeaderY = 270.0f;
-        private const float FirstRowY = 148.0f;
+        private const float HeaderY = 296.0f;
+        private const float FirstRowY = 172.0f;
         private const float RowHeight = 132.0f;
-        private const float RowPitch = 146.0f;
-        private const float FooterY = -272.0f;
+        private const float RowPitch = 144.0f;
+        private const float FooterY = -298.0f;
         private const float RowPadding = 26.0f;
         private const float ControlWidth = 510.0f;
-        private const float ControlHeight = 68.0f;
+        private const float ControlHeight = 84.0f;
         private const float ControlGap = 12.0f;
-        private const float StepButtonWidth = 68.0f;
+        private const float StepButtonWidth = 84.0f;
         private const float VolumeTextWidth = 84.0f;
 
         private const float RowWidth = DialogWidth - Padding * 2.0f;
@@ -88,7 +88,7 @@ namespace TokyoDominion.UI
             ScreenUIFactory.CreateText(dialogTransform, "Title", "設定", new Vector2(left + 270.0f, HeaderY),
                 new Vector2(500.0f, 56.0f), 34, TextAnchor.MiddleLeft, true);
             ScreenUIFactory.CreateButton(dialogTransform, "閉じる", new Vector2(right - 90.0f, HeaderY),
-                new Vector2(180.0f, 64.0f), Hide, 26);
+                new Vector2(180.0f, 76.0f), Hide, 26);
 
             BuildVolume(CreateRow(dialogTransform, 0, "BGMの音量", string.Empty, out volumeNoteText));
 
@@ -106,7 +106,7 @@ namespace TokyoDominion.UI
             skipBattlesButton = CreateChoice(battleRow, "省略", 1, 2, () => GameSettings.ShowOtherBattles = false);
 
             ScreenUIFactory.CreateButton(dialogTransform, "初期設定に戻す", new Vector2(left + 130.0f, FooterY),
-                new Vector2(260.0f, 60.0f), () => Apply(GameSettings.ResetToDefaults), 24);
+                new Vector2(260.0f, 76.0f), () => Apply(GameSettings.ResetToDefaults), 24);
             Text footer = ScreenUIFactory.CreateText(dialogTransform, "Footer", "変更はすぐに反映され、この端末に保存されます",
                 new Vector2(right - 340.0f, FooterY), new Vector2(680.0f, 40.0f), 21, TextAnchor.MiddleRight);
             footer.color = UITheme.SubtleText;

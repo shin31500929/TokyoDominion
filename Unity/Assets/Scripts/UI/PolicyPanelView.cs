@@ -9,7 +9,7 @@ using UnityEngine.UI;
 namespace TokyoDominion.UI
 {
     /// <summary>
-    /// The 内政 / 経済 / ご当地 screen that replaces the map, for one of the player's territories: the money on
+    /// The 内政 / 経済 / ご当地 screen that covers the map and the details, for one of the player's territories: the money on
     /// hand, the territory's income and budget, and a card for each policy with its
     /// predicted effect, cost and a button. ご当地 also shows the territory's local ability.
     /// </summary>
@@ -18,8 +18,10 @@ namespace TokyoDominion.UI
         private static readonly Color CardColor = UITheme.Card;
         private static readonly Color SubtleTextColor = UITheme.SubtleText;
 
-        private const float HeaderHeight = 170.0f;
-        private const float CardGap = 20.0f;
+        private const float HeaderHeight = 114.0f;
+        private const float CardGap = 10.0f;
+        private const float FooterHeight = 40.0f;
+        private const float ButtonHeight = 80.0f;
         private const int Columns = 2;
 
         private readonly List<GameObject> cards = new List<GameObject>();
@@ -43,6 +45,8 @@ namespace TokyoDominion.UI
         public static PolicyPanelView Create(Transform parent, Vector2 position, Vector2 size)
         {
             Image background = ScreenUIFactory.CreatePanel(parent, "PolicyPanel", position, size);
+            // Taps must not reach what the panel covers.
+            background.raycastTarget = true;
             PolicyPanelView view = background.gameObject.AddComponent<PolicyPanelView>();
             view.size = size;
             view.Build();
@@ -90,7 +94,7 @@ namespace TokyoDominion.UI
                 $"資金 <b>{EconomyFormat.Money(economy.Player.Treasury)}</b>　　" +
                 $"{target.Name}の税収 {EconomyFormat.SignedMoney(economy.GetMonthlyIncome(target))}　　" +
                 $"年間予算 {EconomyFormat.Money(target.Revenue)}\n" +
-                $"<size=20>対象はマップで選んだ領土。{EconomyFormat.GetCategoryLabel(Category)}政策は" +
+                $"<size=19>対象はマップで選んだ領土。{EconomyFormat.GetCategoryLabel(Category)}政策は" +
                 $"あと{economy.PoliciesLeft(Category)}回（勢力全体で毎ターン、分類ごとに1回）。成否はルーレットで決まります</size>";
             RebuildCards();
         }
@@ -98,21 +102,22 @@ namespace TokyoDominion.UI
         private void Build()
         {
             float top = size.y * 0.5f;
-            float innerWidth = size.x - 48.0f;
+            float innerWidth = size.x - 40.0f;
 
             ScreenUIFactory.CreateImage(transform, "PolicyTitleAccent",
-                new Vector2(-innerWidth * 0.5f + 4.0f, top - 50.0f), new Vector2(8.0f, 48.0f), UITheme.Primary);
+                new Vector2(-innerWidth * 0.5f + 4.0f, top - 32.0f), new Vector2(8.0f, 38.0f), UITheme.Primary);
             titleText = ScreenUIFactory.CreateText(transform, "PolicyTitle", string.Empty,
-                new Vector2(16.0f, top - 50.0f), new Vector2(innerWidth - 24.0f, 56.0f), 38, TextAnchor.MiddleLeft,
+                new Vector2(10.0f, top - 32.0f), new Vector2(innerWidth - 20.0f, 44.0f), 32, TextAnchor.MiddleLeft,
                 true);
             summaryText = ScreenUIFactory.CreateText(transform, "PolicySummary", string.Empty,
-                new Vector2(0.0f, top - 118.0f), new Vector2(innerWidth, 70.0f), 24, TextAnchor.MiddleLeft);
+                new Vector2(0.0f, top - 82.0f), new Vector2(innerWidth, 56.0f), 22, TextAnchor.MiddleLeft);
             resultText = ScreenUIFactory.CreateText(transform, "PolicyResult", string.Empty,
-                new Vector2(0.0f, -size.y * 0.5f + 34.0f), new Vector2(innerWidth, 44.0f), 22,
+                new Vector2(0.0f, -size.y * 0.5f + 22.0f), new Vector2(innerWidth, 32.0f), 20,
                 TextAnchor.MiddleLeft, true);
 
             GameObject area = ScreenUIFactory.CreateRectObject("PolicyCards", transform,
-                new Vector2(0.0f, -HeaderHeight * 0.5f + 10.0f), new Vector2(innerWidth, size.y - HeaderHeight - 70.0f));
+                new Vector2(0.0f, (FooterHeight - HeaderHeight) * 0.5f),
+                new Vector2(innerWidth, size.y - HeaderHeight - FooterHeight));
             cardArea = area.GetComponent<RectTransform>();
         }
 
@@ -151,35 +156,36 @@ namespace TokyoDominion.UI
         {
             Image card = ScreenUIFactory.CreateCard(cardArea, policy.Id + "Card", position, cardSize, CardColor);
             Transform cardTransform = card.transform;
-            float innerWidth = cardSize.x - 40.0f;
+            float innerWidth = cardSize.x - 26.0f;
             float top = cardSize.y * 0.5f;
             float bottom = -cardSize.y * 0.5f;
 
-            ScreenUIFactory.CreateText(cardTransform, "Name", policy.Name, new Vector2(0.0f, top - 36.0f),
-                new Vector2(innerWidth, 44.0f), 30, TextAnchor.MiddleLeft, true);
+            ScreenUIFactory.CreateText(cardTransform, "Name", policy.Name, new Vector2(0.0f, top - 26.0f),
+                new Vector2(innerWidth, 36.0f), 26, TextAnchor.MiddleLeft, true);
             Text description = ScreenUIFactory.CreateText(cardTransform, "Description", policy.Description,
-                new Vector2(0.0f, top - 92.0f), new Vector2(innerWidth, 60.0f), 20, TextAnchor.UpperLeft);
+                new Vector2(0.0f, top - 70.0f), new Vector2(innerWidth, 46.0f), 18, TextAnchor.UpperLeft);
             description.color = SubtleTextColor;
             ScreenUIFactory.CreateText(cardTransform, "Effects", DescribeEffects(policy, target),
-                new Vector2(0.0f, top - 160.0f), new Vector2(innerWidth, 70.0f), 22, TextAnchor.UpperLeft);
+                new Vector2(0.0f, top - 120.0f), new Vector2(innerWidth, 50.0f), 20, TextAnchor.UpperLeft);
 
-            BuildCostAndButton(cardTransform, policy, innerWidth, bottom);
+            BuildCostAndButton(cardTransform, policy, new Vector2(0.0f, bottom + ButtonHeight * 0.5f + 12.0f), innerWidth);
             return card.gameObject;
         }
 
-        private void BuildCostAndButton(Transform cardTransform, PolicyDefinition policy, float innerWidth, float bottom)
+        /// <summary>The cost on the left and the button on the right of a row.</summary>
+        private void BuildCostAndButton(Transform cardTransform, PolicyDefinition policy, Vector2 center, float width)
         {
             float cost = economy.GetPolicyCost(target, policy);
             ScreenUIFactory.CreateText(cardTransform, "Cost",
-                $"費用 {EconomyFormat.Money(cost)}\n<size=20>成功率 {RouletteBalance.PolicyChance * 100.0f:0}%</size>\n" +
+                $"費用 {EconomyFormat.Money(cost)}\n<size=19>成功率 {RouletteBalance.PolicyChance * 100.0f:0}%</size>\n" +
                 $"<size=18>{EconomyFormat.BoostHint(RouletteBalance.PolicyChance)}</size>",
-                new Vector2(-innerWidth * 0.25f, bottom + 52.0f), new Vector2(innerWidth * 0.5f, 80.0f), 26,
+                center - new Vector2(width * 0.25f, 0.0f), new Vector2(width * 0.5f, ButtonHeight), 25,
                 TextAnchor.MiddleLeft, true);
 
             string blocker = economy.GetPolicyBlocker(target, policy);
             Button button = ScreenUIFactory.CreateButton(cardTransform, blocker ?? "実行する",
-                new Vector2(innerWidth * 0.25f, bottom + 42.0f), new Vector2(innerWidth * 0.5f, 58.0f),
-                () => Execute(policy), 22);
+                center + new Vector2(width * 0.25f, 0.0f), new Vector2(width * 0.5f, ButtonHeight),
+                () => Execute(policy), 25);
             button.interactable = blocker == null;
             ((Image)button.targetGraphic).color = blocker == null
                 ? GetCategoryColor(Category)
@@ -234,20 +240,20 @@ namespace TokyoDominion.UI
 
             Text caption = ScreenUIFactory.CreateText(cardTransform, "Caption",
                 works ? "特殊能力　発動中（勢力全体に効果）" : "特殊能力　首都ではないため働きません",
-                new Vector2(0.0f, top - 32.0f), new Vector2(innerWidth, 30.0f), 20, TextAnchor.MiddleLeft);
+                new Vector2(0.0f, top - 26.0f), new Vector2(innerWidth, 28.0f), 19, TextAnchor.MiddleLeft);
             caption.color = works ? UITheme.Gain : SubtleTextColor;
-            ScreenUIFactory.CreateText(cardTransform, "Name", specialty.AbilityName, new Vector2(0.0f, top - 74.0f),
-                new Vector2(innerWidth, 48.0f), 34, TextAnchor.MiddleLeft, true);
+            ScreenUIFactory.CreateText(cardTransform, "Name", specialty.AbilityName, new Vector2(0.0f, top - 64.0f),
+                new Vector2(innerWidth, 44.0f), 32, TextAnchor.MiddleLeft, true);
             Text effect = ScreenUIFactory.CreateText(cardTransform, "Effects",
                 $"{LocalFormat.DescribeAbility(specialty, target.Industry)}　・　" +
                 $"{target.Name}の税収 +{LocalFormat.Percent(LocalBalance.AbilityTax(target))}",
-                new Vector2(0.0f, top - 124.0f), new Vector2(innerWidth, 40.0f), 27, TextAnchor.MiddleLeft, true);
+                new Vector2(0.0f, top - 110.0f), new Vector2(innerWidth, 36.0f), 25, TextAnchor.MiddleLeft, true);
             effect.color = works ? UITheme.Notice : SubtleTextColor;
             ScreenUIFactory.CreateText(cardTransform, "Industry", DescribeIndustry(target),
-                new Vector2(0.0f, top - 168.0f), new Vector2(innerWidth, 36.0f), 21, TextAnchor.MiddleLeft);
+                new Vector2(0.0f, top - 154.0f), new Vector2(innerWidth, 32.0f), 20, TextAnchor.MiddleLeft);
             Text basis = ScreenUIFactory.CreateText(cardTransform, "Basis",
-                $"由来　{specialty.Basis}（{specialty.Rank}）", new Vector2(0.0f, top - 212.0f),
-                new Vector2(innerWidth, 36.0f), 21, TextAnchor.MiddleLeft);
+                $"由来　{specialty.Basis}（{specialty.Rank}）", new Vector2(0.0f, top - 192.0f),
+                new Vector2(innerWidth, 32.0f), 20, TextAnchor.MiddleLeft);
             basis.color = SubtleTextColor;
             return card.gameObject;
         }
@@ -256,21 +262,26 @@ namespace TokyoDominion.UI
         {
             Image card = ScreenUIFactory.CreateCard(cardArea, "LocalPolicyCard", position, cardSize, CardColor);
             Transform cardTransform = card.transform;
-            float innerWidth = cardSize.x - 48.0f;
             float top = cardSize.y * 0.5f;
+            // The texts beside the cost and the button, which take the right end.
+            const float actionWidth = 420.0f;
+            float textWidth = cardSize.x - actionWidth - 64.0f;
+            float x = -cardSize.x * 0.5f + 24.0f + textWidth * 0.5f;
 
-            ScreenUIFactory.CreateText(cardTransform, "Name", specialty.Policy.Name, new Vector2(0.0f, top - 38.0f),
-                new Vector2(innerWidth, 48.0f), 34, TextAnchor.MiddleLeft, true);
+            ScreenUIFactory.CreateText(cardTransform, "Name", specialty.Policy.Name, new Vector2(x, top - 34.0f),
+                new Vector2(textWidth, 44.0f), 30, TextAnchor.MiddleLeft, true);
             Text description = ScreenUIFactory.CreateText(cardTransform, "Description", specialty.Policy.Description,
-                new Vector2(0.0f, top - 80.0f), new Vector2(innerWidth, 32.0f), 21, TextAnchor.MiddleLeft);
+                new Vector2(x, top - 82.0f), new Vector2(textWidth, 48.0f), 19, TextAnchor.MiddleLeft);
             description.color = SubtleTextColor;
-            ScreenUIFactory.CreateText(cardTransform, "Effects", DescribeEffects(specialty.Policy, target),
-                new Vector2(0.0f, top - 122.0f), new Vector2(innerWidth, 40.0f), 23, TextAnchor.MiddleLeft);
+            ScreenUIFactory.CreateText(cardTransform, "Effects",
+                DescribeEffects(specialty.Policy, target).Replace("　すぐに", "\nすぐに"),
+                new Vector2(x, top - 138.0f), new Vector2(textWidth, 52.0f), 20, TextAnchor.MiddleLeft);
             ScreenUIFactory.CreateText(cardTransform, "Fact",
                 $"{specialty.FactLabel} <b>{EconomyFormat.Colored(specialty.Fact, UITheme.Notice)}</b>\n" +
-                $"<size=20>{specialty.FactComment}。</size>",
-                new Vector2(0.0f, top - 182.0f), new Vector2(innerWidth, 64.0f), 22, TextAnchor.MiddleLeft);
-            BuildCostAndButton(cardTransform, specialty.Policy, innerWidth, -top);
+                $"<size=18>{specialty.FactComment}。</size>",
+                new Vector2(x, top - 200.0f), new Vector2(textWidth, 56.0f), 20, TextAnchor.MiddleLeft);
+            BuildCostAndButton(cardTransform, specialty.Policy,
+                new Vector2(cardSize.x * 0.5f - 20.0f - actionWidth * 0.5f, 0.0f), actionWidth);
             return card.gameObject;
         }
 

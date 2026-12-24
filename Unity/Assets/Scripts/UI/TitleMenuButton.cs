@@ -10,7 +10,7 @@ namespace TokyoDominion.UI
     internal sealed class TitleMenuButton : Button
     {
         private const float LabelInset = 74.0f;
-        private const float NoteLineHeight = 26.0f;
+        private const float NoteLineHeight = 34.0f;
         private const float LabelNudge = 14.0f;
         private const float HighlightSpeed = 9.0f;
         private const float SelectedHighlight = 0.45f;
@@ -47,7 +47,7 @@ namespace TokyoDominion.UI
             float noteHeight = hasNote ? note.Split('\n').Length * NoteLineHeight : 0.0f;
             float textWidth = size.x - LabelInset * 2.0f;
             Text labelText = ScreenUIFactory.CreateText(button.content, "Label", label,
-                new Vector2(0.0f, noteHeight * 0.5f + (hasNote ? 3.0f : 0.0f)), new Vector2(textWidth, 50.0f), primary ? 38 : 32,
+                new Vector2(0.0f, noteHeight * 0.5f + (hasNote ? 3.0f : 0.0f)), new Vector2(textWidth, 60.0f), primary ? 46 : 40,
                 TextAnchor.MiddleLeft, true);
             labelText.raycastTarget = false;
             labelText.color = isEnabled ? Color.white : DisabledTextColor;
@@ -55,7 +55,7 @@ namespace TokyoDominion.UI
             if (hasNote)
             {
                 Text noteText = ScreenUIFactory.CreateText(button.content, "Note", note,
-                    new Vector2(0.0f, -23.0f), new Vector2(textWidth, noteHeight), 20, TextAnchor.MiddleLeft);
+                    new Vector2(0.0f, -30.0f), new Vector2(textWidth, noteHeight), 27, TextAnchor.MiddleLeft);
                 noteText.raycastTarget = false;
                 noteText.color = isEnabled ? NoteColor : DisabledTextColor;
             }
