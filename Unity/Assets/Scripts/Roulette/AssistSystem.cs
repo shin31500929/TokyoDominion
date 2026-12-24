@@ -116,7 +116,7 @@ namespace TokyoDominion.Roulette
         {
             foreach (Faction faction in military.Factions)
             {
-                if (!faction.IsAlive || faction.IsPlayer || 
+                if (!faction.IsAlive || faction.IsPlayer ||
                     random.NextDouble() >= RouletteBalance.AssistChance(GetTier(faction.Id)))
                 {
                     continue;
