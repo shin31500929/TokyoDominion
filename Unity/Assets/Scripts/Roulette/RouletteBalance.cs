@@ -15,8 +15,17 @@ namespace TokyoDominion.Roulette
         public const float RecruitChance = 0.80f;
         public const float TrainingChance = 0.75f;
 
-        /// <summary>No action is ever certain, however much money or strength is behind it.</summary>
+        /// <summary>
+        /// What a policy, 部隊編成 or 軍事訓練 still achieves when the roulette misses (小成功), as a share of the
+        /// full effect. The wheel decides how well it goes, not whether the money was wasted.
+        /// </summary>
+        public const float PartialEffect = 0.5f;
+
+        /// <summary>No action but a battle is ever certain, however much money is behind it.</summary>
         public const float MaxChance = 0.95f;
+
+        /// <summary>An army that is strong enough to win with the worst of luck wins for certain.</summary>
+        public const float MaxBattleChance = 1.0f;
 
         /// <summary>How many times extra money can be added to one action.</summary>
         public const int MaxBoost = 3;
@@ -57,6 +66,18 @@ namespace TokyoDominion.Roulette
         public static float BoostedChance(float chance, int boost)
         {
             return Math.Max(0.0f, Math.Min(MaxChance, chance + ClampBoost(boost) * BoostChance));
+        }
+
+        /// <summary>Share of its full effect that a policy, 部隊編成 or 軍事訓練 has after this spin.</summary>
+        public static float EffectShare(RouletteRoll roll)
+        {
+            return roll.Success ? 1.0f : PartialEffect;
+        }
+
+        /// <summary>What is left of a whole number, e.g. of troops, after this spin. At least 1.</summary>
+        public static int Achieved(int amount, RouletteRoll roll)
+        {
+            return roll.Success ? amount : Math.Min(amount, Math.Max(1, (int)Math.Round(amount * PartialEffect)));
         }
 
         /// <summary>An action's cost with extra money. Each step costs at least 0.1 億円.</summary>
@@ -113,8 +134,20 @@ namespace TokyoDominion.Roulette
 
         // ----- Special assist roulette -----
 
-        /// <summary>Chance each turn that a faction gets a spin.</summary>
-        public const float AssistChance = 0.25f;
+        /// <summary>
+        /// Chance each turn that a faction gets a spin. Help is for those who need it: the stronger the
+        /// faction, the more it has to rely on its own decisions.
+        /// </summary>
+        public static float AssistChance(StrengthTier tier)
+        {
+            switch (tier)
+            {
+                case StrengthTier.VeryWeak: return 0.25f;
+                case StrengthTier.Weak: return 0.20f;
+                case StrengthTier.Average: return 0.12f;
+                default: return 0.08f;
+            }
+        }
 
         /// <summary>
         /// A faction's size (the troops its territories can keep) against the average living faction

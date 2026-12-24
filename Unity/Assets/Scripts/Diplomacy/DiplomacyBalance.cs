@@ -58,7 +58,7 @@ namespace TokyoDominion.Diplomacy
 
         // ----- Chance that the last ally joins the player (統一ルーレット), in percentage points -----
 
-        public const float UnionBaseChance = 40.0f;
+        public const float UnionBaseChance = 55.0f;
         public const float UnionMinChance = 10.0f;
 
         /// <summary>Points each time the player's strength doubles against the ally's.</summary>

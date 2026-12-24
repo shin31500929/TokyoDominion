@@ -62,7 +62,7 @@ namespace TokyoDominion.Military
         public const float SeaAttackFactor = 0.75f;
 
         /// <summary>Battle luck: each side's strength varies by up to this share.</summary>
-        public const float LuckSpread = 0.15f;
+        public const float LuckSpread = 0.08f;
 
         /// <summary>Share of a territory's troops sent in an invasion. The rest stay as a garrison.</summary>
         public const float AttackShare = 0.8f;

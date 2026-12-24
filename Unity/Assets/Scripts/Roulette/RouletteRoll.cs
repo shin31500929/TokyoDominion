@@ -4,7 +4,7 @@ namespace TokyoDominion.Roulette
 {
     /// <summary>
     /// One spin of an action roulette. The ball lands on <see cref="Position"/> (0-1) and the action
-    /// succeeds when that lies within the winning share, so the wheel on screen shows the real draw.
+    /// succeeds fully when that lies within the winning share, so the wheel on screen shows the real draw.
     /// </summary>
     public readonly struct RouletteRoll
     {

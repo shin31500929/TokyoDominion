@@ -96,7 +96,7 @@ namespace TokyoDominion.Economy
 
         public PolicyDefinition Policy { get; }
 
-        /// <summary>The roulette that decided it. After a failure the money is gone and nothing is gained.</summary>
+        /// <summary>The roulette that decided it. After a miss the effect is smaller.</summary>
         public RouletteRoll Roll { get; }
         public float Cost { get; }
         public int PopulationGain { get; }
@@ -258,7 +258,7 @@ namespace TokyoDominion.Economy
 
         /// <summary>
         /// Spins the roulette for a policy in one of the player's territories. Returns false when
-        /// it cannot be tried at all; otherwise the result tells whether it succeeded. Either way it is
+        /// it cannot be tried at all; otherwise the result tells how well it went. Either way it is
         /// paid for and used up this turn.
         /// </summary>
         public bool TryExecutePolicy(MunicipalityState target, PolicyDefinition policy, int boost,
@@ -278,7 +278,7 @@ namespace TokyoDominion.Economy
         }
 
         /// <summary>
-        /// Pays for a policy from the money of the municipality's faction and applies it if
+        /// Pays for a policy from the money of the municipality's faction and applies as much of it as
         /// the roulette allows. No checks.
         /// </summary>
         internal PolicyResult CarryOutPolicy(MunicipalityState state, PolicyDefinition policy, int boost)
@@ -290,23 +290,19 @@ namespace TokyoDominion.Economy
             var gains = new List<KeyValuePair<PolicyStat, float>>();
             RouletteRoll roll = RouletteRoll.Spin(Dice,
                 RouletteBalance.BoostedChance(RouletteBalance.PolicyChance, boost));
-            if (!roll.Success)
-            {
-                return new PolicyResult(policy, roll, cost, 0, gains);
-            }
-
+            float share = RouletteBalance.EffectShare(roll);
             foreach (PolicyEffect effect in policy.Effects)
             {
                 float before = state.GetRating(effect.Stat);
-                state.SetRating(effect.Stat, before + EconomyBalance.PolicyGain(effect.Amount, before));
+                state.SetRating(effect.Stat, before + EconomyBalance.PolicyGain(effect.Amount, before) * share);
                 gains.Add(new KeyValuePair<PolicyStat, float>(effect.Stat, state.GetRating(effect.Stat) - before));
             }
 
             int populationBefore = state.Population;
-            state.ExactPopulation *= 1.0 + LocalBalance.PopulationRate(policy, state);
+            state.ExactPopulation *= 1.0 + LocalBalance.PopulationRate(policy, state) * share;
             if (policy.Category == PolicyCategory.Local)
             {
-                state.LocalPolicyTurnsLeft = LocalBalance.PolicyTurns;
+                state.LocalPolicyTurnsLeft = RouletteBalance.Achieved(LocalBalance.PolicyTurns, roll);
             }
 
             state.Revenue = EconomyBalance.Revenue(state);

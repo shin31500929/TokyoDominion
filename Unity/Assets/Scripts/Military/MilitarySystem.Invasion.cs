@@ -167,7 +167,7 @@ namespace TokyoDominion.Military
                 return 0.0f;
             }
 
-            float chance = Math.Min(RouletteBalance.MaxChance, MilitaryBalance.WinChance(
+            float chance = Math.Min(RouletteBalance.MaxBattleChance, MilitaryBalance.WinChance(
                 GetAttackStrength(source, link.IsSea, target.OwnerId, boost) * (1.0f + eventChange),
                 GetDefenseStrength(target, source.OwnerId) + coalitionSupport));
             if (chance <= 0.0f)
@@ -176,9 +176,11 @@ namespace TokyoDominion.Military
                 return 0.0f;
             }
 
-            return Math.Max(0.0f, Math.Min(RouletteBalance.MaxChance,
+            chance = Math.Max(0.0f, Math.Min(RouletteBalance.MaxBattleChance,
                 chance + GetAbility(source.OwnerId, LocalAbilityKind.WinChance) -
                 GetAbility(target.OwnerId, LocalAbilityKind.WinChance)));
+            // What the screen rounds to 100% must not be lost.
+            return chance >= 0.995f ? 1.0f : chance;
         }
 
         /// <summary>

@@ -116,7 +116,8 @@ namespace TokyoDominion.Roulette
         {
             foreach (Faction faction in military.Factions)
             {
-                if (!faction.IsAlive || faction.IsPlayer || random.NextDouble() >= RouletteBalance.AssistChance)
+                if (!faction.IsAlive || faction.IsPlayer || 
+                    random.NextDouble() >= RouletteBalance.AssistChance(GetTier(faction.Id)))
                 {
                     continue;
                 }
@@ -132,7 +133,8 @@ namespace TokyoDominion.Roulette
         /// <summary>Decides whether the player gets a spin in the turn that begins.</summary>
         internal void OfferToPlayer()
         {
-            if (military.PlayerFaction.IsAlive && random.NextDouble() < RouletteBalance.AssistChance)
+            if (military.PlayerFaction.IsAlive &&
+                random.NextDouble() < RouletteBalance.AssistChance(GetTier(military.PlayerFaction.Id)))
             {
                 IsPlayerSpinPending = true;
             }
