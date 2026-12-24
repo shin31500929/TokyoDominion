@@ -153,7 +153,7 @@ namespace TokyoDominion.Military
 
         public IReadOnlyList<RecruitResult> Recruits { get; }
 
-        /// <summary>Money paid, for the failed spins too (億円).</summary>
+        /// <summary>Money paid (億円).</summary>
         public float Cost { get; }
         public int Raised { get; }
         public int Successes { get; }

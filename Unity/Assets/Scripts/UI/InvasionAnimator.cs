@@ -1050,7 +1050,7 @@ namespace TokyoDominion.UI
         {
             float change = clip.Battle.EventChange;
             string attack = change == 0.0f ? string.Empty
-                : $"{clip.Battle.Event.Name}で攻撃側{(change > 0.0f ? "+" : "−")}{Mathf.Abs(change) * 100.0f:0}%！";
+                : $"{clip.Battle.Event.Name}で攻撃側{(change > 0.0f ? "+" : "−")}{EconomyFormat.Change(change)}！";
             if (clip.AttackAllies.Length > 0)
             {
                 attack += (attack.Length > 0 ? "　" : string.Empty) + $"{clip.AttackAllies}が攻撃側に加勢！";

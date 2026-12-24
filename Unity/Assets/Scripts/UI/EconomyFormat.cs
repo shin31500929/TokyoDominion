@@ -87,6 +87,18 @@ namespace TokyoDominion.UI
             return highest > chance ? Colored($"追加資金で最大{highest * 100.0f:0}%", UITheme.Notice) : string.Empty;
         }
 
+        /// <summary>How an action went that has part of its effect even when the roulette misses.</summary>
+        public static string PartialHeadline(RouletteRoll roll)
+        {
+            return roll.Success ? "成功！" : $"小成功（効果{RouletteBalance.PartialEffect * 100.0f:0}%）";
+        }
+
+        /// <summary>A change of strength without its sign, e.g. "5%" or "0.4%".</summary>
+        public static string Change(float share)
+        {
+            return $"{Mathf.Abs(share) * 100.0f:0.#}%";
+        }
+
         public static string Colored(string text, Color color)
         {
             return $"<color=#{ColorUtility.ToHtmlStringRGB(color)}>{text}</color>";

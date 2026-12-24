@@ -346,6 +346,7 @@ namespace TokyoDominion.UI
             {
                 Title = $"{policy.Name}（{municipality.Name}）",
                 Description = DescribeEffects(policy, municipality),
+                HasPartialEffect = true,
                 GetChance = boost => RouletteBalance.BoostedChance(RouletteBalance.PolicyChance, boost),
                 GetCost = boost => economy.GetPolicyCost(municipality, policy, boost),
                 GetBlocker = boost => economy.GetPolicyBlocker(municipality, policy, boost),
@@ -358,13 +359,13 @@ namespace TokyoDominion.UI
                         return null;
                     }
 
-                    return new RouletteOutcome(result.Roll, result.Roll.Success ? "成功！" : "失敗…",
-                        DescribeResult(result, municipality, "\n"));
+                    return new RouletteOutcome(result.Roll, EconomyFormat.PartialHeadline(result.Roll),
+                        DescribeResult(result, municipality, "\n")) { IsPartial = true };
                 },
                 Finished = () =>
                 {
                     Refresh();
-                    resultText.text = $"{municipality.Name}の「{policy.Name}」{(result.Roll.Success ? "が成功しました" : "は失敗しました")}　" +
+                    resultText.text = $"{municipality.Name}の「{policy.Name}」{(result.Roll.Success ? "が成功しました" : "は小成功でした")}　" +
                                       DescribeResult(result, municipality, "　");
                     PolicyExecuted?.Invoke(result);
                 },
@@ -385,10 +386,10 @@ namespace TokyoDominion.UI
                     EconomyFormat.GainColor));
             }
 
-            if (result.Policy.Category == PolicyCategory.Local && result.Roll.Success)
+            if (result.Policy.Category == PolicyCategory.Local)
             {
                 parts.Add(EconomyFormat.Colored(
-                    $"{LocalBalance.PolicyTurns}か月間 税収 +{LocalFormat.Percent(LocalBalance.PolicyTax(municipality))}・" +
+                    $"{municipality.LocalPolicyTurnsLeft}か月間 税収 +{LocalFormat.Percent(LocalBalance.PolicyTax(municipality))}・" +
                     $"戦闘力 +{LocalFormat.Percent(LocalBalance.PolicyStrength(municipality))}", EconomyFormat.GainColor));
             }
 
