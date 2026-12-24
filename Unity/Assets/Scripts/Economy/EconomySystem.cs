@@ -96,7 +96,7 @@ namespace TokyoDominion.Economy
 
         public PolicyDefinition Policy { get; }
 
-        /// <summary>The roulette that decided it. After a miss the effect is smaller.</summary>
+        /// <summary>The roulette that decided it. A 小成功 has a smaller effect, a failure none.</summary>
         public RouletteRoll Roll { get; }
         public float Cost { get; }
         public int PopulationGain { get; }
@@ -288,9 +288,14 @@ namespace TokyoDominion.Economy
             holder.Treasury = (float)Math.Round(holder.Treasury - cost, 1);
 
             var gains = new List<KeyValuePair<PolicyStat, float>>();
-            RouletteRoll roll = RouletteRoll.Spin(Dice,
+            RouletteRoll roll = RouletteRoll.SpinWithPartial(Dice,
                 RouletteBalance.BoostedChance(RouletteBalance.PolicyChance, boost));
             float share = RouletteBalance.EffectShare(roll);
+            if (share <= 0.0f)
+            {
+                return new PolicyResult(policy, roll, cost, 0, gains);
+            }
+
             foreach (PolicyEffect effect in policy.Effects)
             {
                 float before = state.GetRating(effect.Stat);

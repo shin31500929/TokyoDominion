@@ -16,16 +16,18 @@ namespace TokyoDominion.Roulette
         public const float TrainingChance = 0.75f;
 
         /// <summary>
-        /// What a policy, 部隊編成 or 軍事訓練 still achieves when the roulette misses (小成功), as a share of the
-        /// full effect. The wheel decides how well it goes, not whether the money was wasted.
+        /// What a policy, 部隊編成 or 軍事訓練 achieves with a 小成功, as a share of the full effect.
         /// </summary>
         public const float PartialEffect = 0.5f;
 
-        /// <summary>No action but a battle is ever certain, however much money is behind it.</summary>
-        public const float MaxChance = 0.95f;
+        /// <summary>
+        /// Share of the misses of those actions that achieve nothing at all. The rest are a 小成功.
+        /// </summary>
+        public const float FailureShare = 1.0f / 3.0f;
 
-        /// <summary>An army that is strong enough to win with the worst of luck wins for certain.</summary>
-        public const float MaxBattleChance = 1.0f;
+        /// <summary>Every action can fail: at least this often, however much money or strength is behind it.</summary>
+        public const float MinFailureChance = 0.05f;
+        public const float MaxChance = 1.0f - MinFailureChance;
 
         /// <summary>How many times extra money can be added to one action.</summary>
         public const int MaxBoost = 3;
@@ -68,16 +70,29 @@ namespace TokyoDominion.Roulette
             return Math.Max(0.0f, Math.Min(MaxChance, chance + ClampBoost(boost) * BoostChance));
         }
 
+        /// <summary>Chance that a policy, 部隊編成 or 軍事訓練 with this chance of success achieves nothing.</summary>
+        public static float FailureChance(float chance)
+        {
+            float miss = 1.0f - chance;
+            float failure = Math.Max(MinFailureChance, miss * FailureShare);
+            // Rounding must not leave a sliver of 小成功.
+            return miss - failure < 0.001f ? miss : failure;
+        }
+
         /// <summary>Share of its full effect that a policy, 部隊編成 or 軍事訓練 has after this spin.</summary>
         public static float EffectShare(RouletteRoll roll)
         {
-            return roll.Success ? 1.0f : PartialEffect;
+            return roll.Success ? 1.0f : roll.IsPartial ? PartialEffect : 0.0f;
         }
 
-        /// <summary>What is left of a whole number, e.g. of troops, after this spin. At least 1.</summary>
+        /// <summary>
+        /// What is left of a whole number, e.g. of troops, after this spin: at least 1 unless it failed.
+        /// </summary>
         public static int Achieved(int amount, RouletteRoll roll)
         {
-            return roll.Success ? amount : Math.Min(amount, Math.Max(1, (int)Math.Round(amount * PartialEffect)));
+            return roll.Success ? amount
+                : roll.IsPartial ? Math.Min(amount, Math.Max(1, (int)Math.Round(amount * PartialEffect)))
+                : 0;
         }
 
         /// <summary>An action's cost with extra money. Each step costs at least 0.1 億円.</summary>

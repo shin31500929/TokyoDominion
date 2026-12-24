@@ -350,7 +350,7 @@ namespace TokyoDominion.Military
 
         /// <summary>
         /// Spins the roulette to raise troops in a territory, paid from its owner's money. Once per
-        /// territory per turn. Returns false when it cannot be tried; a spin that misses raises fewer.
+        /// territory per turn. Returns false when it cannot be tried; a 小成功 raises fewer, a failure nobody.
         /// </summary>
         public bool TryRecruit(MunicipalityState territory, int boost, out int raised, out RouletteRoll roll,
             out string error)
@@ -363,7 +363,7 @@ namespace TokyoDominion.Military
                 return false;
             }
 
-            roll = RouletteRoll.Spin(random, RouletteBalance.BoostedChance(RouletteBalance.RecruitChance, boost));
+            roll = RouletteRoll.SpinWithPartial(random, RouletteBalance.BoostedChance(RouletteBalance.RecruitChance, boost));
             raised = RouletteBalance.Achieved(MilitaryBalance.RecruitAmount(territory), roll);
             Pay(territory.OwnerId, GetRecruitCost(territory, boost));
             territory.Troops += raised;
@@ -395,7 +395,7 @@ namespace TokyoDominion.Military
 
         /// <summary>
         /// Spins the roulette to raise the territory's military rating, which decides how well its
-        /// troops fight. Returns false when it cannot be tried; a spin that misses gains less.
+        /// troops fight. Returns false when it cannot be tried; a 小成功 gains less, a failure nothing.
         /// </summary>
         public bool TryTrain(MunicipalityState territory, int boost, out float gain, out RouletteRoll roll,
             out string error)
@@ -410,7 +410,7 @@ namespace TokyoDominion.Military
 
             Pay(territory.OwnerId, GetTrainingCost(territory, boost));
             trainedThisTurn.Add(territory.Id);
-            roll = RouletteRoll.Spin(random, RouletteBalance.BoostedChance(RouletteBalance.TrainingChance, boost));
+            roll = RouletteRoll.SpinWithPartial(random, RouletteBalance.BoostedChance(RouletteBalance.TrainingChance, boost));
             float before = territory.Military;
             territory.Military = MunicipalityState.Clamp(
                 before + EconomyBalance.PolicyGain(MilitaryBalance.TrainingGain, before) *
