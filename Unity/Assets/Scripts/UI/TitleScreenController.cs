@@ -10,11 +10,14 @@ namespace TokyoDominion.UI
 {
     public sealed class TitleScreenController : MonoBehaviour
     {
-        private const float MenuX = -590.0f;
-        private const float MenuWidth = 540.0f;
-        private const float MenuGap = 18.0f;
-        private const float PrimaryHeight = 136.0f;
-        private const float EntryHeight = 84.0f;
+        /// <summary>The title is laid out on its picture, not on the other screens' layout.</summary>
+        private const float ArtWidth = 1920.0f;
+        private const float ArtHeight = 1080.0f;
+        private const float MenuX = -610.0f;
+        private const float MenuWidth = 580.0f;
+        private const float MenuGap = 14.0f;
+        private const float PrimaryHeight = 176.0f;
+        private const float EntryHeight = 112.0f;
 
         private const float FadeInSeconds = 1.1f;
         private const float MenuDelay = 0.45f;
@@ -31,10 +34,11 @@ namespace TokyoDominion.UI
 
         private void Start()
         {
-            Canvas canvas = ScreenUIFactory.CreateCanvas("TitleCanvas");
+            Canvas canvas = ScreenUIFactory.CreateCanvas("TitleCanvas", ArtWidth, ArtHeight);
             TitleBackdrop.Create(canvas.transform);
             BuildMenu(canvas.transform);
-            settingsDialog = SettingsDialogView.Create(canvas.transform);
+            settingsDialog = SettingsDialogView.Create(
+                ScreenUIFactory.CreateDialogCanvas("TitleDialogCanvas").transform);
 
             curtain = ScreenUIFactory.CreateImage(canvas.transform, "Curtain", Vector2.zero, Vector2.zero,
                 Color.black);
@@ -57,13 +61,13 @@ namespace TokyoDominion.UI
         private void BuildMenu(Transform parent)
         {
             Text tagline = ScreenUIFactory.CreateText(parent, "Tagline", "東京62自治体　領土拡大戦略シミュレーション",
-                new Vector2(MenuX + 14.0f, 219.0f), new Vector2(MenuWidth, 40.0f), 23, TextAnchor.MiddleLeft);
+                new Vector2(MenuX + 14.0f, 262.0f), new Vector2(MenuWidth, 40.0f), 27, TextAnchor.MiddleLeft);
             tagline.color = new Color(1.0f, 1.0f, 1.0f, 0.72f);
             tagline.raycastTarget = false;
             AddMenuItem(tagline.gameObject);
 
             SaveSummary save = SaveManager.ReadLatestSummary();
-            float top = 175.0f;
+            float top = 220.0f;
             if (save != null)
             {
                 AddEntry(parent, "続きから", DescribeSave(save), ref top, true, true, ContinueGame);
@@ -79,7 +83,7 @@ namespace TokyoDominion.UI
             AddEntry(parent, "終了", null, ref top, false, true, QuitGame);
 
             messageText = ScreenUIFactory.CreateText(parent, "TitleMessage", string.Empty,
-                new Vector2(MenuX, top - 40.0f), new Vector2(MenuWidth, 80.0f), 24, TextAnchor.UpperLeft);
+                new Vector2(MenuX, top - 40.0f), new Vector2(MenuWidth, 80.0f), 28, TextAnchor.UpperLeft);
             messageText.color = EconomyFormat.LossColor;
             messageText.raycastTarget = false;
         }

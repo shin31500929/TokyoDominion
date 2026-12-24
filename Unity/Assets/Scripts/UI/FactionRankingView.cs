@@ -11,12 +11,12 @@ namespace TokyoDominion.UI
     /// </summary>
     internal sealed class FactionRankingView : MonoBehaviour
     {
-        public const float Width = 700.0f;
+        public const float Width = 760.0f;
 
         private const float RowHeight = 50.0f;
-        private const float RowGap = 6.0f;
-        private const float HeaderHeight = 104.0f;
-        private const float BottomPadding = 20.0f;
+        private const float RowGap = 5.0f;
+        private const float HeaderHeight = 110.0f;
+        private const float BottomPadding = 16.0f;
 
         private readonly List<Row> rows = new List<Row>();
 
@@ -113,8 +113,8 @@ namespace TokyoDominion.UI
             float innerWidth = Width - 48.0f;
             ScreenUIFactory.CreateText(transform, "RankingTitle", "勢力ランキング", new Vector2(0.0f, top - 40.0f),
                 new Vector2(innerWidth, 48.0f), 32, TextAnchor.MiddleLeft, true);
-            Text caption = ScreenUIFactory.CreateText(transform, "RankingCaption", "戦闘力",
-                new Vector2(-16.0f, top - 84.0f), new Vector2(innerWidth, 28.0f), 19, TextAnchor.MiddleRight);
+            Text caption = ScreenUIFactory.CreateText(transform, "RankingCaption", "右の数字は戦闘力",
+                new Vector2(0.0f, top - 84.0f), new Vector2(innerWidth, 28.0f), 19, TextAnchor.MiddleLeft);
             caption.color = UITheme.SubtleText;
 
             float y = top - HeaderHeight - RowHeight * 0.5f;

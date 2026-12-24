@@ -18,9 +18,9 @@ namespace TokyoDominion.UI
         private static readonly Color RegionLandColor = new Color(0.275f, 0.290f, 0.450f);
         private static readonly Color SelectedLandColor = new Color(0.90f, 0.11f, 0.16f);
 
-        private const float Padding = 20.0f;
-        private const float IslandColumnShare = 0.29f;
-        private const float CaptionHeight = 30.0f;
+        private const float Padding = 12.0f;
+        private const float IslandColumnShare = 0.36f;
+        private const float CaptionHeight = 24.0f;
         private const int IslandColumns = 3;
         private const float CellGap = 6.0f;
         private const float BorderWidth = 1.2f;
@@ -129,16 +129,16 @@ namespace TokyoDominion.UI
         private void BuildIslands(MunicipalityMapShapes shapes, Vector2 position, Vector2 size)
         {
             Transform column = ScreenUIFactory.CreateRectObject("Islands", transform, position, size).transform;
-            Text caption = ScreenUIFactory.CreateText(column, "IslandCaption", "南の海上の島（縮尺は島ごと）",
-                new Vector2(0.0f, size.y * 0.5f - 12.0f - CaptionHeight * 0.5f), new Vector2(size.x, CaptionHeight), 18,
+            Text caption = ScreenUIFactory.CreateText(column, "IslandCaption", "南の島（縮尺は島ごと）",
+                new Vector2(0.0f, size.y * 0.5f - 6.0f - CaptionHeight * 0.5f), new Vector2(size.x, CaptionHeight), 18,
                 TextAnchor.MiddleCenter);
             caption.color = UITheme.SubtleText;
             caption.raycastTarget = false;
 
             List<MunicipalityShape> islands = shapes.GetByArea(MunicipalityShape.AreaIslands);
             int rows = Mathf.Max(1, (islands.Count + IslandColumns - 1) / IslandColumns);
-            float gridTop = size.y * 0.5f - 16.0f - CaptionHeight;
-            float gridHeight = size.y - 16.0f - CaptionHeight - 14.0f;
+            float gridTop = size.y * 0.5f - 8.0f - CaptionHeight;
+            float gridHeight = size.y - 8.0f - CaptionHeight - 14.0f;
             var cellSize = new Vector2((size.x - 14.0f - CellGap * (IslandColumns - 1)) / IslandColumns,
                 (gridHeight - CellGap * (rows - 1)) / rows);
             for (int index = 0; index < islands.Count; index++)
@@ -164,10 +164,10 @@ namespace TokyoDominion.UI
             municipalities.TryGetById(municipalityId, out MunicipalityData municipality);
             Text name = ScreenUIFactory.CreateText(cell.transform, municipalityId + "Name",
                 municipality != null ? municipality.Name : municipalityId,
-                new Vector2(0.0f, size.y * 0.5f - 17.0f), new Vector2(size.x, 26.0f), 17, TextAnchor.MiddleCenter, true);
+                new Vector2(0.0f, size.y * 0.5f - 14.0f), new Vector2(size.x, 24.0f), 18, TextAnchor.MiddleCenter, true);
             name.raycastTarget = false;
 
-            var area = new Vector2(size.x - 16.0f, size.y - 42.0f);
+            var area = new Vector2(size.x - 16.0f, size.y - 34.0f);
             float scale = Mathf.Min(area.x / shape.Bounds.Width, area.y / shape.Bounds.Height);
             AddShape(cell.transform, shape, shape.Bounds.Center, scale, new Vector2(0.0f, -13.0f), area)
                 .raycastTarget = false;

@@ -136,7 +136,7 @@ namespace TokyoDominion.UI
         private static readonly Color MissColor = new Color(0.20f, 0.21f, 0.31f);
 
         private const float DialogWidth = 1120.0f;
-        private const float DialogHeight = 720.0f;
+        private const float DialogHeight = 740.0f;
         private const float WheelSize = 480.0f;
         private const float WheelX = -280.0f;
         private const float WheelY = -50.0f;
@@ -287,20 +287,21 @@ namespace TokyoDominion.UI
             resultDetailText = ScreenUIFactory.CreateText(root, "RouletteResultDetail", string.Empty,
                 new Vector2(ColumnX, 30.0f), new Vector2(ColumnWidth, 200.0f), 25, TextAnchor.MiddleCenter);
 
-            mainButton = ScreenUIFactory.CreateButton(root, "回す", new Vector2(ColumnX, -190.0f),
-                new Vector2(ColumnWidth, 84.0f), PressMain, 32);
-            cancelButton = ScreenUIFactory.CreateButton(root, "やめる", new Vector2(ColumnX, -286.0f),
-                new Vector2(ColumnWidth, 64.0f), Cancel, 24);
+            mainButton = ScreenUIFactory.CreateButton(root, "回す", new Vector2(ColumnX, -192.0f),
+                new Vector2(ColumnWidth, 92.0f), PressMain, 32);
+            cancelButton = ScreenUIFactory.CreateButton(root, "やめる", new Vector2(ColumnX, -292.0f),
+                new Vector2(ColumnWidth, 84.0f), Cancel, 24);
             ScreenUIFactory.SetButtonState(cancelButton, false, true);
         }
 
         private void BuildBoostBox(Transform root)
         {
             const float boxHeight = 368.0f;
-            const float optionHeight = 56.0f;
-            const float optionGap = 6.0f;
-            float optionWidth = ColumnWidth - 32.0f;
-            Image box = ScreenUIFactory.CreateCard(root, "BoostBox", new Vector2(ColumnX, 54.0f),
+            const float optionHeight = 118.0f;
+            const float optionGap = 8.0f;
+            const int optionColumns = 2;
+            float optionWidth = (ColumnWidth - 32.0f - optionGap) / optionColumns;
+            Image box = ScreenUIFactory.CreateCard(root, "BoostBox", new Vector2(ColumnX, 50.0f),
                 new Vector2(ColumnWidth, boxHeight), BoxColor);
             boostBox = box.gameObject;
             float top = boxHeight * 0.5f;
@@ -309,15 +310,17 @@ namespace TokyoDominion.UI
             for (int step = 0; step <= RouletteBalance.MaxBoost; step++)
             {
                 int chosen = step;
-                float y = top - 54.0f - optionHeight * 0.5f - (optionHeight + optionGap) * step;
-                Button button = ScreenUIFactory.CreateButton(box.transform, string.Empty, new Vector2(0.0f, y),
+                float x = (step % optionColumns - 0.5f) * (optionWidth + optionGap);
+                float y = top - 50.0f - optionHeight * 0.5f - (optionHeight + optionGap) * (step / optionColumns);
+                Button button = ScreenUIFactory.CreateButton(box.transform, string.Empty, new Vector2(x, y),
                     new Vector2(optionWidth, optionHeight), () => SelectBoost(chosen), 22);
                 button.gameObject.name = $"BoostOption{step}";
                 Text price = button.GetComponentInChildren<Text>();
-                price.alignment = TextAnchor.MiddleLeft;
-                price.rectTransform.sizeDelta = new Vector2(optionWidth - 36.0f, optionHeight);
-                Text chance = ScreenUIFactory.CreateText(button.transform, "Chance", string.Empty, Vector2.zero,
-                    new Vector2(optionWidth - 36.0f, optionHeight), 30, TextAnchor.MiddleRight, true);
+                // The chance on top, and below it what it costs.
+                price.rectTransform.anchoredPosition = new Vector2(0.0f, -20.0f);
+                price.rectTransform.sizeDelta = new Vector2(optionWidth - 16.0f, 60.0f);
+                Text chance = ScreenUIFactory.CreateText(button.transform, "Chance", string.Empty, new Vector2(0.0f, 34.0f),
+                    new Vector2(optionWidth - 16.0f, 40.0f), 32, TextAnchor.MiddleCenter, true);
                 chance.raycastTarget = false;
                 boostOptions.Add(new BoostOption { Button = button, Price = price, Chance = chance });
             }
@@ -391,7 +394,7 @@ namespace TokyoDominion.UI
                 ? "追加なし"
                 : request.GetPriceLabel?.Invoke(step) ??
                   $"追加 {EconomyFormat.Money(request.GetCost(step) - request.GetCost(0))}";
-            option.Price.text = step == 0 || string.IsNullOrEmpty(note) ? price : $"{price}　<size=18>{note}</size>";
+            option.Price.text = step == 0 || string.IsNullOrEmpty(note) ? price : $"{price}\n<size=18>{note}</size>";
             option.Chance.text = $"{request.GetChance(step) * 100.0f:0}%";
             Color textColor = available ? Color.white : SubtleTextColor;
             option.Price.color = textColor;

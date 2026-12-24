@@ -73,25 +73,25 @@ namespace TokyoDominion.UI
         private static readonly Color IslandCellColor = UITheme.Card;
         private static readonly Color SelectedIslandCellColor = UITheme.SelectedCard;
 
-        private const float MapPadding = 24.0f;
+        private const float MapPadding = 14.0f;
         private const float MaxZoom = 10.0f;
         private const float BorderWidth = 1.5f;
         private const float SelectedBorderWidth = 4.5f;
         private const float IslandBorderWidth = 1.0f;
-        private const float IslandStripHeight = 200.0f;
-        private const float IslandCaptionHeight = 30.0f;
-        private const float SectionGap = 12.0f;
-        private const int LabelFontSize = 22;
-        private const int StrengthFontSize = 20;
-        private const float FocusShapeSize = 280.0f;
+        private const float IslandStripHeight = 150.0f;
+        private const float IslandCaptionHeight = 26.0f;
+        private const float SectionGap = 8.0f;
+        private const int LabelFontSize = 20;
+        private const int StrengthFontSize = 18;
+        private const float FocusShapeSize = 220.0f;
 
         /// <summary>How much of the map the two sides of a battle fill in the close view.</summary>
-        private const float BattleViewShare = 0.62f;
+        private const float BattleViewShare = 0.5f;
 
         /// <summary>The same for the view of all the next targets, which can be spread wide.</summary>
         private const float TargetViewShare = 0.74f;
         private const float TargetViewDrop = -30.0f;
-        private const float BattleViewDrop = 84.0f;
+        private const float BattleViewDrop = 56.0f;
         private const float MaxBattleZoom = 5.0f;
 
         private readonly Dictionary<string, MunicipalityShapeGraphic> graphics =
@@ -117,7 +117,8 @@ namespace TokyoDominion.UI
         private MapPanZoom panZoom;
         private RectTransform mainlandContent;
         private RectTransform labelLayer;
-        private Button rankingButton;
+        private GameObject controls;
+        private GameObject legend;
         private bool areStrengthsVisible = true;
         private bool isSelectionLit = true;
         private Vector2 mainlandCenter;
@@ -247,10 +248,10 @@ namespace TokyoDominion.UI
             RefreshStyles();
         }
 
-        /// <summary>The button lies where the animation puts its own texts.</summary>
-        internal void SetRankingButtonVisible(bool visible)
+        /// <summary>The buttons lie where the animation puts its own texts.</summary>
+        internal void SetControlsVisible(bool visible)
         {
-            rankingButton.gameObject.SetActive(visible);
+            controls.SetActive(visible);
         }
 
         /// <summary>Keeps the selected land in its faction's plain colour, so that only its border marks it.</summary>
@@ -473,27 +474,39 @@ namespace TokyoDominion.UI
             panZoom.Initialize(mainlandContent, 1.0f, MaxZoom);
             panZoom.ZoomChanged += _ => RefreshStyles();
 
-            BuildMapControls(viewport.transform, size);
-            BuildLegend(viewport.transform, size);
+            controls = ScreenUIFactory.CreateRectObject("MapControls", viewport.transform, Vector2.zero, size);
+            BuildMapControls(controls.transform, size);
+            BuildLegend(controls.transform, size);
             ScreenUIFactory.CreateFrame(viewport.transform, "MapFrame", Vector2.zero, size);
         }
 
-        private void BuildMapControls(Transform viewport, Vector2 size)
+        private void BuildMapControls(Transform parent, Vector2 size)
         {
-            var buttonSize = new Vector2(72.0f, 64.0f);
-            float x = size.x * 0.5f - 52.0f;
-            float y = -size.y * 0.5f + 48.0f;
-            ScreenUIFactory.CreateButton(viewport, "全体", new Vector2(x, y), buttonSize, ShowWholeMainland);
-            ScreenUIFactory.CreateButton(viewport, "－", new Vector2(x, y + 76.0f), buttonSize,
-                () => panZoom.ZoomAroundCenter(1.0f / 1.5f));
-            ScreenUIFactory.CreateButton(viewport, "＋", new Vector2(x, y + 152.0f), buttonSize,
-                () => panZoom.ZoomAroundCenter(1.5f));
-            rankingButton = ScreenUIFactory.CreateButton(viewport, "勢力ランキング",
-                new Vector2(size.x * 0.5f - 126.0f, size.y * 0.5f - 44.0f), new Vector2(220.0f, 56.0f),
+            const float height = 76.0f;
+            const float gap = 8.0f;
+            float y = -size.y * 0.5f + height * 0.5f + 12.0f;
+            // In a row along the bottom, where the map shows the sea.
+            float right = size.x * 0.5f - 12.0f;
+            CreateMapButton("＋", ref right, y, 84.0f, () => panZoom.ZoomAroundCenter(1.5f), 34);
+            CreateMapButton("－", ref right, y, 84.0f, () => panZoom.ZoomAroundCenter(1.0f / 1.5f), 34);
+            CreateMapButton("全体", ref right, y, 96.0f, ShowWholeMainland, 26);
+            ScreenUIFactory.CreateButton(parent, "ランキング",
+                new Vector2(size.x * 0.5f - 92.0f, size.y * 0.5f - height * 0.5f - 12.0f), new Vector2(160.0f, height),
                 () => RankingRequested?.Invoke(), 24);
+            ScreenUIFactory.CreateButton(parent, "凡例", new Vector2(-size.x * 0.5f + 60.0f, y),
+                new Vector2(96.0f, height), () => legend.SetActive(!legend.activeSelf), 26);
+
+            void CreateMapButton(string label, ref float rightEdge, float centerY, float width,
+                UnityEngine.Events.UnityAction action, int fontSize)
+            {
+                ScreenUIFactory.CreateButton(parent, label, new Vector2(rightEdge - width * 0.5f, centerY),
+                    new Vector2(width, height), action, fontSize);
+                rightEdge -= width + gap;
+            }
         }
 
-        private void BuildLegend(Transform viewport, Vector2 size)
+        /// <summary>What the colours mean, above the 凡例 button that opens and closes it.</summary>
+        private void BuildLegend(Transform parent, Vector2 size)
         {
             var entries = new[]
             {
@@ -506,24 +519,26 @@ namespace TokyoDominion.UI
             };
 
             var legendSize = new Vector2(210.0f, 36.0f * (entries.Length + 1) + 20.0f);
-            Image legend = ScreenUIFactory.CreateCard(viewport, "Legend",
-                new Vector2(-size.x * 0.5f + legendSize.x * 0.5f + 14.0f, -size.y * 0.5f + legendSize.y * 0.5f + 14.0f),
-                legendSize, UITheme.Inset);
+            Image card = ScreenUIFactory.CreateCard(parent, "Legend",
+                new Vector2(-size.x * 0.5f + legendSize.x * 0.5f + 12.0f, -size.y * 0.5f + legendSize.y * 0.5f + 96.0f),
+                legendSize, UITheme.Card);
+            legend = card.gameObject;
+            legend.SetActive(false);
             float y = legendSize.y * 0.5f - 28.0f;
             foreach ((Color color, string label) in entries)
             {
-                ScreenUIFactory.CreateImage(legend.transform, label + "Swatch", new Vector2(-75.0f, y),
+                ScreenUIFactory.CreateImage(card.transform, label + "Swatch", new Vector2(-75.0f, y),
                     new Vector2(24.0f, 24.0f), color);
-                Text text = ScreenUIFactory.CreateText(legend.transform, label + "Text", label,
+                Text text = ScreenUIFactory.CreateText(card.transform, label + "Text", label,
                     new Vector2(25.0f, y), new Vector2(150.0f, 34.0f), 20, TextAnchor.MiddleLeft);
                 text.raycastTarget = false;
                 y -= 36.0f;
             }
 
-            Text number = ScreenUIFactory.CreateText(legend.transform, "StrengthSwatch", "123", new Vector2(-75.0f, y),
+            Text number = ScreenUIFactory.CreateText(card.transform, "StrengthSwatch", "123", new Vector2(-75.0f, y),
                 new Vector2(50.0f, 34.0f), StrengthFontSize, TextAnchor.MiddleCenter, true);
             number.color = StrengthTextColor;
-            ScreenUIFactory.CreateText(legend.transform, "StrengthText", "勢力の戦闘力", new Vector2(25.0f, y),
+            ScreenUIFactory.CreateText(card.transform, "StrengthText", "勢力の戦闘力", new Vector2(25.0f, y),
                 new Vector2(150.0f, 34.0f), 20, TextAnchor.MiddleLeft);
         }
 
@@ -531,7 +546,7 @@ namespace TokyoDominion.UI
         {
             Image strip = ScreenUIFactory.CreatePanel(transform, "IslandStrip", position, size);
             Text caption = ScreenUIFactory.CreateText(strip.transform, "IslandCaption",
-                "島部（島ごとに縮尺が異なります。竹芝桟橋のある港区と航路で結ばれています）",
+                "島部（縮尺は島ごと。港区の竹芝桟橋と航路で結ばれています）",
                 new Vector2(8.0f, (size.y - IslandCaptionHeight) * 0.5f - 2.0f), new Vector2(size.x - 44.0f, IslandCaptionHeight),
                 18, TextAnchor.MiddleLeft);
             caption.raycastTarget = false;

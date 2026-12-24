@@ -76,7 +76,7 @@ namespace TokyoDominion.Economy
                 "高齢者福祉と地域医療を手厚くし、住民の不安を減らします。", 0.05f, 0.0f,
                 new PolicyEffect(PolicyStat.Stability, 3.0f)),
             new PolicyDefinition("childcare", PolicyCategory.Domestic, "子育て支援",
-                "保育所の整備と子育て世帯への給付で、転入する家族を増やします。", 0.05f, 0.003f,
+                "保育所の整備や子育て世帯への給付で、転入を増やします。", 0.05f, 0.003f,
                 new PolicyEffect(PolicyStat.Stability, 2.0f)),
             new PolicyDefinition("urban_development", PolicyCategory.Domestic, "都市基盤整備",
                 "道路・駅前・公共施設を整備します。", 0.06f, 0.0f,

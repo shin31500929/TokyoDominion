@@ -11,13 +11,14 @@ namespace TokyoDominion.UI
     /// </summary>
     internal sealed class StatGuideDialogView : MonoBehaviour
     {
-        private const float DialogWidth = 1240.0f;
-        private const float DialogHeight = 800.0f;
+        private const float DialogWidth = 1320.0f;
+        private const float DialogHeight = 745.0f;
         private const float Padding = 32.0f;
-        private const float ListWidth = 220.0f;
-        private const float ListTop = 280.0f;
-        private const float ListBottom = -370.0f;
-        private const float RowGap = 6.0f;
+        private const float ListWidth = 330.0f;
+        private const float ListTop = 262.0f;
+        private const float ListBottom = -344.0f;
+        private const float RowGap = 8.0f;
+        private const int ListColumns = 2;
 
         private readonly Dictionary<StatTopic, Button> topicButtons = new Dictionary<StatTopic, Button>();
 
@@ -88,38 +89,41 @@ namespace TokyoDominion.UI
             float left = -DialogWidth * 0.5f + Padding;
             float right = DialogWidth * 0.5f - Padding;
 
-            ScreenUIFactory.CreateImage(dialogTransform, "TitleAccent", new Vector2(left + 4.0f, 340.0f),
+            ScreenUIFactory.CreateImage(dialogTransform, "TitleAccent", new Vector2(left + 4.0f, 312.0f),
                 new Vector2(8.0f, 44.0f), UITheme.Primary);
-            ScreenUIFactory.CreateText(dialogTransform, "Title", "項目の説明", new Vector2(left + 270.0f, 340.0f),
+            ScreenUIFactory.CreateText(dialogTransform, "Title", "項目の説明", new Vector2(left + 270.0f, 312.0f),
                 new Vector2(500.0f, 56.0f), 34, TextAnchor.MiddleLeft, true);
-            ScreenUIFactory.CreateButton(dialogTransform, "閉じる", new Vector2(right - 90.0f, 340.0f),
-                new Vector2(180.0f, 64.0f), Hide, 26);
+            ScreenUIFactory.CreateButton(dialogTransform, "閉じる", new Vector2(right - 90.0f, 312.0f),
+                new Vector2(180.0f, 76.0f), Hide, 26);
 
-            float pitch = (ListTop - ListBottom + RowGap) / topics.Count;
+            int rows = (topics.Count + ListColumns - 1) / ListColumns;
+            float pitch = (ListTop - ListBottom + RowGap) / rows;
+            float columnWidth = (ListWidth - RowGap * (ListColumns - 1)) / ListColumns;
             for (int index = 0; index < topics.Count; index++)
             {
                 StatTopic topic = topics[index];
-                float y = ListTop - (pitch - RowGap) * 0.5f - pitch * index;
+                float y = ListTop - (pitch - RowGap) * 0.5f - pitch * (index / ListColumns);
+                float x = left + columnWidth * 0.5f + (columnWidth + RowGap) * (index % ListColumns);
                 topicButtons[topic] = ScreenUIFactory.CreateButton(dialogTransform, StatGuide.GetLabel(topic),
-                    new Vector2(left + ListWidth * 0.5f, y), new Vector2(ListWidth, pitch - RowGap),
+                    new Vector2(x, y), new Vector2(columnWidth, pitch - RowGap),
                     () => Show(topic), 24);
             }
 
-            float textLeft = left + ListWidth + 40.0f;
+            float textLeft = left + ListWidth + 32.0f;
             float textWidth = right - textLeft;
             float textX = (textLeft + right) * 0.5f;
             headingText = ScreenUIFactory.CreateText(dialogTransform, "Heading", string.Empty,
-                new Vector2(textX, 248.0f), new Vector2(textWidth, 60.0f), 42, TextAnchor.MiddleLeft, true);
+                new Vector2(textX, 238.0f), new Vector2(textWidth, 60.0f), 42, TextAnchor.MiddleLeft, true);
             summaryText = ScreenUIFactory.CreateText(dialogTransform, "Summary", string.Empty,
-                new Vector2(textX, 192.0f), new Vector2(textWidth, 40.0f), 24, TextAnchor.MiddleLeft);
+                new Vector2(textX, 184.0f), new Vector2(textWidth, 40.0f), 24, TextAnchor.MiddleLeft);
             summaryText.color = UITheme.SubtleText;
-            ScreenUIFactory.CreateImage(dialogTransform, "Divider", new Vector2(textX, 160.0f),
+            ScreenUIFactory.CreateImage(dialogTransform, "Divider", new Vector2(textX, 154.0f),
                 new Vector2(textWidth, 2.0f), new Color(1.0f, 1.0f, 1.0f, 0.12f));
-            const float bodyTop = 140.0f;
+            const float bodyTop = 138.0f;
             bodyText = ScreenUIFactory.CreateText(dialogTransform, "Body", string.Empty,
-                new Vector2(textX, (bodyTop + ListBottom) * 0.5f), new Vector2(textWidth, bodyTop - ListBottom), 25,
+                new Vector2(textX, (bodyTop + ListBottom) * 0.5f), new Vector2(textWidth, bodyTop - ListBottom), 23,
                 TextAnchor.UpperLeft);
-            bodyText.lineSpacing = 1.25f;
+            bodyText.lineSpacing = 1.2f;
         }
     }
 }
