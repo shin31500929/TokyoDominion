@@ -360,12 +360,12 @@ namespace TokyoDominion.UI
                     }
 
                     return new RouletteOutcome(result.Roll, EconomyFormat.PartialHeadline(result.Roll),
-                        DescribeResult(result, municipality, "\n")) { IsPartial = true };
+                        DescribeResult(result, municipality, "\n"));
                 },
                 Finished = () =>
                 {
                     Refresh();
-                    resultText.text = $"{municipality.Name}の「{policy.Name}」{(result.Roll.Success ? "が成功しました" : "は小成功でした")}　" +
+                    resultText.text = $"{municipality.Name}の「{policy.Name}」{(result.Roll.Success ? "が成功しました" : result.Roll.IsPartial ? "は小成功でした" : "は失敗しました")}　" +
                                       DescribeResult(result, municipality, "　");
                     PolicyExecuted?.Invoke(result);
                 },
@@ -386,7 +386,7 @@ namespace TokyoDominion.UI
                     EconomyFormat.GainColor));
             }
 
-            if (result.Policy.Category == PolicyCategory.Local)
+            if (result.Policy.Category == PolicyCategory.Local && RouletteBalance.EffectShare(result.Roll) > 0.0f)
             {
                 parts.Add(EconomyFormat.Colored(
                     $"{municipality.LocalPolicyTurnsLeft}か月間 税収 +{LocalFormat.Percent(LocalBalance.PolicyTax(municipality))}・" +

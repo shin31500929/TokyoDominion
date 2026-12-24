@@ -55,8 +55,27 @@ namespace TokyoDominion.UI
             }
         }
 
-        /// <summary>True when the draw missed but part of the effect was still achieved.</summary>
-        public bool IsPartial { get; set; }
+        /// <summary>True when nothing succeeded but part of the effect was still achieved.</summary>
+        private bool IsPartial
+        {
+            get
+            {
+                if (Rolls == null)
+                {
+                    return Roll.IsPartial;
+                }
+
+                foreach (RouletteRoll roll in Rolls)
+                {
+                    if (roll.IsPartial)
+                    {
+                        return true;
+                    }
+                }
+
+                return false;
+            }
+        }
 
         public Color Color => Success ? EconomyFormat.GainColor : IsPartial ? UITheme.Notice : EconomyFormat.LossColor;
 
@@ -74,12 +93,9 @@ namespace TokyoDominion.UI
         public string Description { get; set; }
 
         /// <summary>
-        /// True when a miss still has part of the effect (小成功), so that the wheel does not show it as a failure.
+        /// True when some of the misses still have part of the effect (小成功), which the wheel shows as △.
         /// </summary>
         public bool HasPartialEffect { get; set; }
-
-        /// <summary>The highest chance the action can reach. Beyond it more money would buy nothing.</summary>
-        public float MaxChance { get; set; } = RouletteBalance.MaxChance;
 
         /// <summary>What the extra money buys when that is not the chance itself, e.g. "戦力 +10%".</summary>
         public Func<int, string> GetBoostEffect { get; set; }
@@ -159,6 +175,9 @@ namespace TokyoDominion.UI
 
         /// <summary>The success and failure shares are each split into this many slices around the wheel.</summary>
         private const int Repeats = 4;
+
+        /// <summary>With three outcomes, fewer and wider slices keep the failing ones easy to see.</summary>
+        private const int PartialRepeats = 2;
         private const float SpinSeconds = 2.6f;
         private const int SpinTurns = 5;
 
@@ -193,7 +212,7 @@ namespace TokyoDominion.UI
         private string resultDetail;
         private Color resultColor;
         private IReadOnlyList<RouletteRoll> resultRolls;
-        private bool resultIsPartial;
+        private int wheelRepeats = Repeats;
 
         private Text titleText;
         private Text descriptionText;
@@ -386,7 +405,7 @@ namespace TokyoDominion.UI
             float cost = request.GetCost(boost);
             costText.text = $"費用の合計 <b>{(cost > 0.0f ? EconomyFormat.Money(cost) : "なし")}</b>" +
                             (cost > 0.0f
-                                ? $"\n<size=18>{request.GetCostNote?.Invoke(boost)}{(request.HasPartialEffect ? $"△でも効果の{RouletteBalance.PartialEffect * 100.0f:0}%は得られます" : "失敗しても費用は戻りません")}</size>"
+                                ? $"\n<size=18>{request.GetCostNote?.Invoke(boost)}{(request.HasPartialEffect ? DescribeMisses(chance) : "失敗しても費用は戻りません")}</size>"
                                 : string.Empty);
             SetMainButton("回す", request.GetBlocker(boost));
         }
@@ -400,7 +419,7 @@ namespace TokyoDominion.UI
             {
                 string blocker = request.GetBlocker(step);
                 // Beyond the highest chance more money would buy nothing.
-                bool useless = request.GetChance(step - 1) >= request.MaxChance;
+                bool useless = request.GetChance(step - 1) >= RouletteBalance.MaxChance;
                 available = blocker == null && !useless;
                 note = useless ? "成功率は上限です" : blocker ?? note;
             }
@@ -416,6 +435,15 @@ namespace TokyoDominion.UI
             option.Chance.color = textColor;
             option.Button.interactable = available;
             ScreenUIFactory.SetButtonState(option.Button, step == boost, !available);
+        }
+
+        /// <summary>What the slices other than a success mean.</summary>
+        private static string DescribeMisses(float chance)
+        {
+            float failure = RouletteBalance.FailureChance(chance);
+            string partial = 1.0f - chance - failure > 0.0001f
+                ? $"△は効果{RouletteBalance.PartialEffect * 100.0f:0}%・" : string.Empty;
+            return $"{partial}×は失敗（{failure * 100.0f:0}%）";
         }
 
         private void SetMainButton(string label, string blocker)
@@ -436,21 +464,30 @@ namespace TokyoDominion.UI
         {
             ClearLabels();
             var slices = new List<WheelSlice>();
-            for (int index = 0; index < Repeats; index++)
+            wheelRepeats = request.HasPartialEffect ? PartialRepeats : Repeats;
+            float failure = request.HasPartialEffect ? RouletteBalance.FailureChance(chance) : 1.0f - chance;
+            for (int index = 0; index < wheelRepeats; index++)
             {
-                float start = (float)index / Repeats;
-                float middle = start + chance / Repeats;
-                float end = (index + 1.0f) / Repeats;
+                float start = (float)index / wheelRepeats;
+                float end = (index + 1.0f) / wheelRepeats;
+                float middle = start + chance / wheelRepeats;
+                float failing = Mathf.Max(middle, end - failure / wheelRepeats);
                 AddActionSlice(slices, start, middle, "○", SuccessColor);
-                AddActionSlice(slices, middle, end, request.HasPartialEffect ? "△" : "×",
-                    request.HasPartialEffect ? PartialColor : FailureColor);
+                // Rounding can leave a sliver between the two when there is no 小成功.
+                if (failing - middle < 0.0001f)
+                {
+                    failing = middle;
+                }
+
+                AddActionSlice(slices, middle, failing, "△", PartialColor);
+                AddActionSlice(slices, failing, end, "×", FailureColor);
             }
 
             wheel.SetSlices(slices);
         }
 
         /// <summary>The wheel after several draws: a slice for each, in order, clockwise from the top.</summary>
-        private void ShowTallyWheel(IReadOnlyList<RouletteRoll> rolls, bool partial)
+        private void ShowTallyWheel(IReadOnlyList<RouletteRoll> rolls)
         {
             ClearLabels();
             int successes = 0;
@@ -458,6 +495,7 @@ namespace TokyoDominion.UI
             for (int index = 0; index < rolls.Count; index++)
             {
                 bool success = rolls[index].Success;
+                bool partial = rolls[index].IsPartial;
                 successes += success ? 1 : 0;
                 AddActionSlice(slices, (float)index / rolls.Count, (index + 1.0f) / rolls.Count,
                     success ? "○" : partial ? "△" : "×", success ? SuccessColor : partial ? PartialColor : FailureColor);
@@ -479,7 +517,7 @@ namespace TokyoDominion.UI
 
             slices.Add(new WheelSlice(start, end, color));
             // A mark needs room; thin slices are told apart by colour alone.
-            if (end - start >= 0.03f)
+            if (end - start >= 0.024f)
             {
                 AddLabel((start + end) * 0.5f, mark, 36, 60.0f);
             }
@@ -589,21 +627,21 @@ namespace TokyoDominion.UI
             resultDetail = outcome.Detail;
             resultRolls = outcome.Rolls;
             resultColor = outcome.Color;
-            resultIsPartial = request.HasPartialEffect;
             boostBox.SetActive(false);
             StartSpin(GetWheelPosition(outcome.Roll));
         }
 
-        /// <summary>Where a draw lies on a wheel whose shares are split into <see cref="Repeats"/> slices.</summary>
-        private static float GetWheelPosition(RouletteRoll roll)
+        /// <summary>Where a draw lies on a wheel whose shares are split into several slices.</summary>
+        private float GetWheelPosition(RouletteRoll roll)
         {
-            float share = roll.Success ? roll.Chance : 1.0f - roll.Chance;
-            float offset = roll.Success ? roll.Position : roll.Position - roll.Chance;
-            float slice = offset / share * Repeats;
-            int index = Mathf.Min(Repeats - 1, Mathf.FloorToInt(slice));
+            float from = roll.Success ? 0.0f : roll.IsPartial ? roll.Chance : roll.FailureStart;
+            float to = roll.Success ? roll.Chance : roll.IsPartial ? roll.FailureStart : 1.0f;
+            float share = to - from;
+            float slice = (roll.Position - from) / share * wheelRepeats;
+            int index = Mathf.Min(wheelRepeats - 1, Mathf.FloorToInt(slice));
             // Stay clear of the lines, so that it is plain which side the wheel stopped on.
             float inside = Mathf.Lerp(0.04f, 0.96f, slice - index) * share;
-            return (index + (roll.Success ? 0.0f : roll.Chance) + inside) / Repeats;
+            return (index + from + inside) / wheelRepeats;
         }
 
         private void SpinEvent()
@@ -676,7 +714,7 @@ namespace TokyoDominion.UI
             wheel.rectTransform.localEulerAngles = new Vector3(0.0f, 0.0f, targetAngle);
             if (resultRolls != null)
             {
-                ShowTallyWheel(resultRolls, resultIsPartial);
+                ShowTallyWheel(resultRolls);
             }
 
             resultText.text = EconomyFormat.Colored(resultHeadline, resultColor);

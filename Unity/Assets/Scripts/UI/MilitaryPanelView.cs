@@ -33,7 +33,7 @@ namespace TokyoDominion.UI
         private const float ColumnGap = 12.0f;
 
         /// <summary>How many failed territories the result of a 一括編成 names.</summary>
-        private const int MaxNamedPartials = 6;
+        private const int MaxNamedTerritories = 6;
 
         private readonly List<GameObject> rows = new List<GameObject>();
 
@@ -460,7 +460,7 @@ namespace TokyoDominion.UI
                 Description = $"全部成功すると兵力 +{most:N0}人　" +
                               (targets.Count < waiting
                                   ? $"資金が足りる{targets.Count}か所だけを、敵に接する領土から編成します"
-                                  : "成功か小成功かは領土ごとに決まります"),
+                                  : "結果は領土ごとに決まります"),
                 HasPartialEffect = true,
                 GetBoostEffect = boost => CountTargets(boost) < targets.Count ? $"{CountTargets(boost)}か所だけ" : null,
                 // With fewer territories the difference in cost says nothing, and can even be negative.
@@ -480,16 +480,30 @@ namespace TokyoDominion.UI
             int CountTargets(int boost) => military.GetBulkRecruitTargets(playerId, boost).Count;
         }
 
+        /// <summary>A line with the first few names, or nothing when there are none.</summary>
+        private static string NameTerritories(string label, List<string> names)
+        {
+            if (names.Count == 0)
+            {
+                return string.Empty;
+            }
+
+            string rest = names.Count > MaxNamedTerritories ? $" ほか{names.Count - MaxNamedTerritories}か所" : string.Empty;
+            return $"\n<size=20>{label}: " +
+                   $"{string.Join("・", names.GetRange(0, Mathf.Min(MaxNamedTerritories, names.Count)))}{rest}</size>";
+        }
+
         private static RouletteOutcome DescribeBulkResult(BulkRecruitResult result)
         {
             var rolls = new List<RouletteRoll>();
             var partial = new List<string>();
+            var failed = new List<string>();
             foreach (RecruitResult recruit in result.Recruits)
             {
                 rolls.Add(recruit.Roll);
                 if (!recruit.Roll.Success)
                 {
-                    partial.Add(recruit.Territory.Name);
+                    (recruit.Roll.IsPartial ? partial : failed).Add(recruit.Territory.Name);
                 }
             }
 
@@ -497,13 +511,8 @@ namespace TokyoDominion.UI
                 ? EconomyFormat.Colored($"兵力 +{result.Raised:N0}人", EconomyFormat.GainColor) + "\n"
                 : string.Empty;
             detail += EconomyFormat.Colored("資金 " + EconomyFormat.SignedMoney(-result.Cost), EconomyFormat.LossColor);
-            if (partial.Count > 0)
-            {
-                string rest = partial.Count > MaxNamedPartials ? $" ほか{partial.Count - MaxNamedPartials}か所" : string.Empty;
-                detail += $"\n<size=20>小成功: {string.Join("・", partial.GetRange(0, Mathf.Min(MaxNamedPartials, partial.Count)))}{rest}</size>";
-            }
-
-            return new RouletteOutcome(rolls, $"{result.Successes}/{rolls.Count}か所で成功", detail) { IsPartial = true };
+            detail += NameTerritories("小成功", partial) + NameTerritories("失敗", failed);
+            return new RouletteOutcome(rolls, $"{result.Successes}/{rolls.Count}か所で成功", detail);
         }
 
         /// <summary>
@@ -529,7 +538,7 @@ namespace TokyoDominion.UI
         {
             string paid = EconomyFormat.Colored("資金 " + EconomyFormat.SignedMoney(-cost), EconomyFormat.LossColor);
             return new RouletteOutcome(roll, EconomyFormat.PartialHeadline(roll),
-                EconomyFormat.Colored(gain, EconomyFormat.GainColor) + "\n" + paid) { IsPartial = true };
+                (roll.Success || roll.IsPartial ? EconomyFormat.Colored(gain, EconomyFormat.GainColor) + "\n" : string.Empty) + paid);
         }
 
         private void Train()
@@ -664,7 +673,6 @@ namespace TokyoDominion.UI
                     $"{MunicipalityLabels.GetTypeLabel(type)}からの出陣: " +
                     $"戦力 −{RouletteBalance.SortieMilitaryRate(type) * 100.0f:0}%・" +
                     $"資金 −{RouletteBalance.SortieFinanceRate(type) * 100.0f:0}%{truce}",
-                MaxChance = RouletteBalance.MaxBattleChance,
                 GetBoostEffect = boost => $"戦力 +{RouletteBalance.InvasionBoostStrength * boost * 100.0f:0}%",
                 GetChance = boost => military.EstimateWinChance(plan, boost),
                 GetCost = boost => military.GetSortieCost(territory, boost),
