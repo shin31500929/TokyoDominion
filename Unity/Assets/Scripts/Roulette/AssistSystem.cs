@@ -31,6 +31,7 @@ namespace TokyoDominion.Roulette
     {
         private readonly MilitarySystem military;
         private readonly EconomySystem economy;
+        private readonly HashSet<string> spunThisTurn = new HashSet<string>(StringComparer.Ordinal);
         private Random random;
 
         internal AssistSystem(MilitarySystem military, EconomySystem economy)
@@ -114,6 +115,7 @@ namespace TokyoDominion.Roulette
         /// <summary>The other factions' spins, before they act.</summary>
         internal void SpinForOthers()
         {
+            spunThisTurn.Clear();
             foreach (Faction faction in military.Factions)
             {
                 if (!faction.IsAlive || faction.IsPlayer ||
@@ -122,12 +124,19 @@ namespace TokyoDominion.Roulette
                     continue;
                 }
 
+                spunThisTurn.Add(faction.Id);
                 AssistResult result = Spin(faction);
                 if (result.Assist.Grade == AssistGrade.Large)
                 {
                     military.AddNews($"{faction.DisplayName}に特別アシスト「{result.Assist.Name}」");
                 }
             }
+        }
+
+        /// <summary>Whether another faction had a spin in the turn that is being settled.</summary>
+        internal bool HasSpunThisTurn(string factionId)
+        {
+            return spunThisTurn.Contains(factionId);
         }
 
         /// <summary>Decides whether the player gets a spin in the turn that begins.</summary>

@@ -88,6 +88,8 @@ namespace TokyoDominion.Save
     [Serializable]
     public sealed class EventTurnSaveData
     {
+        /// <summary>Empty in saves from when only the player had events; it is the player's then.</summary>
+        public string factionId;
         public string id;
         public int turn;
     }
@@ -305,9 +307,21 @@ namespace TokyoDominion.Save
                 };
             }
 
-            foreach (KeyValuePair<string, int> entry in military.Events.LastTurns)
+            foreach (KeyValuePair<string, Dictionary<string, int>> history in military.Events.LastTurns)
             {
-                data.eventTurns.Add(new EventTurnSaveData { id = entry.Key, turn = entry.Value });
+                foreach (KeyValuePair<string, int> entry in history.Value)
+                {
+                    // Older ones no longer matter.
+                    if (currentTurn - entry.Value < ChoiceEventBalance.RepeatTurns)
+                    {
+                        data.eventTurns.Add(new EventTurnSaveData
+                        {
+                            factionId = history.Key,
+                            id = entry.Key,
+                            turn = entry.Value,
+                        });
+                    }
+                }
             }
 
             foreach (Relation relation in diplomacy.Relations)
@@ -482,7 +496,9 @@ namespace TokyoDominion.Save
             {
                 if (saved != null)
                 {
-                    military.Events.RestoreLastTurn(saved.id, saved.turn);
+                    military.Events.RestoreLastTurn(
+                        string.IsNullOrEmpty(saved.factionId) ? military.PlayerFaction.Id : saved.factionId,
+                        saved.id, saved.turn);
                 }
             }
 

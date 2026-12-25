@@ -74,6 +74,9 @@ namespace TokyoDominion.Economy
         /// <summary>Battles and other news of the turn, newest last.</summary>
         public List<string> News { get; } = new List<string>();
 
+        /// <summary>What the player's neighbours decided in their events, in words.</summary>
+        public List<string> NearbyEvents { get; } = new List<string>();
+
         /// <summary>The turn that has just begun.</summary>
         public int NewTurn { get; }
         public float Income { get; }

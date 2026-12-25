@@ -29,6 +29,7 @@ namespace TokyoDominion.UI
         private const float MenuWidth = 170.0f;
         private const float PanelWidth = 336.0f;
         private const int MaxNews = 5;
+        private const int MaxNearbyEvents = 3;
         private const float ReferenceWidth = ScreenUIFactory.LayoutWidth;
         private const float ReferenceHeight = ScreenUIFactory.LayoutHeight;
 
@@ -896,6 +897,7 @@ namespace TokyoDominion.UI
             }
 
             AppendNews(builder, report.News);
+            AppendNearbyEvents(builder, report.NearbyEvents);
             ShowReport(builder.ToString());
         }
 
@@ -930,6 +932,22 @@ namespace TokyoDominion.UI
             for (int index = 0; index < Mathf.Min(MaxNews, ordered.Count); index++)
             {
                 builder.Append("\n・").Append(ordered[index]);
+            }
+
+            builder.Append("</size>");
+        }
+
+        private static void AppendNearbyEvents(StringBuilder builder, List<string> events)
+        {
+            if (events.Count == 0)
+            {
+                return;
+            }
+
+            builder.Append("\n\n<size=20>隣の勢力の出来事");
+            for (int index = 0; index < Mathf.Min(MaxNearbyEvents, events.Count); index++)
+            {
+                builder.Append("\n・").Append(events[index]);
             }
 
             builder.Append("</size>");

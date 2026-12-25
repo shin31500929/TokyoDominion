@@ -6,7 +6,7 @@ using TokyoDominion.Military;
 
 namespace TokyoDominion.Events
 {
-    /// <summary>An event that waits for the player's answer.</summary>
+    /// <summary>An event that has come up for a faction and waits for its answer.</summary>
     public sealed class PendingChoiceEvent
     {
         internal PendingChoiceEvent(ChoiceEventDefinition definition, string placeId, string neighborId)
@@ -59,32 +59,43 @@ namespace TokyoDominion.Events
 
     /// <summary>
     /// Events that ask the player to decide (選択イベント). Every few turns one comes up at the start of the
-    /// turn. Its effects reach all the player's territories and its prices follow their budget, so that it
-    /// matters as much to an empire as to a village. The other factions get none.
+    /// turn. Its effects reach all the faction's territories and its prices follow their budget, so that it
+    /// matters as much to an empire as to a village. The other factions get events by the same rules, and
+    /// <see cref="ChoiceEventAI"/> answers for them at once.
     /// </summary>
     public sealed class ChoiceEventSystem
     {
         private readonly MilitarySystem military;
         private readonly EconomySystem economy;
-        private readonly Dictionary<string, int> lastTurns = new Dictionary<string, int>(StringComparer.Ordinal);
+        private readonly ChoiceEventAI ai;
+        private readonly Dictionary<string, Dictionary<string, int>> lastTurns =
+            new Dictionary<string, Dictionary<string, int>>(StringComparer.Ordinal);
         private Random random;
 
         internal ChoiceEventSystem(MilitarySystem military, EconomySystem economy)
         {
             this.military = military;
             this.economy = economy;
+            ai = new ChoiceEventAI(military, this);
         }
 
         /// <summary>The event the player has to answer, or null.</summary>
         public PendingChoiceEvent Pending { get; private set; }
 
-        /// <summary>The turn on which each event last came up, by its id.</summary>
-        internal IReadOnlyDictionary<string, int> LastTurns => lastTurns;
+        /// <summary>The turn on which each event last came up, by faction and then by event.</summary>
+        internal IReadOnlyDictionary<string, Dictionary<string, int>> LastTurns => lastTurns;
 
-        /// <summary>What an effect would change now, before limits such as a rating's maximum.</summary>
+        private string PlayerId => military.PlayerFaction.Id;
+
+        /// <summary>What an effect would change for the player now, before limits such as a rating's maximum.</summary>
         public EventChange Preview(EventEffect effect)
         {
-            List<MunicipalityState> territories = military.GetTerritories(military.PlayerFaction.Id);
+            return Preview(PlayerId, effect);
+        }
+
+        private EventChange Preview(string factionId, EventEffect effect)
+        {
+            List<MunicipalityState> territories = military.GetTerritories(factionId);
             float value = effect.Amount;
             switch (effect.Kind)
             {
@@ -126,18 +137,23 @@ namespace TokyoDominion.Events
         /// <summary>Why the player cannot pick an option, or null when they can.</summary>
         public string GetBlocker(EventOption option)
         {
+            float cost = GetCost(PlayerId, option);
+            return cost > 0.0f && military.GetTreasury(PlayerId) + 0.0001f < cost ? "資金が足りません" : null;
+        }
+
+        /// <summary>The price (億円) of an option for a faction, or 0.</summary>
+        internal float GetCost(string factionId, EventOption option)
+        {
             float cost = 0.0f;
             foreach (EventEffect effect in option.Effects)
             {
                 if (effect.Kind == EventEffectKind.Money && effect.Amount < 0.0f)
                 {
-                    cost -= Preview(effect).Value;
+                    cost -= Preview(factionId, effect).Value;
                 }
             }
 
-            return cost > 0.0f && military.GetTreasury(military.PlayerFaction.Id) + 0.0001f < cost
-                ? "資金が足りません"
-                : null;
+            return cost;
         }
 
         /// <summary>Answers the waiting event. False when there is none or the option cannot be paid for.</summary>
@@ -162,17 +178,53 @@ namespace TokyoDominion.Events
                 return false;
             }
 
-            bool success = !option.IsGamble || random.NextDouble() < option.Chance;
-            var changes = new List<EventChange>();
-            Apply(option.Effects, changes);
-            if (option.IsGamble)
+            result = Resolve(military.PlayerFaction, Pending, option);
+            Pending = null;
+            return true;
+        }
+
+        /// <summary>
+        /// The other factions' events, before they act. Returns what happened next to the player, in words.
+        /// </summary>
+        internal List<string> ResolveForOthers(int turn)
+        {
+            var nearby = new List<string>();
+            List<Faction> bordering = military.Diplomacy.GetBorderingFactions(PlayerId);
+            foreach (Faction faction in military.Factions)
             {
-                Apply(success ? option.SuccessEffects : option.FailureEffects, changes);
+                if (faction.IsPlayer || !faction.IsAlive || military.Assist.HasSpunThisTurn(faction.Id))
+                {
+                    continue;
+                }
+
+                PendingChoiceEvent drawn = TryDraw(faction.Id, turn);
+                if (drawn == null)
+                {
+                    continue;
+                }
+
+                ChoiceEventResult result = Resolve(faction, drawn, ai.Choose(faction.Id, drawn.Definition, random));
+                if (bordering.Contains(faction))
+                {
+                    string outcome = !result.Option.IsGamble ? string.Empty : result.Success ? "（成功）" : "（失敗）";
+                    nearby.Add($"{faction.DisplayName}: {drawn.Definition.Title} → {result.Option.Label}{outcome}");
+                }
             }
 
-            Pending = null;
-            result = new ChoiceEventResult(option, success, changes);
-            return true;
+            return nearby;
+        }
+
+        private ChoiceEventResult Resolve(Faction faction, PendingChoiceEvent choiceEvent, EventOption option)
+        {
+            bool success = !option.IsGamble || random.NextDouble() < option.Chance;
+            var changes = new List<EventChange>();
+            Apply(faction, choiceEvent, option.Effects, changes);
+            if (option.IsGamble)
+            {
+                Apply(faction, choiceEvent, success ? option.SuccessEffects : option.FailureEffects, changes);
+            }
+
+            return new ChoiceEventResult(option, success, changes);
         }
 
         /// <summary>
@@ -183,14 +235,23 @@ namespace TokyoDominion.Events
         {
             // An event that was not answered passes.
             Pending = null;
-            if (turn < ChoiceEventBalance.FirstTurn || military.IsPlayerDefeated || military.HasPlayerWon ||
-                military.Assist.IsPlayerSpinPending)
+            if (!military.IsPlayerDefeated && !military.HasPlayerWon && !military.Assist.IsPlayerSpinPending)
             {
-                return;
+                Pending = TryDraw(PlayerId, turn);
+            }
+        }
+
+        /// <summary>Decides whether a faction has an event this turn, and which. Null for none.</summary>
+        private PendingChoiceEvent TryDraw(string factionId, int turn)
+        {
+            if (turn < ChoiceEventBalance.FirstTurn)
+            {
+                return null;
             }
 
+            Dictionary<string, int> history = GetHistory(factionId);
             int lastTurn = 0;
-            foreach (int past in lastTurns.Values)
+            foreach (int past in history.Values)
             {
                 lastTurn = Math.Max(lastTurn, past);
             }
@@ -199,14 +260,27 @@ namespace TokyoDominion.Events
             if (gap < ChoiceEventBalance.MinGapTurns ||
                 (gap < ChoiceEventBalance.MaxGapTurns && random.NextDouble() >= ChoiceEventBalance.Chance))
             {
-                return;
+                return null;
             }
 
-            Pending = Draw(turn);
-            if (Pending != null)
+            PendingChoiceEvent drawn = Draw(factionId, history, turn);
+            if (drawn != null)
             {
-                lastTurns[Pending.Definition.Id] = turn;
+                history[drawn.Definition.Id] = turn;
             }
+
+            return drawn;
+        }
+
+        private Dictionary<string, int> GetHistory(string factionId)
+        {
+            if (!lastTurns.TryGetValue(factionId, out Dictionary<string, int> history))
+            {
+                history = new Dictionary<string, int>(StringComparer.Ordinal);
+                lastTurns[factionId] = history;
+            }
+
+            return history;
         }
 
         internal void Reseed(Random newRandom)
@@ -215,11 +289,11 @@ namespace TokyoDominion.Events
         }
 
         /// <summary>Puts back when an event last came up, from a saved game.</summary>
-        internal void RestoreLastTurn(string eventId, int turn)
+        internal void RestoreLastTurn(string factionId, string eventId, int turn)
         {
-            if (ChoiceEventCatalog.Find(eventId) != null)
+            if (ChoiceEventCatalog.Find(eventId) != null && military.TryGetFaction(factionId, out _))
             {
-                lastTurns[eventId] = Math.Max(0, turn);
+                GetHistory(factionId)[eventId] = Math.Max(0, turn);
             }
         }
 
@@ -236,16 +310,16 @@ namespace TokyoDominion.Events
             Pending = new PendingChoiceEvent(definition, placeId, definition.NeedsNeighbor ? neighborId : null);
         }
 
-        private PendingChoiceEvent Draw(int turn)
+        private PendingChoiceEvent Draw(string factionId, Dictionary<string, int> history, int turn)
         {
-            List<Faction> neighbors = FindNeighbors();
+            List<Faction> neighbors = FindNeighbors(factionId);
             var candidates = new List<ChoiceEventDefinition>();
             foreach (ChoiceEventDefinition definition in ChoiceEventCatalog.All)
             {
-                if ((lastTurns.TryGetValue(definition.Id, out int last) &&
+                if ((history.TryGetValue(definition.Id, out int last) &&
                      turn - last < ChoiceEventBalance.RepeatTurns) ||
                     (definition.Months != null && !Contains(definition.Months, EconomyBalance.GetMonth(turn))) ||
-                    (definition.NeedsNeighbor && neighbors.Count == 0) || FindPlaces(definition).Count == 0)
+                    (definition.NeedsNeighbor && neighbors.Count == 0) || FindPlaces(factionId, definition).Count == 0)
                 {
                     continue;
                 }
@@ -263,50 +337,53 @@ namespace TokyoDominion.Events
             }
 
             ChoiceEventDefinition drawn = candidates[random.Next(candidates.Count)];
-            List<MunicipalityState> places = FindPlaces(drawn);
+            List<MunicipalityState> places = FindPlaces(factionId, drawn);
             return new PendingChoiceEvent(drawn, places[random.Next(places.Count)].Id,
                 drawn.NeedsNeighbor ? neighbors[random.Next(neighbors.Count)].Id : null);
         }
 
-        /// <summary>The player's territories where the event can happen.</summary>
-        private List<MunicipalityState> FindPlaces(ChoiceEventDefinition definition)
+        /// <summary>The faction's territories where the event can happen.</summary>
+        private List<MunicipalityState> FindPlaces(string factionId, ChoiceEventDefinition definition)
         {
-            List<MunicipalityState> places = military.GetTerritories(military.PlayerFaction.Id);
+            List<MunicipalityState> places = military.GetTerritories(factionId);
             places.RemoveAll(place =>
                 (definition.PlaceIds != null && !Contains(definition.PlaceIds, place.Id)) ||
                 (definition.Regions != null && !Contains(definition.Regions, place.Data.Region)));
             return places;
         }
 
-        /// <summary>Neighbouring factions that could sign a 不可侵条約 with the player now.</summary>
-        private List<Faction> FindNeighbors()
+        /// <summary>
+        /// Neighbouring factions that could sign a 不可侵条約 with the faction now. Never the player, who
+        /// must not be bound by a pact that others decide on.
+        /// </summary>
+        private List<Faction> FindNeighbors(string factionId)
         {
-            string playerId = military.PlayerFaction.Id;
-            List<Faction> neighbors = military.Diplomacy.GetBorderingFactions(playerId);
-            neighbors.RemoveAll(faction => military.Diplomacy.HasPact(playerId, faction.Id) ||
-                                           military.Diplomacy.GetPactBlocker(playerId, faction.Id,
+            List<Faction> neighbors = military.Diplomacy.GetBorderingFactions(factionId);
+            neighbors.RemoveAll(faction => faction.IsPlayer ||
+                                           military.Diplomacy.HasPact(factionId, faction.Id) ||
+                                           military.Diplomacy.GetPactBlocker(factionId, faction.Id,
                                                PactKind.NonAggression) != null);
             return neighbors;
         }
 
-        private void Apply(IReadOnlyList<EventEffect> effects, List<EventChange> changes)
+        private void Apply(Faction faction, PendingChoiceEvent choiceEvent, IReadOnlyList<EventEffect> effects,
+            List<EventChange> changes)
         {
             foreach (EventEffect effect in effects)
             {
-                changes.Add(new EventChange(effect, Apply(effect)));
+                changes.Add(new EventChange(effect, Apply(faction, choiceEvent, effect)));
             }
         }
 
         /// <summary>Applies one effect and returns what really changed.</summary>
-        private float Apply(EventEffect effect)
+        private float Apply(Faction faction, PendingChoiceEvent choiceEvent, EventEffect effect)
         {
-            Faction player = military.PlayerFaction;
-            List<MunicipalityState> territories = military.GetTerritories(player.Id);
-            float value = Preview(effect).Value;
+            List<MunicipalityState> territories = military.GetTerritories(faction.Id);
+            float value = Preview(faction.Id, effect).Value;
             switch (effect.Kind)
             {
                 case EventEffectKind.Money:
-                    MunicipalityState capital = military.GetCapital(player.Id);
+                    MunicipalityState capital = military.GetCapital(faction.Id);
                     capital.Treasury = Math.Max(0.0f, (float)Math.Round(capital.Treasury + value, 1));
                     return value;
 
@@ -340,12 +417,12 @@ namespace TokyoDominion.Events
                     return value;
 
                 case EventEffectKind.Trust:
-                    float trust = player.Trust;
-                    player.Trust = Math.Max(0.0f, Math.Min(DiplomacyBalance.MaxTrust, trust + effect.Amount));
-                    return player.Trust - trust;
+                    float trust = faction.Trust;
+                    faction.Trust = Math.Max(0.0f, Math.Min(DiplomacyBalance.MaxTrust, trust + effect.Amount));
+                    return faction.Trust - trust;
 
                 case EventEffectKind.NonAggression:
-                    military.Diplomacy.MakePact(player.Id, Pending.NeighborId, PactKind.NonAggression);
+                    military.Diplomacy.MakePact(faction.Id, choiceEvent.NeighborId, PactKind.NonAggression);
                     return value;
 
                 default:
