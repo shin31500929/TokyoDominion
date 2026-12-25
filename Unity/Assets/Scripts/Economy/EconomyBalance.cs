@@ -110,6 +110,12 @@ namespace TokyoDominion.Economy
             return amount * Math.Max(0.0f, Math.Min(1.5f, scale));
         }
 
+        /// <summary>The calendar month (1-12) of a turn.</summary>
+        public static int GetMonth(int turn)
+        {
+            return (StartMonth - 1 + Math.Max(0, turn - 1)) % 12 + 1;
+        }
+
         public static string FormatTurnDate(int turn)
         {
             int monthIndex = StartMonth - 1 + Math.Max(0, turn - 1);

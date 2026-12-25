@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using TokyoDominion.Diplomacy;
 using TokyoDominion.Economy;
+using TokyoDominion.Events;
 using TokyoDominion.Municipality;
 using TokyoDominion.Roulette;
 
@@ -36,6 +37,7 @@ namespace TokyoDominion.Military
             this.adjacency = adjacency;
             Diplomacy = new DiplomacySystem(this, economy);
             Assist = new AssistSystem(this, economy);
+            Events = new ChoiceEventSystem(this, economy);
             Reseed(seed);
 
             for (int index = 0; index < economy.AllStates.Count; index++)
@@ -60,6 +62,10 @@ namespace TokyoDominion.Military
 
         /// <summary>The special assist roulette.</summary>
         public AssistSystem Assist { get; }
+
+        /// <summary>Events that ask the player to decide (選択イベント).</summary>
+        public ChoiceEventSystem Events { get; }
+
         public IReadOnlyList<Faction> Factions => factions;
         public MunicipalityAdjacency Adjacency => adjacency;
 
@@ -539,6 +545,7 @@ namespace TokyoDominion.Military
             ai = new FactionAI(this, economy, random);
             Diplomacy.Reseed(random);
             Assist.Reseed(random);
+            Events.Reseed(random);
             economy.Dice = random;
         }
 
@@ -582,6 +589,7 @@ namespace TokyoDominion.Military
             trainedThisTurn.Clear();
             movedThisTurn.Clear();
             PlayerTroopsAtTurnStart = troopsBefore;
+            Events.OfferToPlayer(newTurn);
             return report;
         }
 
