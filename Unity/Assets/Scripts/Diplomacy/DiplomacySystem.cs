@@ -529,7 +529,7 @@ namespace TokyoDominion.Diplomacy
         }
 
         /// <summary>
-        /// Ends the alliance of two other factions because of the player's intrigue. Neither broke its word, so
+        /// Ends the alliance of two factions because of another's intrigue. Neither broke its word, so
         /// no trust is lost. As after any broken pact, they do not talk for a while.
         /// </summary>
         internal void EstrangeAllies(string factionId, string allyId)
@@ -539,18 +539,32 @@ namespace TokyoDominion.Diplomacy
             relation.ExpiresTurn = 0;
             relation.BrokenTurn = CurrentTurn;
             relation.TalksResumeTurn = CurrentTurn + DiplomacyBalance.BrokenPactCooldownTurns;
-            military.AddNews($"{NameOf(factionId)}と{NameOf(allyId)}の同盟が決裂");
         }
 
         /// <summary>
-        /// A faction refuses to talk to the player for a number of turns, and takes back its proposal.
+        /// After a plot came to light: the target is on its guard against the plotter, and refuses to talk to
+        /// it. If the target is the player, talks stay open, because that is for the player to decide.
         /// </summary>
-        internal void SuspendTalks(string factionId, int turns)
+        internal void ExposePlot(string plotterId, string targetId, int waryTurns, int silentTurns)
         {
-            Relation relation = GetOrAddRelation(Player.Id, factionId);
+            Relation relation = GetOrAddRelation(plotterId, targetId);
+            if (targetId == relation.FirstId)
+            {
+                relation.FirstWaryUntilTurn = CurrentTurn + waryTurns;
+            }
+            else
+            {
+                relation.SecondWaryUntilTurn = CurrentTurn + waryTurns;
+            }
+
+            if (targetId == Player.Id)
+            {
+                return;
+            }
+
             // Never shortens a refusal that lasts longer.
-            relation.TalksResumeTurn = Math.Max(relation.TalksResumeTurn, CurrentTurn + turns);
-            offers.RemoveAll(offer => offer.FromId == factionId);
+            relation.TalksResumeTurn = Math.Max(relation.TalksResumeTurn, CurrentTurn + silentTurns);
+            offers.RemoveAll(offer => plotterId == Player.Id && offer.FromId == targetId);
         }
 
         /// <summary>Drops everything that involves a destroyed faction.</summary>
@@ -620,7 +634,7 @@ namespace TokyoDominion.Diplomacy
 
         /// <summary>Puts back one saved relation. Unknown or destroyed factions are skipped.</summary>
         internal void RestoreRelation(string firstId, string secondId, PactKind pact, int expiresTurn,
-            int brokenTurn, int talksResumeTurn)
+            int brokenTurn, int talksResumeTurn, int firstWaryUntilTurn, int secondWaryUntilTurn)
         {
             if (firstId == secondId || !IsAlive(firstId) || !IsAlive(secondId))
             {
@@ -638,6 +652,10 @@ namespace TokyoDominion.Diplomacy
             relation.ExpiresTurn = pact == PactKind.NonAggression ? expiresTurn : 0;
             relation.BrokenTurn = brokenTurn;
             relation.TalksResumeTurn = talksResumeTurn;
+            // The relation may hold the two in the other order.
+            bool sameOrder = relation.FirstId == firstId;
+            relation.FirstWaryUntilTurn = Math.Max(0, sameOrder ? firstWaryUntilTurn : secondWaryUntilTurn);
+            relation.SecondWaryUntilTurn = Math.Max(0, sameOrder ? secondWaryUntilTurn : firstWaryUntilTurn);
         }
 
         internal void RestoreOffer(string fromId, PactKind pact)

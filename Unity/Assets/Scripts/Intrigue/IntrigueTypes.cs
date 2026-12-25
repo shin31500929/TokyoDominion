@@ -29,7 +29,7 @@ namespace TokyoDominion.Intrigue
         /// <summary>The ally that the target lost, or null.</summary>
         public string LostAllyId { get; internal set; }
 
-        /// <summary>Troops that joined the player.</summary>
+        /// <summary>Troops that joined the plotter.</summary>
         public int Defectors { get; internal set; }
 
         /// <summary>Trust (信用) lost because the plot came to light.</summary>

@@ -1087,7 +1087,7 @@ namespace TokyoDominion.UI
 
         /// <summary>
         /// 地の利, and the truce or guard that the municipality's ruler got from a special assist with the
-        /// time left, and the player's disruption, as a line of the detail text (empty for none).
+        /// time left, and a disruption by an intrigue, as a line of the detail text (empty for none).
         /// </summary>
         private static string DescribeAssist(MilitarySystem military, MunicipalityState state)
         {

@@ -147,7 +147,6 @@ namespace TokyoDominion.Military
             founder.TruceUntilTurn = truceUntil;
             founder.GuardUntilTurn = 0;
             founder.DisruptedUntilTurn = 0;
-            founder.WaryUntilTurn = 0;
             MoveCapital(founder, territory);
         }
 

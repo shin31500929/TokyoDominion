@@ -37,6 +37,8 @@ namespace TokyoDominion.UI
         private Text titleText;
         private Text infoText;
 
+        private string PlayerId => military.PlayerFaction.Id;
+
         /// <summary>Raised when the player goes back to the talks.</summary>
         public event Action Closed;
 
@@ -121,18 +123,18 @@ namespace TokyoDominion.UI
                 : string.Empty;
             foreach (Row row in rows)
             {
-                string blocker = intrigue.GetBlocker(row.Kind, targetId);
+                string blocker = intrigue.GetBlocker(PlayerId, targetId, row.Kind);
                 row.Button.interactable = blocker == null;
                 ((Image)row.Button.targetGraphic).color = blocker == null ? UITheme.Diplomacy : UITheme.MutedButton;
                 row.Button.GetComponentInChildren<Text>(true).text =
-                    blocker?.Replace("（", "\n（") ?? $"実行する\n<size=18>{EconomyFormat.Money(intrigue.GetCost(row.Kind))}</size>";
+                    blocker?.Replace("（", "\n（") ?? $"実行する\n<size=18>{EconomyFormat.Money(intrigue.GetCost(PlayerId, row.Kind))}</size>";
                 row.Text.text = any ? Describe(row.Kind) : string.Empty;
             }
         }
 
         private string Describe(IntrigueKind kind)
         {
-            AcceptanceEstimate estimate = intrigue.Estimate(kind, targetId);
+            AcceptanceEstimate estimate = intrigue.Estimate(PlayerId, targetId, kind);
             var builder = new StringBuilder();
             builder.Append($"<size=23><b>{IntrigueSystem.GetLabel(kind)}</b></size>　成功率 ")
                 .Append(EconomyFormat.ColoredChance(estimate.Chance))
@@ -153,7 +155,7 @@ namespace TokyoDominion.UI
                     Faction ally = intrigue.FindAllyToEstrange(targetId);
                     return ally == null ? "相手の同盟を1つ壊す" : $"{ally.DisplayName}との同盟を壊す";
                 case IntrigueKind.Defection:
-                    return $"兵 約{intrigue.GetDefectors(targetId):N0}人が自分の首都へ移る";
+                    return $"兵 約{intrigue.GetDefectors(PlayerId, targetId):N0}人が自分の首都へ移る";
                 default:
                     return $"{IntrigueBalance.DisruptTurns}か月間、相手の防御力 −{IntrigueBalance.DisruptDefenseLoss * 100.0f:0}%";
             }
@@ -168,13 +170,13 @@ namespace TokyoDominion.UI
                 Title = $"{target.DisplayName}に{IntrigueSystem.GetLabel(kind)}",
                 Description = $"失敗すると発覚し、信用が{IntrigueBalance.FailureTrustLoss:0}下がって" +
                               $"{IntrigueBalance.WaryTurns}か月警戒されます",
-                GetChance = boost => RouletteBalance.BoostedChance(intrigue.Estimate(kind, targetId).Chance, boost),
-                GetCost = boost => intrigue.GetCost(kind, boost),
-                GetBlocker = boost => intrigue.GetBlocker(kind, targetId, boost),
+                GetChance = boost => RouletteBalance.BoostedChance(intrigue.Estimate(PlayerId, targetId, kind).Chance, boost),
+                GetCost = boost => intrigue.GetCost(PlayerId, kind, boost),
+                GetBlocker = boost => intrigue.GetBlocker(PlayerId, targetId, kind, boost),
                 Execute = boost =>
                 {
                     string before = DescribeOdds();
-                    if (!intrigue.TryCarryOut(kind, targetId, boost, out IntrigueResult result, out string error))
+                    if (!intrigue.TryCarryOut(targetId, kind, boost, out IntrigueResult result, out string error))
                     {
                         Debug.LogError($"Could not carry out the intrigue: {error}");
                         return null;

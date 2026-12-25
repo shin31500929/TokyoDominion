@@ -65,7 +65,7 @@ namespace TokyoDominion.Military
         /// <summary>The special assist roulette.</summary>
         public AssistSystem Assist { get; }
 
-        /// <summary>The player's intrigues (調略) against other factions.</summary>
+        /// <summary>Intrigues (調略) between the factions.</summary>
         public IntrigueSystem Intrigue { get; }
 
         /// <summary>Events that ask the player to decide (選択イベント).</summary>

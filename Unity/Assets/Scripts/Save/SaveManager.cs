@@ -125,9 +125,8 @@ namespace TokyoDominion.Save
         public int guardUntilTurn;
         public float guardFactor;
 
-        /// <summary>Both zero in saves from before version 7, which means no intrigue.</summary>
+        /// <summary>Zero in saves from before version 7, which means no intrigue.</summary>
         public int disruptedUntilTurn;
-        public int waryUntilTurn;
     }
 
     /// <summary>A pact between two factions, or the memory of a refusal or a broken pact.</summary>
@@ -140,6 +139,10 @@ namespace TokyoDominion.Save
         public int expiresTurn;
         public int brokenTurn;
         public int talksResumeTurn;
+
+        /// <summary>Both zero in saves from before version 7.</summary>
+        public int firstWaryUntilTurn;
+        public int secondWaryUntilTurn;
     }
 
     [Serializable]
@@ -272,7 +275,6 @@ namespace TokyoDominion.Save
                     guardUntilTurn = faction.GuardUntilTurn,
                     guardFactor = faction.GuardFactor,
                     disruptedUntilTurn = faction.DisruptedUntilTurn,
-                    waryUntilTurn = faction.WaryUntilTurn,
                 });
             }
 
@@ -318,6 +320,8 @@ namespace TokyoDominion.Save
                     expiresTurn = relation.ExpiresTurn,
                     brokenTurn = relation.BrokenTurn,
                     talksResumeTurn = relation.TalksResumeTurn,
+                    firstWaryUntilTurn = relation.FirstWaryUntilTurn,
+                    secondWaryUntilTurn = relation.SecondWaryUntilTurn,
                 });
             }
 
@@ -440,7 +444,6 @@ namespace TokyoDominion.Save
                 faction.GuardUntilTurn = Math.Max(0, saved.guardUntilTurn);
                 faction.GuardFactor = Math.Max(1.0f, Finite(saved.guardFactor, 1.0f));
                 faction.DisruptedUntilTurn = Math.Max(0, saved.disruptedUntilTurn);
-                faction.WaryUntilTurn = Math.Max(0, saved.waryUntilTurn);
             }
 
             // A capital must be one of the faction's own territories; repair anything that is not.
@@ -494,7 +497,7 @@ namespace TokyoDominion.Save
                 if (saved != null && Enum.TryParse(saved.pact, out PactKind pact))
                 {
                     military.Diplomacy.RestoreRelation(saved.firstId, saved.secondId, pact, saved.expiresTurn,
-                        saved.brokenTurn, saved.talksResumeTurn);
+                        saved.brokenTurn, saved.talksResumeTurn, saved.firstWaryUntilTurn, saved.secondWaryUntilTurn);
                 }
             }
 

@@ -8,9 +8,10 @@ using TokyoDominion.Roulette;
 namespace TokyoDominion.Intrigue
 {
     /// <summary>
-    /// Intrigues (調略): the player spends money to weaken a neighbouring faction without a battle, by breaking
-    /// its alliance, winning over its troops or disrupting its defence. A failed one comes to light and
-    /// costs trust. Only the player uses them; the other factions do not.
+    /// Intrigues (調略): a faction spends money to weaken a neighbour without a battle, by breaking its
+    /// alliance, winning over its troops or disrupting its defence. A failed one comes to light and costs
+    /// trust. The same rules hold for the player and the others, whose choices are in
+    /// <see cref="FactionAI"/>.
     /// </summary>
     public sealed class IntrigueSystem
     {
@@ -42,40 +43,39 @@ namespace TokyoDominion.Intrigue
         }
 
         /// <summary>Why no intrigue at all is possible against a faction now, or null when one may be.</summary>
-        public string GetTargetBlocker(string targetId)
+        public string GetTargetBlocker(string plotterId, string targetId)
         {
-            if (!military.TryGetFaction(targetId, out Faction target) || !target.IsAlive || target.IsPlayer ||
-                !Player.IsAlive)
+            if (plotterId == targetId || !military.TryGetFaction(targetId, out Faction target) || !target.IsAlive ||
+                !military.TryGetFaction(plotterId, out Faction plotter) || !plotter.IsAlive)
             {
                 return "相手が見つかりません";
             }
 
-            switch (military.Diplomacy.GetPact(Player.Id, targetId))
+            switch (military.Diplomacy.GetPact(plotterId, targetId))
             {
                 case PactKind.Alliance: return "同盟中です";
                 case PactKind.NonAggression: return "不可侵条約中です";
             }
 
-            if (!military.Diplomacy.AreBordering(Player.Id, targetId))
+            if (!military.Diplomacy.AreBordering(plotterId, targetId))
             {
                 return "隣接していません";
             }
 
-            return target.WaryUntilTurn > CurrentTurn
-                ? $"警戒中（あと{target.WaryUntilTurn - CurrentTurn}か月）"
-                : null;
+            int waryUntil = military.Diplomacy.GetRelation(plotterId, targetId)?.GetWaryUntilTurn(targetId) ?? 0;
+            return waryUntil > CurrentTurn ? $"警戒中（あと{waryUntil - CurrentTurn}か月）" : null;
         }
 
-        /// <summary>Why the player cannot try this intrigue now, or null when they can.</summary>
-        public string GetBlocker(IntrigueKind kind, string targetId, int boost = 0)
+        /// <summary>Why a faction cannot try this intrigue now, or null when it can.</summary>
+        public string GetBlocker(string plotterId, string targetId, IntrigueKind kind, int boost = 0)
         {
-            string blocker = GetTargetBlocker(targetId);
+            string blocker = GetTargetBlocker(plotterId, targetId);
             if (blocker != null)
             {
                 return blocker;
             }
 
-            if (Left <= 0)
+            if (plotterId == Player.Id && Left <= 0)
             {
                 return "実行済み";
             }
@@ -85,19 +85,21 @@ namespace TokyoDominion.Intrigue
                 return "同盟相手がいません";
             }
 
-            if (kind == IntrigueKind.Defection && GetDefectors(targetId) <= 0)
+            if (kind == IntrigueKind.Defection && GetDefectors(plotterId, targetId) <= 0)
             {
                 return "誘える兵がいません";
             }
 
-            return military.GetTreasury(Player.Id) + 0.0001f < GetCost(kind, boost) ? "資金が足りません" : null;
+            return military.GetTreasury(plotterId) + 0.0001f < GetCost(plotterId, kind, boost)
+                ? "資金が足りません"
+                : null;
         }
 
         /// <summary>Cost (億円) of an intrigue with extra money.</summary>
-        public float GetCost(IntrigueKind kind, int boost = 0)
+        public float GetCost(string plotterId, IntrigueKind kind, int boost = 0)
         {
             float budget = 0.0f;
-            foreach (MunicipalityState territory in military.GetTerritories(Player.Id))
+            foreach (MunicipalityState territory in military.GetTerritories(plotterId))
             {
                 budget += territory.Revenue;
             }
@@ -114,7 +116,7 @@ namespace TokyoDominion.Intrigue
             foreach (Faction ally in military.Diplomacy.GetPartners(targetId, PactKind.Alliance))
             {
                 float strength = military.GetStrength(ally.Id);
-                if (!ally.IsPlayer && strength > bestStrength)
+                if (strength > bestStrength)
                 {
                     best = ally;
                     bestStrength = strength;
@@ -125,9 +127,9 @@ namespace TokyoDominion.Intrigue
         }
 
         /// <summary>Troops that would change sides.</summary>
-        public int GetDefectors(string targetId)
+        public int GetDefectors(string plotterId, string targetId)
         {
-            float rate = GetDefectionRate(targetId);
+            float rate = GetDefectionRate(plotterId, targetId);
             int total = 0;
             foreach (MunicipalityState territory in military.GetTerritories(targetId))
             {
@@ -137,10 +139,10 @@ namespace TokyoDominion.Intrigue
             return total;
         }
 
-        private float GetDefectionRate(string targetId)
+        private float GetDefectionRate(string plotterId, string targetId)
         {
             int cap = 0;
-            foreach (MunicipalityState territory in military.GetTerritories(Player.Id))
+            foreach (MunicipalityState territory in military.GetTerritories(plotterId))
             {
                 cap += MilitaryBalance.TroopCap(territory);
             }
@@ -155,10 +157,10 @@ namespace TokyoDominion.Intrigue
         }
 
         /// <summary>The chance of success before any extra money, and why.</summary>
-        public AcceptanceEstimate Estimate(IntrigueKind kind, string targetId)
+        public AcceptanceEstimate Estimate(string plotterId, string targetId, IntrigueKind kind)
         {
             var factors = new List<AcceptanceFactor>();
-            MunicipalityState own = military.GetCapital(Player.Id);
+            MunicipalityState own = military.GetCapital(plotterId);
             MunicipalityState capital = military.GetCapital(targetId);
             if (own == null || capital == null || !military.TryGetFaction(targetId, out Faction target))
             {
@@ -198,35 +200,43 @@ namespace TokyoDominion.Intrigue
             return (IntrigueBalance.RatingMiddle - rating) * IntrigueBalance.RatingWeight;
         }
 
-        /// <summary>
-        /// Pays for an intrigue and spins its roulette. Returns false when it cannot be tried. After a
-        /// failure the target is on its guard for a while.
-        /// </summary>
-        public bool TryCarryOut(IntrigueKind kind, string targetId, int boost, out IntrigueResult result,
+        /// <summary>The player's intrigue. Returns false when it cannot be tried.</summary>
+        public bool TryCarryOut(string targetId, IntrigueKind kind, int boost, out IntrigueResult result,
             out string error)
         {
-            result = null;
-            error = GetBlocker(kind, targetId, boost);
+            error = GetBlocker(Player.Id, targetId, kind, boost);
             if (error != null)
             {
+                result = null;
                 return false;
             }
 
-            military.TryGetFaction(targetId, out Faction target);
-            float chance = RouletteBalance.BoostedChance(Estimate(kind, targetId).Chance, boost);
-            MunicipalityState capital = military.GetCapital(Player.Id);
-            capital.Treasury = (float)Math.Round(capital.Treasury - GetCost(kind, boost), 1);
             Used++;
+            result = CarryOut(Player.Id, targetId, kind, boost);
+            return true;
+        }
 
-            result = new IntrigueResult(kind, RouletteRoll.Spin(random, chance));
+        /// <summary>
+        /// Pays for an intrigue that nothing blocks and spins its roulette. After a failure the target is
+        /// on its guard against the plotter for a while.
+        /// </summary>
+        internal IntrigueResult CarryOut(string plotterId, string targetId, IntrigueKind kind, int boost)
+        {
+            military.TryGetFaction(plotterId, out Faction plotter);
+            military.TryGetFaction(targetId, out Faction target);
+            float chance = RouletteBalance.BoostedChance(Estimate(plotterId, targetId, kind).Chance, boost);
+            MunicipalityState capital = military.GetCapital(plotterId);
+            capital.Treasury = (float)Math.Round(capital.Treasury - GetCost(plotterId, kind, boost), 1);
+
+            var result = new IntrigueResult(kind, RouletteRoll.Spin(random, chance));
             if (!result.Roll.Success)
             {
-                target.WaryUntilTurn = CurrentTurn + IntrigueBalance.WaryTurns;
-                result.TrustLoss = Math.Min(Player.Trust, IntrigueBalance.FailureTrustLoss);
-                Player.Trust -= result.TrustLoss;
-                military.Diplomacy.SuspendTalks(targetId, IntrigueBalance.FailureTalksCooldownTurns);
-                military.AddNews($"{Player.DisplayName}の{target.DisplayName}への{GetLabel(kind)}が発覚");
-                return true;
+                result.TrustLoss = Math.Min(plotter.Trust, IntrigueBalance.FailureTrustLoss);
+                plotter.Trust -= result.TrustLoss;
+                military.Diplomacy.ExposePlot(plotterId, targetId, IntrigueBalance.WaryTurns,
+                    IntrigueBalance.FailureTalksCooldownTurns);
+                Report(plotter, target, $"{plotter.DisplayName}の{target.DisplayName}への{GetLabel(kind)}が発覚");
+                return result;
             }
 
             switch (kind)
@@ -235,24 +245,36 @@ namespace TokyoDominion.Intrigue
                     Faction ally = FindAllyToEstrange(targetId);
                     result.LostAllyId = ally.Id;
                     military.Diplomacy.EstrangeAllies(targetId, ally.Id);
+                    // The end of an alliance is news, like its beginning.
+                    military.AddNews($"{plotter.DisplayName}の離間工作で{target.DisplayName}と{ally.DisplayName}の同盟が決裂");
                     break;
                 case IntrigueKind.Defection:
-                    result.Defectors = TakeDefectors(targetId);
+                    result.Defectors = TakeDefectors(plotterId, targetId);
                     capital.Troops += result.Defectors;
-                    military.AddNews($"{target.DisplayName}の兵{result.Defectors:N0}人が{Player.DisplayName}に寝返り");
+                    Report(plotter, target,
+                        $"{target.DisplayName}の兵{result.Defectors:N0}人が{plotter.DisplayName}に寝返り");
                     break;
                 default:
                     target.DisruptedUntilTurn = CurrentTurn + IntrigueBalance.DisruptTurns;
-                    military.AddNews($"{Player.DisplayName}のかく乱で{target.DisplayName}の守りが弱体化");
+                    Report(plotter, target, $"{plotter.DisplayName}のかく乱で{target.DisplayName}の守りが弱体化");
                     break;
             }
 
-            return true;
+            return result;
         }
 
-        private int TakeDefectors(string targetId)
+        /// <summary>Intrigues are too common to report those between two others.</summary>
+        private void Report(Faction plotter, Faction target, string text)
         {
-            float rate = GetDefectionRate(targetId);
+            if (plotter.IsPlayer || target.IsPlayer)
+            {
+                military.AddNews(text);
+            }
+        }
+
+        private int TakeDefectors(string plotterId, string targetId)
+        {
+            float rate = GetDefectionRate(plotterId, targetId);
             int total = 0;
             foreach (MunicipalityState territory in military.GetTerritories(targetId))
             {

@@ -159,7 +159,7 @@ namespace TokyoDominion.UI
                     return new List<string>
                     {
                         LivingEffect(EconomyBalance.LivingSecurityWeight),
-                        "相手の首都の治安が低いほど、調略の「かく乱工作」が成功しやすい",
+                        "首都の治安が低い勢力ほど、調略の「かく乱工作」を受けやすい（自勢力も同じ）",
                     };
                 case StatTopic.Training:
                     return new List<string>
@@ -184,7 +184,7 @@ namespace TokyoDominion.UI
                         $"高いほど毎ターンの税収が増える（0で{EconomyBalance.StabilityFactor(0.0f):0.0}倍、" +
                         $"100で{EconomyBalance.StabilityFactor(100.0f):0.0}倍）",
                         LivingEffect(EconomyBalance.LivingStabilityWeight),
-                        "相手の首都の安定が低いほど、調略の「寝返り工作」が成功しやすい",
+                        "首都の安定が低い勢力ほど、調略の「寝返り工作」を受けやすい（自勢力も同じ）",
                     };
                 case StatTopic.Difficulty:
                     return new List<string>
@@ -230,7 +230,7 @@ namespace TokyoDominion.UI
                         $"軍事の「部隊編成」で、上限の{Percent(MilitaryBalance.RecruitShare)}まで一度に増やせる。「一括編成」なら全領土をまとめて編成できる",
                         "隣り合う自分の領土から移動できる",
                         $"調略の「寝返り工作」が成功すると、相手の兵の最大{Percent(IntrigueBalance.DefectionShare)}が" +
-                        "首都に加わる（上限を超えてもよい）",
+                        "首都に加わる（上限を超えてもよい）。反対に、他の勢力に誘われて減ることもある",
                         EventCause,
                         "戦いで減る。攻めて敗れると、反撃を受けてさらに減ることがある",
                         $"領土が2つ以上あると、統治コストで毎ターン減る（1つ増えるごとに" +

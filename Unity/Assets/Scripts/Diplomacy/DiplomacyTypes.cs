@@ -35,6 +35,19 @@ namespace TokyoDominion.Diplomacy
         /// <summary>The first turn on which the two talk again after a refusal or a broken pact.</summary>
         public int TalksResumeTurn { get; internal set; }
 
+        /// <summary>
+        /// The first turn on which each side can be plotted against by the other again, after an intrigue of
+        /// the other's came to light. 0 for none.
+        /// </summary>
+        public int FirstWaryUntilTurn { get; internal set; }
+        public int SecondWaryUntilTurn { get; internal set; }
+
+        /// <summary>Until when a faction is on its guard against the other.</summary>
+        public int GetWaryUntilTurn(string factionId)
+        {
+            return factionId == FirstId ? FirstWaryUntilTurn : SecondWaryUntilTurn;
+        }
+
         public string GetOther(string factionId)
         {
             return factionId == FirstId ? SecondId : FirstId;

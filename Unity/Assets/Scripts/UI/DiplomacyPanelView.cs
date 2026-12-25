@@ -272,7 +272,7 @@ namespace TokyoDominion.UI
             }
             else
             {
-                string blocker = military.Intrigue.GetTargetBlocker(partner.Id);
+                string blocker = military.Intrigue.GetTargetBlocker(playerId, partner.Id);
                 SetButton(intrigueButton, blocker == null ? null : $"調略：{blocker}",
                     "調略を仕掛ける　<size=19>同盟を壊す・寝返り・かく乱</size>", UITheme.Local);
             }
