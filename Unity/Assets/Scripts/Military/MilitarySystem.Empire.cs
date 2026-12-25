@@ -146,6 +146,7 @@ namespace TokyoDominion.Military
             founder.Trust = DiplomacyBalance.MaxTrust;
             founder.TruceUntilTurn = truceUntil;
             founder.GuardUntilTurn = 0;
+            founder.DisruptedUntilTurn = 0;
             MoveCapital(founder, territory);
         }
 

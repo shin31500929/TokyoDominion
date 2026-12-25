@@ -27,7 +27,7 @@ namespace TokyoDominion.Save
         /// <summary>
         /// The oldest version that still loads. Version 2 had no diplomacy, version 3 no assists,
         /// version 4 no invasions waiting between the event and the battle, version 5 no local policies,
-        /// version 6 no choice events.
+        /// version 6 no intrigues and no choice events.
         /// </summary>
         public const int OldestVersion = 2;
 
@@ -57,6 +57,9 @@ namespace TokyoDominion.Save
         /// <summary>Proposals from other factions that the player has not answered yet.</summary>
         public List<PactOfferSaveData> pactOffers = new List<PactOfferSaveData>();
         public int proposalsUsedThisTurn;
+
+        /// <summary>Zero in saves from before version 7.</summary>
+        public int intriguesUsedThisTurn;
 
         /// <summary>True while the player has a special assist roulette to spin.</summary>
         public bool assistSpinPending;
@@ -123,6 +126,9 @@ namespace TokyoDominion.Save
         public int truceUntilTurn;
         public int guardUntilTurn;
         public float guardFactor;
+
+        /// <summary>Zero in saves from before version 7, which means no intrigue.</summary>
+        public int disruptedUntilTurn;
     }
 
     /// <summary>A pact between two factions, or the memory of a refusal or a broken pact.</summary>
@@ -135,6 +141,10 @@ namespace TokyoDominion.Save
         public int expiresTurn;
         public int brokenTurn;
         public int talksResumeTurn;
+
+        /// <summary>Both zero in saves from before version 7.</summary>
+        public int firstWaryUntilTurn;
+        public int secondWaryUntilTurn;
     }
 
     [Serializable]
@@ -266,11 +276,13 @@ namespace TokyoDominion.Save
                     truceUntilTurn = faction.TruceUntilTurn,
                     guardUntilTurn = faction.GuardUntilTurn,
                     guardFactor = faction.GuardFactor,
+                    disruptedUntilTurn = faction.DisruptedUntilTurn,
                 });
             }
 
             DiplomacySystem diplomacy = military.Diplomacy;
             data.proposalsUsedThisTurn = diplomacy.ProposalsUsed;
+            data.intriguesUsedThisTurn = military.Intrigue.Used;
             data.assistSpinPending = military.Assist.IsPlayerSpinPending;
             InvasionPlan plan = military.PendingInvasion;
             if (plan != null)
@@ -322,6 +334,8 @@ namespace TokyoDominion.Save
                     expiresTurn = relation.ExpiresTurn,
                     brokenTurn = relation.BrokenTurn,
                     talksResumeTurn = relation.TalksResumeTurn,
+                    firstWaryUntilTurn = relation.FirstWaryUntilTurn,
+                    secondWaryUntilTurn = relation.SecondWaryUntilTurn,
                 });
             }
 
@@ -443,6 +457,7 @@ namespace TokyoDominion.Save
                 faction.TruceUntilTurn = Math.Max(0, saved.truceUntilTurn);
                 faction.GuardUntilTurn = Math.Max(0, saved.guardUntilTurn);
                 faction.GuardFactor = Math.Max(1.0f, Finite(saved.guardFactor, 1.0f));
+                faction.DisruptedUntilTurn = Math.Max(0, saved.disruptedUntilTurn);
             }
 
             // A capital must be one of the faction's own territories; repair anything that is not.
@@ -468,6 +483,7 @@ namespace TokyoDominion.Save
 
             // Relations last, because destroyed factions have none.
             military.Diplomacy.BeginRestore(data.currentTurn, data.proposalsUsedThisTurn);
+            military.Intrigue.Restore(data.intriguesUsedThisTurn);
             military.Assist.IsPlayerSpinPending = data.assistSpinPending;
             PendingInvasionSaveData pending = data.pendingInvasion;
             if (pending != null && !string.IsNullOrEmpty(pending.sourceId))
@@ -497,7 +513,7 @@ namespace TokyoDominion.Save
                 if (saved != null && Enum.TryParse(saved.pact, out PactKind pact))
                 {
                     military.Diplomacy.RestoreRelation(saved.firstId, saved.secondId, pact, saved.expiresTurn,
-                        saved.brokenTurn, saved.talksResumeTurn);
+                        saved.brokenTurn, saved.talksResumeTurn, saved.firstWaryUntilTurn, saved.secondWaryUntilTurn);
                 }
             }
 

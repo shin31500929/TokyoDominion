@@ -3,6 +3,7 @@ using System.Text;
 using TokyoDominion.Core;
 using TokyoDominion.Diplomacy;
 using TokyoDominion.Economy;
+using TokyoDominion.Intrigue;
 using TokyoDominion.Military;
 using TokyoDominion.Municipality;
 using TokyoDominion.Roulette;
@@ -699,6 +700,8 @@ namespace TokyoDominion.UI
                 return;
             }
 
+            // Gifts and intrigues cost money, and an intrigue can bring troops.
+            UpdateStatusBar(gameManager);
             RefreshOfferBadge(gameManager);
             mapView?.ShowFactions(gameManager.Military, gameManager.Economy);
             ShowMunicipality(shownMunicipalityId);
@@ -1102,7 +1105,7 @@ namespace TokyoDominion.UI
 
         /// <summary>
         /// 地の利, and the truce or guard that the municipality's ruler got from a special assist with the
-        /// time left, as a line of the detail text (empty for none).
+        /// time left, and a disruption by an intrigue, as a line of the detail text (empty for none).
         /// </summary>
         private static string DescribeAssist(MilitarySystem military, MunicipalityState state)
         {
@@ -1127,6 +1130,11 @@ namespace TokyoDominion.UI
             if (military.IsGuarded(owner))
             {
                 effects.Add($"防御{owner.GuardFactor:0.0}倍（あと{owner.GuardUntilTurn - turn}か月）");
+            }
+
+            if (military.IsDisrupted(owner))
+            {
+                effects.Add($"かく乱 防御−{IntrigueBalance.DisruptDefenseLoss * 100.0f:0}%（あと{owner.DisruptedUntilTurn - turn}か月）");
             }
 
             return effects.Count == 0

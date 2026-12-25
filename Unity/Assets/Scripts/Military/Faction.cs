@@ -40,6 +40,9 @@ namespace TokyoDominion.Military
         public int GuardUntilTurn { get; internal set; }
         public float GuardFactor { get; internal set; } = 1.0f;
 
+        /// <summary>From an intrigue: defence is weaker before this turn. 0 for none.</summary>
+        public int DisruptedUntilTurn { get; internal set; }
+
         public bool IsAlive => CapitalId != null;
 
         public string DisplayName => Name + "勢力";
