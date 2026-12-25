@@ -137,9 +137,9 @@ namespace TokyoDominion.UI
             builder.Append($"<size=23><b>{IntrigueSystem.GetLabel(kind)}</b></size>　成功率 ")
                 .Append(EconomyFormat.ColoredChance(estimate.Chance))
                 .Append($"\n{DescribeEffect(kind)}\n<size=18>").Append(EconomyFormat.BoostHint(estimate.Chance));
-            foreach (AcceptanceFactor factor in estimate.Factors)
+            for (int index = 0; index < estimate.Factors.Count; index++)
             {
-                builder.Append('　').Append(EconomyFormat.Factor(factor));
+                builder.Append(index == 0 ? '\n' : '　').Append(EconomyFormat.Factor(estimate.Factors[index]));
             }
 
             return builder.Append("</size>").ToString();
