@@ -79,7 +79,6 @@ namespace TokyoDominion.UI
             }
 
             AddEntry(parent, "設定", null, ref top, false, true, ShowSettings);
-            AddEntry(parent, "終了", null, ref top, false, true, QuitGame);
 
             messageText = ScreenUIFactory.CreateText(parent, "TitleMessage", string.Empty,
                 new Vector2(MenuX, top - 40.0f), new Vector2(MenuWidth, 80.0f), 28, TextAnchor.UpperLeft);
@@ -179,11 +178,6 @@ namespace TokyoDominion.UI
         private void ShowSettings()
         {
             settingsDialog.Show();
-        }
-
-        private static void QuitGame()
-        {
-            Application.Quit();
         }
     }
 }
