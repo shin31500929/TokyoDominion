@@ -4,6 +4,7 @@ using System.Globalization;
 using System.IO;
 using TokyoDominion.Diplomacy;
 using TokyoDominion.Economy;
+using TokyoDominion.Events;
 using TokyoDominion.Military;
 using TokyoDominion.Municipality;
 using UnityEngine;
@@ -26,7 +27,7 @@ namespace TokyoDominion.Save
         /// <summary>
         /// The oldest version that still loads. Version 2 had no diplomacy, version 3 no assists,
         /// version 4 no invasions waiting between the event and the battle, version 5 no local policies,
-        /// version 6 no intrigues.
+        /// version 6 no intrigues and no choice events.
         /// </summary>
         public const int OldestVersion = 2;
 
@@ -66,6 +67,29 @@ namespace TokyoDominion.Save
         /// <summary>The player's invasion that has set out but not been fought. Its ids are empty for none.</summary>
         public PendingInvasionSaveData pendingInvasion = new PendingInvasionSaveData();
         public SnapshotSaveData deltaBase = new SnapshotSaveData();
+
+        /// <summary>The event that waits for the player's answer. Its id is empty for none.</summary>
+        public ChoiceEventSaveData pendingEvent = new ChoiceEventSaveData();
+
+        /// <summary>When each event last came up, so that they do not repeat too soon.</summary>
+        public List<EventTurnSaveData> eventTurns = new List<EventTurnSaveData>();
+    }
+
+    [Serializable]
+    public sealed class ChoiceEventSaveData
+    {
+        public string id;
+        public string placeId;
+
+        /// <summary>Empty when the event is not about another faction.</summary>
+        public string neighborId;
+    }
+
+    [Serializable]
+    public sealed class EventTurnSaveData
+    {
+        public string id;
+        public int turn;
     }
 
     [Serializable]
@@ -268,6 +292,22 @@ namespace TokyoDominion.Save
                 };
             }
 
+            PendingChoiceEvent pendingEvent = military.Events.Pending;
+            if (pendingEvent != null)
+            {
+                data.pendingEvent = new ChoiceEventSaveData
+                {
+                    id = pendingEvent.Definition.Id,
+                    placeId = pendingEvent.PlaceId,
+                    neighborId = pendingEvent.NeighborId ?? string.Empty,
+                };
+            }
+
+            foreach (KeyValuePair<string, int> entry in military.Events.LastTurns)
+            {
+                data.eventTurns.Add(new EventTurnSaveData { id = entry.Key, turn = entry.Value });
+            }
+
             foreach (Relation relation in diplomacy.Relations)
             {
                 data.relations.Add(new RelationSaveData
@@ -433,6 +473,20 @@ namespace TokyoDominion.Save
             {
                 military.RestorePendingInvasion(pending.sourceId, pending.targetId, pending.eventSlot,
                     pending.coalitionFactionId);
+            }
+
+            foreach (EventTurnSaveData saved in data.eventTurns ?? new List<EventTurnSaveData>())
+            {
+                if (saved != null)
+                {
+                    military.Events.RestoreLastTurn(saved.id, saved.turn);
+                }
+            }
+
+            if (!string.IsNullOrEmpty(data.pendingEvent?.id))
+            {
+                military.Events.RestorePending(data.pendingEvent.id, data.pendingEvent.placeId,
+                    data.pendingEvent.neighborId);
             }
 
             foreach (RelationSaveData saved in data.relations ?? new List<RelationSaveData>())

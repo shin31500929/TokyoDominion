@@ -58,6 +58,7 @@ namespace TokyoDominion.UI
         private MilitaryPanelView militaryPanel;
         private DiplomacyPanelView diplomacyPanel;
         private RouletteDialogView rouletteDialog;
+        private ChoiceEventDialogView choiceEventDialog;
         private StatGuideDialogView statGuideDialog;
         private GameObject rankingOverlay;
         private FactionRankingView rankingView;
@@ -96,6 +97,7 @@ namespace TokyoDominion.UI
             BuildRankingOverlay(canvas.transform);
             BuildResultOverlay(canvas.transform, gameManager);
             BuildRouletteDialog(canvas.transform);
+            choiceEventDialog = ChoiceEventDialogView.Create(canvas.transform);
             statGuideDialog = StatGuideDialogView.Create(canvas.transform, StatGuide.GameTopics);
             if (mapView != null)
             {
@@ -429,13 +431,23 @@ namespace TokyoDominion.UI
         }
 
         /// <summary>
-        /// Opens the roulettes that wait for the player, one after the other: the special assist, then the
-        /// union with the last allies.
+        /// Opens what waits for the player, one after the other: an event to decide, the special assist, then
+        /// the union with the last allies.
         /// </summary>
         private void ShowPendingRoulettes(GameManager gameManager)
         {
             if (gameManager.Military == null || gameManager.IsGameOver)
             {
+                return;
+            }
+
+            if (gameManager.Military.Events.Pending != null)
+            {
+                choiceEventDialog.Show(gameManager.Military, gameManager.Economy, () =>
+                {
+                    RefreshAll(gameManager);
+                    ShowPendingRoulettes(gameManager);
+                });
                 return;
             }
 
