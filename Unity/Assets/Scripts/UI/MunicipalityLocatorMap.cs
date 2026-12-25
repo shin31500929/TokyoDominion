@@ -119,11 +119,8 @@ namespace TokyoDominion.UI
 
             selectedLabel = ScreenUIFactory.CreateText(mainland, "SelectedLabel", string.Empty, Vector2.zero,
                 new Vector2(240.0f, 40.0f), LabelFontSize, TextAnchor.MiddleCenter, true);
-            selectedLabel.raycastTarget = false;
             selectedLabel.horizontalOverflow = HorizontalWrapMode.Overflow;
-            Outline outline = selectedLabel.gameObject.AddComponent<Outline>();
-            outline.effectColor = new Color(0.0f, 0.0f, 0.0f, 0.9f);
-            outline.effectDistance = new Vector2(2.0f, -2.0f);
+            ScreenUIFactory.AddOutline(selectedLabel, new Color(0.0f, 0.0f, 0.0f, 0.9f), 2.0f);
         }
 
         private void BuildIslands(MunicipalityMapShapes shapes, Vector2 position, Vector2 size)
@@ -133,7 +130,6 @@ namespace TokyoDominion.UI
                 new Vector2(0.0f, size.y * 0.5f - 6.0f - CaptionHeight * 0.5f), new Vector2(size.x, CaptionHeight), 18,
                 TextAnchor.MiddleCenter);
             caption.color = UITheme.SubtleText;
-            caption.raycastTarget = false;
 
             List<MunicipalityShape> islands = shapes.GetByArea(MunicipalityShape.AreaIslands);
             int rows = Mathf.Max(1, (islands.Count + IslandColumns - 1) / IslandColumns);
@@ -154,18 +150,13 @@ namespace TokyoDominion.UI
         {
             string municipalityId = shape.Id;
             Image cell = ScreenUIFactory.CreateCard(parent, municipalityId + "Cell", position, size, UITheme.Card);
-            cell.raycastTarget = true;
-            Button button = cell.gameObject.AddComponent<Button>();
-            button.targetGraphic = cell;
-            ScreenUIFactory.SetTints(button);
-            button.onClick.AddListener(() => Tap(municipalityId));
+            ScreenUIFactory.MakeButton(cell, () => Tap(municipalityId));
             islandCells[municipalityId] = cell;
 
             municipalities.TryGetById(municipalityId, out MunicipalityData municipality);
-            Text name = ScreenUIFactory.CreateText(cell.transform, municipalityId + "Name",
+            ScreenUIFactory.CreateText(cell.transform, municipalityId + "Name",
                 municipality != null ? municipality.Name : municipalityId,
                 new Vector2(0.0f, size.y * 0.5f - 14.0f), new Vector2(size.x, 24.0f), 18, TextAnchor.MiddleCenter, true);
-            name.raycastTarget = false;
 
             var area = new Vector2(size.x - 16.0f, size.y - 34.0f);
             float scale = Mathf.Min(area.x / shape.Bounds.Width, area.y / shape.Bounds.Height);

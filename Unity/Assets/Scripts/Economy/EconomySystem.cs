@@ -194,7 +194,7 @@ namespace TokyoDominion.Economy
             float discount = LocalBalance.AbilityAmount(GetTreasuryHolder(target), LocalAbilityKind.PolicyCost);
             if (discount > 0.0f)
             {
-                cost = Math.Max(0.1f, (float)Math.Round(cost * (1.0f - discount), 1));
+                cost = EconomyBalance.Price(cost * (1.0f - discount));
             }
 
             return RouletteBalance.BoostedCost(cost, boost);
@@ -317,14 +317,9 @@ namespace TokyoDominion.Economy
             return new PolicyResult(policy, roll, cost, state.Population - populationBefore, gains);
         }
 
-        /// <summary>Ends the turn for every municipality and returns what happened to the player.</summary>
-        public TurnReport ProcessTurnEnd(int newTurn)
-        {
-            return ProcessTurnEnd(newTurn, new MunicipalitySnapshot(Player));
-        }
-
         /// <summary>
-        /// Ends the turn. <paramref name="before"/> is the player's values before the other factions
+        /// Ends the turn for every municipality and returns what happened to the player.
+        /// <paramref name="before"/> is the player's values before the other factions
         /// acted, so that their attacks also show as changes in the status bar.
         /// </summary>
         internal TurnReport ProcessTurnEnd(int newTurn, MunicipalitySnapshot before)

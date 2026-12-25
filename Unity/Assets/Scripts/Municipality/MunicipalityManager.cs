@@ -7,12 +7,10 @@ namespace TokyoDominion.Municipality
     [Serializable]
     internal sealed class MunicipalityCatalog
     {
-        [SerializeField] private string populationAsOf;
         [SerializeField] private string populationSource;
         [SerializeField] private string statsSource;
         [SerializeField] private List<MunicipalityData> municipalities;
 
-        public string PopulationAsOf => populationAsOf;
         public string PopulationSource => populationSource;
         public string StatsSource => statsSource;
         public List<MunicipalityData> Municipalities => municipalities;
@@ -26,26 +24,13 @@ namespace TokyoDominion.Municipality
 
         public IReadOnlyList<MunicipalityData> AllMunicipalities => municipalities.AsReadOnly();
         public int Count => municipalities.Count;
-        public string PopulationAsOf { get; private set; }
         public string PopulationSource { get; private set; }
         public string StatsSource { get; private set; }
 
         public bool LoadFromJson(string json, out string error)
         {
-            if (string.IsNullOrWhiteSpace(json))
+            if (!JsonData.TryParse(json, "Municipality", out MunicipalityCatalog catalog, out error))
             {
-                error = "Municipality JSON is empty.";
-                return false;
-            }
-
-            MunicipalityCatalog catalog;
-            try
-            {
-                catalog = JsonUtility.FromJson<MunicipalityCatalog>(json);
-            }
-            catch (ArgumentException exception)
-            {
-                error = $"Municipality JSON could not be parsed: {exception.Message}";
                 return false;
             }
 
@@ -104,7 +89,6 @@ namespace TokyoDominion.Municipality
                 municipalitiesById.Add(entry.Key, entry.Value);
             }
 
-            PopulationAsOf = catalog.PopulationAsOf;
             PopulationSource = catalog.PopulationSource;
             StatsSource = catalog.StatsSource;
             error = null;
@@ -113,16 +97,7 @@ namespace TokyoDominion.Municipality
 
         public List<MunicipalityData> GetByRegion(string region)
         {
-            var result = new List<MunicipalityData>();
-            foreach (MunicipalityData municipality in municipalities)
-            {
-                if (municipality.Region == region)
-                {
-                    result.Add(municipality);
-                }
-            }
-
-            return result;
+            return municipalities.FindAll(municipality => municipality.Region == region);
         }
 
         public bool TryGetById(string id, out MunicipalityData municipality)

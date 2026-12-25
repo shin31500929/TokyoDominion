@@ -211,11 +211,6 @@ namespace TokyoDominion.Save
             return Path.Combine(Application.persistentDataPath, FolderName, file);
         }
 
-        public static bool Exists(SaveSlot slot)
-        {
-            return File.Exists(GetPath(slot));
-        }
-
         // ----- Snapshot -----
 
         /// <summary>

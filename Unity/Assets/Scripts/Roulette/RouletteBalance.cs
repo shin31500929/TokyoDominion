@@ -1,4 +1,5 @@
 using System;
+using TokyoDominion.Economy;
 using TokyoDominion.Municipality;
 
 namespace TokyoDominion.Roulette
@@ -118,7 +119,7 @@ namespace TokyoDominion.Roulette
 
         private static float BoostPrice(float step, int boost)
         {
-            return ClampBoost(boost) * Math.Max(0.1f, (float)Math.Round(step, 1));
+            return ClampBoost(boost) * EconomyBalance.Price(step);
         }
 
         // ----- Limits on a sortie -----

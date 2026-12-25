@@ -38,8 +38,8 @@ namespace TokyoDominion.Military
             this.adjacency = adjacency;
             Diplomacy = new DiplomacySystem(this, economy);
             Assist = new AssistSystem(this, economy);
-            Intrigue = new IntrigueSystem(this, economy);
-            Events = new ChoiceEventSystem(this, economy);
+            Intrigue = new IntrigueSystem(this);
+            Events = new ChoiceEventSystem(this);
             Reseed(seed);
 
             for (int index = 0; index < economy.AllStates.Count; index++)
@@ -206,21 +206,40 @@ namespace TokyoDominion.Military
             return total;
         }
 
-        /// <summary>Budget (億円 a year) behind each troop the faction can keep; soldiers' pay follows it.</summary>
-        public float GetBudgetPerTroop(string factionId)
+        /// <summary>The annual budget (億円) of all the faction's territories.</summary>
+        public float GetBudget(string factionId)
         {
-            float revenue = 0.0f;
-            int cap = 0;
+            float total = 0.0f;
             foreach (MunicipalityState state in economy.AllStates)
             {
                 if (state.OwnerId == factionId)
                 {
-                    revenue += state.Revenue;
-                    cap += MilitaryBalance.TroopCap(state);
+                    total += state.Revenue;
                 }
             }
 
-            return MilitaryBalance.BudgetPerTroop(revenue, cap);
+            return total;
+        }
+
+        /// <summary>The troops that all the faction's territories can keep.</summary>
+        public int GetTroopCap(string factionId)
+        {
+            int total = 0;
+            foreach (MunicipalityState state in economy.AllStates)
+            {
+                if (state.OwnerId == factionId)
+                {
+                    total += MilitaryBalance.TroopCap(state);
+                }
+            }
+
+            return total;
+        }
+
+        /// <summary>Budget (億円 a year) behind each troop the faction can keep; soldiers' pay follows it.</summary>
+        public float GetBudgetPerTroop(string factionId)
+        {
+            return MilitaryBalance.BudgetPerTroop(GetBudget(factionId), GetTroopCap(factionId));
         }
 
         /// <summary>Monthly troop upkeep of a faction, in 億円.</summary>

@@ -226,12 +226,12 @@ namespace TokyoDominion.Military
 
         public static float RecruitCost(int soldiers, float budgetPerTroop)
         {
-            return Math.Max(0.1f, (float)Math.Round(soldiers * RecruitCostPerSoldier(budgetPerTroop), 1));
+            return EconomyBalance.Price(soldiers * RecruitCostPerSoldier(budgetPerTroop));
         }
 
         public static float TrainingCost(MunicipalityState state)
         {
-            return Math.Max(0.1f, (float)Math.Round(state.Revenue * TrainingCostRate, 1));
+            return EconomyBalance.Price(state.Revenue * TrainingCostRate);
         }
 
         public static int AttackForce(MunicipalityState source)

@@ -94,7 +94,7 @@ namespace TokyoDominion.UI
             factTable = StatTableView.CreateFacts(detailPanel.transform, "Facts", new Vector2(0.0f, 276.0f), 510.0f,
                 36.0f, 22, 1, "人口", "年間予算", "開始時の資金", "兵力上限", "難易度");
             ratingTable = StatTableView.CreateRatings(detailPanel.transform, "Ratings", new Vector2(0.0f, 92.0f),
-                510.0f, 37.0f, 22, "経済", "産業", "インフラ", "治安", "練度", "外交", "安定");
+                510.0f, 37.0f, 22, StatGuide.RatingLabels);
             factTable.ExplainOnTap(ExplainStat, StatTopic.Population, StatTopic.Budget, StatTopic.Treasury,
                 StatTopic.Troops, StatTopic.Difficulty);
             ratingTable.ExplainOnTap(ExplainStat, StatGuide.Ratings);
@@ -235,7 +235,7 @@ namespace TokyoDominion.UI
                 ? EconomyFormat.Colored("ご当地の特殊能力はありません", UITheme.SubtleText)
                 : EconomyFormat.Colored($"特殊能力「{specialty.AbilityName}」", UITheme.Notice) + "\n" +
                   LocalFormat.DescribeAbility(specialty, municipality.Industry) +
-                  $"・税収 +{LocalFormat.Percent(LocalBalance.AbilityTaxBonus * LocalBalance.IndustryScale(municipality.Industry))}";
+                  $"・税収 +{EconomyFormat.Percent(LocalBalance.AbilityTaxBonus * LocalBalance.IndustryScale(municipality.Industry))}";
         }
 
         private void RefreshMunicipalityButtons()

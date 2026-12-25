@@ -172,7 +172,7 @@ namespace TokyoDominion.UI
         {
             // Clear, but catches every tap while an animation plays.
             Image shade = ScreenUIFactory.CreateImage(canvas, "InvasionInput", Vector2.zero,
-                new Vector2(3840.0f, 2160.0f), Color.clear, true);
+                ScreenUIFactory.OverlaySize, Color.clear, true);
             InvasionAnimator animator = shade.gameObject.AddComponent<InvasionAnimator>();
             Button skip = shade.gameObject.AddComponent<Button>();
             skip.transition = Selectable.Transition.None;
@@ -285,11 +285,7 @@ namespace TokyoDominion.UI
             {
                 Text tag = ScreenUIFactory.CreateText(overlay.transform, "TargetTag", string.Empty, Vector2.zero,
                     new Vector2(180.0f, 36.0f), 26, TextAnchor.MiddleCenter, true);
-                tag.raycastTarget = false;
-                tag.color = Color.white;
-                Outline outline = tag.gameObject.AddComponent<Outline>();
-                outline.effectColor = new Color(0.01f, 0.012f, 0.03f, 0.95f);
-                outline.effectDistance = new Vector2(2.5f, -2.5f);
+                ScreenUIFactory.AddOutline(tag, new Color(0.01f, 0.012f, 0.03f, 0.95f), 2.5f);
                 targetTags.Add(tag);
             }
 

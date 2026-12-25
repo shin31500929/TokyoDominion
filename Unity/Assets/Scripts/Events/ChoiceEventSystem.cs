@@ -66,16 +66,14 @@ namespace TokyoDominion.Events
     public sealed class ChoiceEventSystem
     {
         private readonly MilitarySystem military;
-        private readonly EconomySystem economy;
         private readonly ChoiceEventAI ai;
         private readonly Dictionary<string, Dictionary<string, int>> lastTurns =
             new Dictionary<string, Dictionary<string, int>>(StringComparer.Ordinal);
         private Random random;
 
-        internal ChoiceEventSystem(MilitarySystem military, EconomySystem economy)
+        internal ChoiceEventSystem(MilitarySystem military)
         {
             this.military = military;
-            this.economy = economy;
             ai = new ChoiceEventAI(military, this);
         }
 
@@ -100,15 +98,9 @@ namespace TokyoDominion.Events
             switch (effect.Kind)
             {
                 case EventEffectKind.Money:
-                    float budget = 0.0f;
-                    foreach (MunicipalityState territory in territories)
-                    {
-                        budget += territory.Revenue;
-                    }
-
-                    // At least 0.1 億円, like every other price.
+                    float budget = military.GetBudget(factionId);
                     value = Math.Sign(effect.Amount) *
-                            Math.Max(0.1f, (float)Math.Round(budget * Math.Abs(effect.Amount), 1));
+                            EconomyBalance.Price(budget * Math.Abs(effect.Amount));
                     break;
 
                 case EventEffectKind.Troops:

@@ -12,9 +12,9 @@ namespace TokyoDominion.UI
 {
     /// <summary>
     /// The 外交 screen that covers the map and the details. The card on the right shows the chosen faction, how it
-    /// would take a proposal and why, with buttons to propose, answer or break a pact. The list
-    /// or, without a pact, to open the intrigues (<see cref="IntrigueCardView"/>) in its place. The list
-    /// on the left holds every faction: proposals received first, then partners, neighbours and the rest.
+    /// would take a proposal and why, with buttons to propose, answer or break a pact or, without a pact, to
+    /// open the intrigues (<see cref="IntrigueCardView"/>) in its place. The list on the left
+    /// holds every faction: proposals received first, then partners, neighbours and the rest.
     /// </summary>
     public sealed class DiplomacyPanelView : MonoBehaviour
     {
@@ -62,9 +62,7 @@ namespace TokyoDominion.UI
 
         public static DiplomacyPanelView Create(Transform parent, Vector2 position, Vector2 size)
         {
-            Image background = ScreenUIFactory.CreatePanel(parent, "DiplomacyPanel", position, size);
-            // Taps must not reach what the panel covers.
-            background.raycastTarget = true;
+            Image background = ScreenUIFactory.CreateScreenPanel(parent, "DiplomacyPanel", position, size);
             DiplomacyPanelView view = background.gameObject.AddComponent<DiplomacyPanelView>();
             view.size = size;
             view.Build();
@@ -149,11 +147,7 @@ namespace TokyoDominion.UI
             float top = size.y * 0.5f;
             float innerWidth = size.x - 40.0f;
 
-            ScreenUIFactory.CreateImage(transform, "DiplomacyTitleAccent",
-                new Vector2(-innerWidth * 0.5f + 4.0f, top - 32.0f), new Vector2(8.0f, 38.0f), UITheme.Primary);
-            titleText = ScreenUIFactory.CreateText(transform, "DiplomacyTitle", string.Empty,
-                new Vector2(10.0f, top - 32.0f), new Vector2(innerWidth - 20.0f, 44.0f), 32, TextAnchor.MiddleLeft,
-                true);
+            titleText = ScreenUIFactory.CreateScreenTitle(transform, "DiplomacyTitle", size);
             summaryText = ScreenUIFactory.CreateText(transform, "DiplomacySummary", string.Empty,
                 new Vector2(0.0f, top - 94.0f), new Vector2(innerWidth, 76.0f), 21, TextAnchor.MiddleLeft);
 
@@ -176,8 +170,7 @@ namespace TokyoDominion.UI
             intrigueCard.RouletteRequested += request => RouletteRequested?.Invoke(request);
             intrigueCard.Finished += FinishIntrigue;
 
-            resultText = ScreenUIFactory.CreateText(transform, "DiplomacyResult", string.Empty,
-                new Vector2(0.0f, -top + 22.0f), new Vector2(innerWidth, 32.0f), 20, TextAnchor.MiddleLeft, true);
+            resultText = ScreenUIFactory.CreateScreenResult(transform, "DiplomacyResult", size);
         }
 
         private void BuildCard(Transform card, Vector2 cardSize)
@@ -248,16 +241,16 @@ namespace TokyoDominion.UI
                     EconomyFormat.Colored($"{DiplomacySystem.GetPactLabel(offer.Pact)}の提案が届いています",
                         UITheme.Notice) + "\nこのターンのうちに返事をしてください";
                 nonAggressionText.text = string.Empty;
-                SetButton(leftButton, blocker, "受け入れる", AcceptColor);
-                SetButton(rightButton, null, "断る", UITheme.MutedButton);
+                ScreenUIFactory.SetAction(leftButton, blocker, "受け入れる", AcceptColor);
+                ScreenUIFactory.SetAction(rightButton, null, "断る", UITheme.MutedButton);
             }
             else
             {
                 allianceText.text = DescribeEstimate(partner, PactKind.Alliance, pact);
                 nonAggressionText.text = DescribeEstimate(partner, PactKind.NonAggression, pact);
-                SetButton(leftButton, diplomacy.GetProposalBlocker(partner.Id, PactKind.Alliance),
+                ScreenUIFactory.SetAction(leftButton, diplomacy.GetProposalBlocker(partner.Id, PactKind.Alliance),
                     "同盟を提案", AllianceColor);
-                SetButton(rightButton, diplomacy.GetProposalBlocker(partner.Id, PactKind.NonAggression),
+                ScreenUIFactory.SetAction(rightButton, diplomacy.GetProposalBlocker(partner.Id, PactKind.NonAggression),
                     pact == PactKind.NonAggression ? "条約の延長を提案" : "不可侵条約を提案", NonAggressionColor);
             }
 
@@ -266,14 +259,14 @@ namespace TokyoDominion.UI
             if (pact != PactKind.None)
             {
                 string label = DiplomacySystem.GetPactLabel(pact);
-                SetButton(breakButton, null,
+                ScreenUIFactory.SetAction(breakButton, null,
                     confirmingBreak ? $"本当に破棄（信用−{DiplomacySystem.GetBreakTrustLoss(pact):0}）" : $"{label}を破棄",
                     confirmingBreak ? BreakColor : UITheme.MutedButton);
             }
             else
             {
                 string blocker = military.Intrigue.GetTargetBlocker(playerId, partner.Id);
-                SetButton(intrigueButton, blocker == null ? null : $"調略：{blocker}",
+                ScreenUIFactory.SetAction(intrigueButton, blocker == null ? null : $"調略：{blocker}",
                     "調略を仕掛ける　<size=19>同盟を壊す・寝返り・かく乱</size>", UITheme.Local);
             }
         }
@@ -385,12 +378,7 @@ namespace TokyoDominion.UI
 
         private void RebuildRows(List<Faction> factions)
         {
-            foreach (GameObject row in rows)
-            {
-                Destroy(row);
-            }
-
-            rows.Clear();
+            ScreenUIFactory.DestroyAll(rows);
             foreach (Faction faction in factions)
             {
                 rows.Add(BuildRow(faction));
@@ -403,13 +391,8 @@ namespace TokyoDominion.UI
             float width = rowSize.x;
             Image background = ScreenUIFactory.CreateCard(rowArea, faction.Id + "Row", Vector2.zero,
                 rowSize, faction.Id == selectedId ? SelectedRowColor : CardColor);
-            background.raycastTarget = true;
             GameObject row = background.gameObject;
-            Button button = row.AddComponent<Button>();
-            button.targetGraphic = background;
-            ScreenUIFactory.SetTints(button);
-            string factionId = faction.Id;
-            button.onClick.AddListener(() => Select(factionId));
+            ScreenUIFactory.MakeButton(background, () => Select(faction.Id));
 
             ScreenUIFactory.CreateImage(row.transform, "FactionSwatch", new Vector2(-width * 0.5f + 14.0f, 0.0f),
                 new Vector2(10.0f, RowHeight - 16.0f), TokyoMapView.GetFactionColor(military, faction));
@@ -426,17 +409,8 @@ namespace TokyoDominion.UI
 
         private void AddRowText(Transform row, string name, string value, float y, int fontSize)
         {
-            float width = rowSize.x - 40.0f;
-            Text text = ScreenUIFactory.CreateText(row, name, value, new Vector2(12.0f, y), new Vector2(width, 34.0f),
-                fontSize, TextAnchor.MiddleLeft);
-            text.raycastTarget = false;
-        }
-
-        private static void SetButton(Button button, string blocker, string label, Color color)
-        {
-            button.interactable = blocker == null;
-            ((Image)button.targetGraphic).color = blocker == null ? color : UITheme.MutedButton;
-            button.GetComponentInChildren<Text>(true).text = blocker ?? label;
+            ScreenUIFactory.CreateText(row, name, value, new Vector2(12.0f, y),
+                new Vector2(rowSize.x - 40.0f, 34.0f), fontSize, TextAnchor.MiddleLeft);
         }
 
         private void Select(string factionId)

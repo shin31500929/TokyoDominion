@@ -30,7 +30,6 @@ namespace TokyoDominion.UI
             stamp.plate.raycastTarget = false;
             stamp.label = ScreenUIFactory.CreateText(stampObject.transform, "InvasionStampText", string.Empty,
                 Vector2.zero, new Vector2(1000.0f, Height), FontSize, TextAnchor.MiddleCenter, true);
-            stamp.label.raycastTarget = false;
             return stamp;
         }
 
