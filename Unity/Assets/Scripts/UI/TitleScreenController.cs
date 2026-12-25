@@ -141,7 +141,7 @@ namespace TokyoDominion.UI
             string kind = save.Slot == SaveSlot.Auto ? "オートセーブ" : "セーブ";
             string savedAt = save.SavedAtLocal == System.DateTime.MinValue
                 ? string.Empty
-                : $"\n{kind} {save.SavedAtLocal:yyyy/MM/dd HH:mm}";
+                : $"\n{kind} {save.SavedAtLocal:MM/dd HH:mm}";
             return $"{name}勢力・{EconomyBalance.FormatTurnDate(save.Turn)}{savedAt}";
         }
 
