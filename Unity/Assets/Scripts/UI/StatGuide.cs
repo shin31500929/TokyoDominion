@@ -215,12 +215,14 @@ namespace TokyoDominion.UI
                         $"開始時は予算の{Percent(EconomyBalance.StartingTreasuryRate)}。毎ターン、全領土の税収で増え、兵の維持費で減る",
                         "侵攻すると出撃費がかかる（区から出るときが最も高い）",
                         $"他の勢力に勝つと、その資金の{Percent(MilitaryBalance.PlunderRate)}を奪える",
+                        EventCause,
                     };
                 case StatTopic.Troops:
                     return new List<string>
                     {
                         $"軍事の「部隊編成」で、上限の{Percent(MilitaryBalance.RecruitShare)}まで一度に増やせる。「一括編成」なら全領土をまとめて編成できる",
                         "隣り合う自分の領土から移動できる",
+                        EventCause,
                         "戦いで減る。攻めて敗れると、反撃を受けてさらに減ることがある",
                         $"領土が2つ以上あると、統治コストで毎ターン減る（1つ増えるごとに" +
                         $"{Percent(MilitaryBalance.GoverningRate)}、最大{Percent(MilitaryBalance.MaxGoverningRate)}）",
@@ -242,6 +244,7 @@ namespace TokyoDominion.UI
                     {
                         $"軍事の「軍事訓練」で上がる（+{MilitaryBalance.TrainingGain:0}、高いほど上がりにくい）",
                         "時間がたっても下がらない",
+                        EventCause,
                     };
                 case StatTopic.Diplomacy:
                     return RatingCauses(PolicyStat.Diplomacy, 0.0f);
@@ -252,6 +255,8 @@ namespace TokyoDominion.UI
                 default: throw new ArgumentOutOfRangeException(nameof(topic), topic, null);
             }
         }
+
+        private const string EventCause = "ときどき起こる選択イベントで、選んだ答えによって増えたり減ったりする";
 
         private static string LivingEffect(float weight)
         {
@@ -265,6 +270,7 @@ namespace TokyoDominion.UI
                 DescribePolicies(policy => GetAmount(policy, stat), amount => $"+{amount:0}") +
                 "で上がる。高いほど上がりにくい",
                 $"毎ターン、元の統計値との差の{Percent(EconomyBalance.MonthlyRatingDrift)}ずつ元の値へ戻る",
+                EventCause,
             };
             if (conquestLoss > 0.0f)
             {

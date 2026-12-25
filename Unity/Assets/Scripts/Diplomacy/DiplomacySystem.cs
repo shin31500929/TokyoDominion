@@ -453,7 +453,7 @@ namespace TokyoDominion.Diplomacy
 
         // ----- Making and breaking pacts -----
 
-        private void MakePact(string proposerId, string targetId, PactKind pact)
+        internal void MakePact(string proposerId, string targetId, PactKind pact)
         {
             Relation relation = GetOrAddRelation(proposerId, targetId);
             bool renewed = relation.Pact == pact;
