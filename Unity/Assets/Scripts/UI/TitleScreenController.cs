@@ -79,7 +79,6 @@ namespace TokyoDominion.UI
             }
 
             AddEntry(parent, "設定", null, ref top, false, true, ShowSettings);
-            AddEntry(parent, "終了", null, ref top, false, true, QuitGame);
 
             messageText = ScreenUIFactory.CreateText(parent, "TitleMessage", string.Empty,
                 new Vector2(MenuX, top - 40.0f), new Vector2(MenuWidth, 80.0f), 28, TextAnchor.UpperLeft);
@@ -142,7 +141,7 @@ namespace TokyoDominion.UI
             string kind = save.Slot == SaveSlot.Auto ? "オートセーブ" : "セーブ";
             string savedAt = save.SavedAtLocal == System.DateTime.MinValue
                 ? string.Empty
-                : $"\n{kind} {save.SavedAtLocal:yyyy/MM/dd HH:mm}";
+                : $"\n{kind} {save.SavedAtLocal:MM/dd HH:mm}";
             return $"{name}勢力・{EconomyBalance.FormatTurnDate(save.Turn)}{savedAt}";
         }
 
@@ -179,11 +178,6 @@ namespace TokyoDominion.UI
         private void ShowSettings()
         {
             settingsDialog.Show();
-        }
-
-        private static void QuitGame()
-        {
-            Application.Quit();
         }
     }
 }
