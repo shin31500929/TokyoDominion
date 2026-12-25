@@ -1,3 +1,4 @@
+using TokyoDominion.Diplomacy;
 using TokyoDominion.Economy;
 using TokyoDominion.Roulette;
 using UnityEngine;
@@ -85,6 +86,20 @@ namespace TokyoDominion.UI
         {
             float highest = RouletteBalance.BoostedChance(chance, RouletteBalance.MaxBoost);
             return highest > chance ? Colored($"追加資金で最大{highest * 100.0f:0}%", UITheme.Notice) : string.Empty;
+        }
+
+        /// <summary>A chance (0-1) in green, yellow or red.</summary>
+        public static string ColoredChance(float chance)
+        {
+            Color color = chance >= 0.6f ? GainColor : chance >= 0.3f ? UITheme.Warning : LossColor;
+            return Colored($"{chance * 100.0f:0}%", color);
+        }
+
+        /// <summary>A reason for or against success with its points, e.g. "外交力 +12".</summary>
+        public static string Factor(AcceptanceFactor factor)
+        {
+            string points = (factor.Points > 0.0f ? "+" : "−") + $"{Mathf.Abs(factor.Points):0}";
+            return $"{factor.Label} {Colored(points, factor.Points > 0.0f ? GainColor : LossColor)}";
         }
 
         /// <summary>How an action went that can also have part of its effect.</summary>

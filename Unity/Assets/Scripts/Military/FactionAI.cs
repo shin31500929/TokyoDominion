@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using TokyoDominion.Economy;
+using TokyoDominion.Intrigue;
 using TokyoDominion.Municipality;
 using TokyoDominion.Roulette;
 
@@ -10,7 +11,7 @@ namespace TokyoDominion.Military
     /// A simple computer player for every faction but the player's. Each turn a faction keeps a few
     /// months of troop pay in reserve, spends on a domestic, an economic and a local policy at its capital,
     /// raises troops where it borders enemies, and attacks the neighbour with the most to win where it
-    /// expects a clear advantage.
+    /// expects a clear advantage. Now and then it plots against a neighbour that it cannot beat yet.
     /// </summary>
     internal sealed class FactionAI
     {
@@ -98,9 +99,16 @@ namespace TokyoDominion.Military
 
             Train(faction, frontier, reserve);
 
+            bool mayAttackPlayer = turn >= MilitaryBalance.AiAttackPlayerStartTurn;
+            if (turn >= MilitaryBalance.AiInvasionStartTurn && Plot(faction, frontier, reserve, mayAttackPlayer))
+            {
+                // The player reads of the plot and has a turn to prepare before this faction invades.
+                return;
+            }
+
             if (turn >= MilitaryBalance.AiInvasionStartTurn && random.NextDouble() < MilitaryBalance.AiAggression)
             {
-                Invade(frontier, turn >= MilitaryBalance.AiAttackPlayerStartTurn);
+                Invade(frontier, mayAttackPlayer);
             }
         }
 
@@ -271,6 +279,93 @@ namespace TokyoDominion.Military
         }
 
         /// <summary>
+        /// Plots against one of the neighbours that are not an easy target yet, more often one that is close
+        /// to it. Returns true when that was the player.
+        /// </summary>
+        private bool Plot(Faction faction, List<MunicipalityState> frontier, float reserve, bool mayTargetPlayer)
+        {
+            if (random.NextDouble() >= IntrigueBalance.AiChance)
+            {
+                return false;
+            }
+
+            string targetId = null;
+            float targetRatio = 0.0f;
+            float bestScore = 0.0f;
+            foreach (MunicipalityState source in frontier)
+            {
+                foreach (AdjacencyLink link in military.GetEnemyLinks(source))
+                {
+                    if (!economy.TryGetState(link.GetOther(source.Id), out MunicipalityState target) ||
+                        (!mayTargetPlayer && target.OwnerId == military.PlayerFaction.Id) ||
+                        military.Diplomacy.GetInvasionBlocker(faction.Id, target.OwnerId) != null)
+                    {
+                        continue;
+                    }
+
+                    float ratio = GetAdvantage(source, target, link.IsSea);
+                    if (ratio >= MilitaryBalance.AiAttackMargin)
+                    {
+                        // There is a neighbour to invade without any tricks.
+                        return false;
+                    }
+
+                    float score = ratio * (float)random.NextDouble();
+                    if (score > bestScore && military.Intrigue.GetTargetBlocker(faction.Id, target.OwnerId) == null)
+                    {
+                        targetId = target.OwnerId;
+                        targetRatio = ratio;
+                        bestScore = score;
+                    }
+                }
+            }
+
+            if (targetId == null || !IsWorthTheEffort(faction.Id, targetId))
+            {
+                return false;
+            }
+
+            IntrigueKind kind = ChooseIntrigue(faction.Id, targetId, targetRatio);
+            float cost = military.Intrigue.GetCost(faction.Id, kind);
+            float treasury = military.GetTreasury(faction.Id);
+            if (treasury - cost < reserve || military.Intrigue.GetBlocker(faction.Id, targetId, kind) != null)
+            {
+                return false;
+            }
+
+            military.Intrigue.CarryOut(faction.Id, targetId, kind, ChooseBoost(treasury, cost, reserve));
+            return targetId == military.PlayerFaction.Id;
+        }
+
+        /// <summary>
+        /// Disrupts a target that this would make easy to invade; otherwise takes away an ally that fights for it, or
+        /// else its troops.
+        /// </summary>
+        private IntrigueKind ChooseIntrigue(string factionId, string targetId, float ratio)
+        {
+            military.TryGetFaction(targetId, out Faction target);
+            if (!military.IsDisrupted(target) &&
+                ratio >= MilitaryBalance.AiAttackMargin * (1.0f - IntrigueBalance.DisruptDefenseLoss))
+            {
+                return IntrigueKind.Disrupt;
+            }
+
+            return military.Diplomacy.GetSupportingAllies(targetId, factionId)
+                .Contains(military.Intrigue.FindAllyToEstrange(targetId))
+                ? IntrigueKind.Estrange
+                : IntrigueKind.Defection;
+        }
+
+        /// <summary>
+        /// A faction's own strength against a target's defence. Counting on allies would let the strong
+        /// swallow the weak much faster.
+        /// </summary>
+        private float GetAdvantage(MunicipalityState source, MunicipalityState target, bool bySea)
+        {
+            return military.GetSortieStrength(source, bySea) / military.GetDefenseStrength(target, source.OwnerId);
+        }
+
+        /// <summary>
         /// Sets out for the target with the most to win among those where the advantage is clear, and
         /// turns back if the event or a coalition spoils it.
         /// </summary>
@@ -295,10 +390,7 @@ namespace TokyoDominion.Military
                         continue;
                     }
 
-                    // Its own strength has to be enough: counting on allies would let the strong
-                    // swallow the weak much faster.
-                    float ratio = military.GetSortieStrength(source, link.IsSea) /
-                                  military.GetDefenseStrength(target, source.OwnerId);
+                    float ratio = GetAdvantage(source, target, link.IsSea);
                     float score = Math.Min(ratio, MilitaryBalance.AiSafeAdvantage) * GetPrize(target.OwnerId);
                     if (ratio >= MilitaryBalance.AiAttackMargin && score > bestScore)
                     {
