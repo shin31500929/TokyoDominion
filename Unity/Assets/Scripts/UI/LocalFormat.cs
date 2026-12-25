@@ -24,10 +24,5 @@ namespace TokyoDominion.UI
                 default: return string.Empty;
             }
         }
-
-        public static string Percent(float share)
-        {
-            return $"{share * 100.0f:0}%";
-        }
     }
 }

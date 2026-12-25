@@ -99,21 +99,6 @@ namespace TokyoDominion.Economy
                 new PolicyEffect(PolicyStat.Economy, 1.0f)),
         };
 
-        public static bool TryGet(string id, out PolicyDefinition policy)
-        {
-            foreach (PolicyDefinition candidate in All)
-            {
-                if (candidate.Id == id)
-                {
-                    policy = candidate;
-                    return true;
-                }
-            }
-
-            policy = null;
-            return false;
-        }
-
         public static List<PolicyDefinition> GetByCategory(PolicyCategory category)
         {
             var result = new List<PolicyDefinition>();

@@ -8,7 +8,7 @@ namespace TokyoDominion.Map
     /// Pans and zooms a map content rect inside this viewport: drag to pan, pinch with two
     /// fingers or use the mouse wheel to zoom. Content stays within the viewport.
     /// </summary>
-    public sealed class MapPanZoom : MonoBehaviour, IBeginDragHandler, IDragHandler, IEndDragHandler, IScrollHandler
+    public sealed class MapPanZoom : MonoBehaviour, IDragHandler, IScrollHandler
     {
         private const float WheelZoomStep = 1.15f;
         private const float EdgeMargin = 40.0f;
@@ -23,7 +23,6 @@ namespace TokyoDominion.Map
         public float MinZoom { get; private set; } = 1.0f;
         public float MaxZoom { get; private set; } = 8.0f;
         public float Zoom { get; private set; } = 1.0f;
-        public bool IsDragging { get; private set; }
 
         /// <summary>The point of the content, in content units, at the middle of the view.</summary>
         public Vector2 ViewCenter => content == null ? Vector2.zero : -content.anchoredPosition / Zoom;
@@ -64,11 +63,6 @@ namespace TokyoDominion.Map
             ZoomAround(viewport.rect.center, factor);
         }
 
-        public void OnBeginDrag(PointerEventData eventData)
-        {
-            IsDragging = true;
-        }
-
         public void OnDrag(PointerEventData eventData)
         {
             if (content == null || isPinching || Input.touchCount >= 2)
@@ -78,11 +72,6 @@ namespace TokyoDominion.Map
 
             content.anchoredPosition += eventData.delta / ScaleFactor;
             ClampPosition();
-        }
-
-        public void OnEndDrag(PointerEventData eventData)
-        {
-            IsDragging = false;
         }
 
         public void OnScroll(PointerEventData eventData)

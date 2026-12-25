@@ -124,10 +124,9 @@ namespace TokyoDominion.UI
             foreach (Row row in rows)
             {
                 string blocker = intrigue.GetBlocker(PlayerId, targetId, row.Kind);
-                row.Button.interactable = blocker == null;
-                ((Image)row.Button.targetGraphic).color = blocker == null ? UITheme.Diplomacy : UITheme.MutedButton;
-                row.Button.GetComponentInChildren<Text>(true).text =
-                    blocker?.Replace("（", "\n（") ?? $"実行する\n<size=18>{EconomyFormat.Money(intrigue.GetCost(PlayerId, row.Kind))}</size>";
+                ScreenUIFactory.SetAction(row.Button, blocker?.Replace("（", "\n（"),
+                    $"実行する\n<size=18>{EconomyFormat.Money(intrigue.GetCost(PlayerId, row.Kind))}</size>",
+                    UITheme.Diplomacy);
                 row.Text.text = any ? Describe(row.Kind) : string.Empty;
             }
         }

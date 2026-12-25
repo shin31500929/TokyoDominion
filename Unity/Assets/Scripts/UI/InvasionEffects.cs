@@ -44,14 +44,8 @@ namespace TokyoDominion.UI
             Color clear = WithAlpha(NightColor, 0.0f);
             Color night = WithAlpha(NightColor, 0.62f * amount);
             float far = size.x + size.y;
-            for (int index = 0; index < sides; index++)
-            {
-                Vector2 from = EffectGraphic.GetDirection((float)index / sides);
-                Vector2 to = EffectGraphic.GetDirection((index + 1.0f) / sides);
-                layer.AddQuad(center + from * lit, center + from * dark, center + to * dark, center + to * lit,
-                    clear, night, night, clear);
-                layer.AddQuad(center + from * dark, center + from * far, center + to * far, center + to * dark, night);
-            }
+            layer.AddBand(center, lit, dark, clear, night, sides);
+            layer.AddBand(center, dark, far, night, night, sides);
 
             for (int index = 0; index < 26; index++)
             {

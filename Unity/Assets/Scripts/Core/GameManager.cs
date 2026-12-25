@@ -122,11 +122,7 @@ namespace TokyoDominion.Core
             }
 
             // Keep the new month safe in case the app is closed; a finished game is not autosaved.
-            if (!IsGameOver)
-            {
-                SaveGame(SaveSlot.Auto, out _);
-            }
-
+            AutoSave();
             return true;
         }
 
@@ -206,42 +202,48 @@ namespace TokyoDominion.Core
             mapShapes = new MunicipalityMapShapes();
             turnManager = CreateTurnManager(1);
 
-            TextAsset jsonAsset = Resources.Load<TextAsset>(MunicipalityResourcePath);
-            if (jsonAsset == null)
+            if (!TryLoadText(MunicipalityResourcePath, out string json))
             {
-                Debug.LogError($"Could not load Resources/{MunicipalityResourcePath}.json.");
                 return;
             }
 
-            if (!municipalityManager.LoadFromJson(jsonAsset.text, out string error))
+            if (!municipalityManager.LoadFromJson(json, out string error))
             {
                 Debug.LogError($"Failed to load municipality data: {error}");
                 return;
             }
 
-            TextAsset adjacencyAsset = Resources.Load<TextAsset>(AdjacencyResourcePath);
-            if (adjacencyAsset == null)
+            if (!TryLoadText(AdjacencyResourcePath, out json))
             {
-                Debug.LogError($"Could not load Resources/{AdjacencyResourcePath}.json.");
                 return;
             }
 
-            if (!adjacency.LoadFromJson(adjacencyAsset.text, municipalityManager, out error))
+            if (!adjacency.LoadFromJson(json, municipalityManager, out error))
             {
                 Debug.LogError($"Failed to load adjacency data: {error}");
             }
 
-            TextAsset mapShapesAsset = Resources.Load<TextAsset>(MapShapesResourcePath);
-            if (mapShapesAsset == null)
+            if (!TryLoadText(MapShapesResourcePath, out json))
             {
-                Debug.LogError($"Could not load Resources/{MapShapesResourcePath}.json.");
                 return;
             }
 
-            if (!mapShapes.LoadFromJson(mapShapesAsset.text, municipalityManager, out error))
+            if (!mapShapes.LoadFromJson(json, municipalityManager, out error))
             {
                 Debug.LogError($"Failed to load map shapes: {error}");
             }
+        }
+
+        private static bool TryLoadText(string resourcePath, out string text)
+        {
+            TextAsset asset = Resources.Load<TextAsset>(resourcePath);
+            text = asset == null ? null : asset.text;
+            if (asset == null)
+            {
+                Debug.LogError($"Could not load Resources/{resourcePath}.json.");
+            }
+
+            return asset != null;
         }
 
         private TurnManager CreateTurnManager(int startTurn)

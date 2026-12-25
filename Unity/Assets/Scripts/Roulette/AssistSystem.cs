@@ -168,13 +168,7 @@ namespace TokyoDominion.Roulette
             switch (assist.Kind)
             {
                 case AssistKind.Money:
-                    float budget = 0.0f;
-                    foreach (MunicipalityState territory in military.GetTerritories(faction.Id))
-                    {
-                        budget += territory.Revenue;
-                    }
-
-                    float money = Math.Max(0.1f, (float)Math.Round(budget * assist.Amount, 1));
+                    float money = EconomyBalance.Price(military.GetBudget(faction.Id) * assist.Amount);
                     capital.Treasury = (float)Math.Round(capital.Treasury + money, 1);
                     return $"資金 +{money:N1}億円";
 

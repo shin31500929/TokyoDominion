@@ -13,8 +13,6 @@
 
 Unity Hubで`Unity/`フォルダをプロジェクトとして開き、Unity 6で読み込みます。Build Settingsのシーン順は`TitleScene` → `MunicipalitySelectScene` → `GameScene`です。Unity EditorでTitleSceneを開いてPlayを押すとタイトル画面を確認できます。Android / iOSのビルドには各プラットフォームのUnity Build Supportが必要です。
 
-既存のGodotプロトタイプもリポジトリルートに保持しています。Godot 4で開く場合はルートの`project.godot`を使用してください。CLIでは`godot --path .`で起動し、既存テストは`godot --headless --path . --script res://tests/test_municipality_manager.gd`で実行できます。ルートの`data/municipalities.json`には既存プロトタイプ用の自治体ID・名称が収録されています。Unity側とは別のプロジェクトです。
-
 ## プロジェクト構成
 
 ```text
@@ -39,8 +37,6 @@ Unity/
   Tools/                    自治体データの元CSVと生成スクリプト（Unityにはインポートされません）
   Packages/                 Unityパッケージ定義
   ProjectSettings/          Unity・画面・シリアライズ設定
-
-data/, scenes/, scripts/, tests/, project.godot   既存Godotプロトタイプ
 ```
 
 UnityのVersion Control ModeはVisible Meta Files、Asset SerializationはForce Textです。Unityの生成物（Library、Temp、Buildなど）はGit管理しません。`.meta`ファイルはアセット参照を保つためGit管理します。

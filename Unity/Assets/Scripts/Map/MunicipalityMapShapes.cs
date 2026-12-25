@@ -59,7 +59,6 @@ namespace TokyoDominion.Map
         [SerializeField] private float labelX;
         [SerializeField] private float labelY;
         [SerializeField] private MapBounds bounds;
-        [SerializeField] private float areaKm2;
         [SerializeField] private float[] vertices;
         [SerializeField] private int[] triangles;
         [SerializeField] private List<MapOutline> outlines;
@@ -71,9 +70,6 @@ namespace TokyoDominion.Map
         public bool IsIslands => area == AreaIslands;
         public Vector2 LabelPoint => new Vector2(labelX, labelY);
         public MapBounds Bounds => bounds;
-
-        /// <summary>Drawn land area in km² (small rocks and distant islands left out).</summary>
-        public float AreaKm2 => areaKm2;
 
         public int VertexCount => vertices == null ? 0 : vertices.Length / 2;
         public int[] Triangles => triangles;
@@ -185,12 +181,10 @@ namespace TokyoDominion.Map
     [Serializable]
     internal sealed class MapShapeCatalog
     {
-        [SerializeField] private string source;
         [SerializeField] private string unit;
         [SerializeField] private MapBounds mainlandBounds;
         [SerializeField] private List<MunicipalityShape> shapes;
 
-        public string Source => source;
         public string Unit => unit;
         public MapBounds MainlandBounds => mainlandBounds;
         public List<MunicipalityShape> Shapes => shapes;
@@ -209,7 +203,6 @@ namespace TokyoDominion.Map
 
         public IReadOnlyList<MunicipalityShape> AllShapes => shapes.AsReadOnly();
         public int Count => shapes.Count;
-        public string Source { get; private set; }
         public MapBounds MainlandBounds { get; private set; }
 
         /// <summary>
@@ -220,7 +213,6 @@ namespace TokyoDominion.Map
         {
             shapes.Clear();
             shapesById.Clear();
-            Source = null;
             MainlandBounds = null;
 
             if (municipalities == null || municipalities.Count == 0)
@@ -229,20 +221,8 @@ namespace TokyoDominion.Map
                 return false;
             }
 
-            if (string.IsNullOrWhiteSpace(json))
+            if (!JsonData.TryParse(json, "Map shape", out MapShapeCatalog catalog, out error))
             {
-                error = "Map shape JSON is empty.";
-                return false;
-            }
-
-            MapShapeCatalog catalog;
-            try
-            {
-                catalog = JsonUtility.FromJson<MapShapeCatalog>(json);
-            }
-            catch (ArgumentException exception)
-            {
-                error = $"Map shape JSON could not be parsed: {exception.Message}";
                 return false;
             }
 
@@ -322,7 +302,6 @@ namespace TokyoDominion.Map
                 shapesById.Add(shape.Id, shape);
             }
 
-            Source = catalog.Source;
             MainlandBounds = catalog.MainlandBounds;
             error = null;
             return true;

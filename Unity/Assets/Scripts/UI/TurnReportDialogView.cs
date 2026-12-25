@@ -22,7 +22,6 @@ namespace TokyoDominion.UI
         private const int MaxNews = 5;
         private const int MaxNearbyEvents = 3;
 
-        private Text titleText;
         private Text accountsText;
         private Text newsText;
         private RectTransform newsItems;
@@ -45,7 +44,6 @@ namespace TokyoDominion.UI
 
         public void Show(TurnReport report, int offerCount, string playerName)
         {
-            titleText.text = $"{EconomyBalance.FormatTurnDate(report.NewTurn)}の報告";
             accountsText.text = DescribeAccounts(report, offerCount);
             newsText.text = DescribeNews(report, playerName);
             gameObject.SetActive(true);
@@ -60,7 +58,7 @@ namespace TokyoDominion.UI
 
         private static string DescribeAccounts(TurnReport report, int offerCount)
         {
-            var builder = new StringBuilder("<b>収支</b>");
+            var builder = new StringBuilder($"<b>{EconomyBalance.FormatTurnDate(report.NewTurn)}の収支</b>");
             AppendAccount(builder, "税収", EconomyFormat.SignedMoney(report.Income), true);
             if (report.Upkeep > 0.0f)
             {
@@ -142,33 +140,16 @@ namespace TokyoDominion.UI
 
         private void Build()
         {
-            // The shade is beside the dialog, not around it: a tap inside the dialog must not close it.
-            Image shade = ScreenUIFactory.CreateImage(transform, "Shade", Vector2.zero, Vector2.zero, UITheme.Shade,
-                true);
-            ScreenUIFactory.Stretch(shade.rectTransform);
-            Button shadeButton = shade.gameObject.AddComponent<Button>();
-            shadeButton.transition = Selectable.Transition.None;
-            shadeButton.onClick.AddListener(Hide);
-
-            Image dialog = ScreenUIFactory.CreatePanel(transform, "TurnReportDialog", Vector2.zero,
-                new Vector2(DialogWidth, DialogHeight));
-            dialog.raycastTarget = true;
+            float top = DialogHeight * 0.5f;
+            Transform dialog = ScreenUIFactory.CreateClosableDialog(transform, "TurnReportDialog", "ターンの報告",
+                new Vector2(DialogWidth, DialogHeight), Padding, top - HeaderHeight * 0.5f, Hide);
             float left = -DialogWidth * 0.5f + Padding;
             float right = DialogWidth * 0.5f - Padding;
-            float top = DialogHeight * 0.5f;
-            float titleY = top - HeaderHeight * 0.5f;
-
-            ScreenUIFactory.CreateImage(dialog.transform, "TitleAccent", new Vector2(left + 4.0f, titleY),
-                new Vector2(8.0f, 44.0f), UITheme.Primary);
-            titleText = ScreenUIFactory.CreateText(dialog.transform, "Title", string.Empty,
-                new Vector2(left + 320.0f, titleY), new Vector2(600.0f, 56.0f), 34, TextAnchor.MiddleLeft, true);
-            ScreenUIFactory.CreateButton(dialog.transform, "閉じる", new Vector2(right - 90.0f, titleY),
-                new Vector2(180.0f, 76.0f), Hide, 26);
 
             float cardHeight = DialogHeight - HeaderHeight - Padding;
             float cardY = -top + Padding + cardHeight * 0.5f;
             float textHeight = cardHeight - CardPadding * 2.0f;
-            Image accounts = ScreenUIFactory.CreateCard(dialog.transform, "AccountsCard",
+            Image accounts = ScreenUIFactory.CreateCard(dialog, "AccountsCard",
                 new Vector2(left + AccountsWidth * 0.5f, cardY), new Vector2(AccountsWidth, cardHeight), UITheme.Card);
             accountsText = ScreenUIFactory.CreateText(accounts.transform, "Accounts", string.Empty, Vector2.zero,
                 new Vector2(AccountsWidth - CardPadding * 2.0f, textHeight), 24, TextAnchor.UpperLeft);
@@ -176,7 +157,7 @@ namespace TokyoDominion.UI
 
             float newsWidth = right - left - AccountsWidth - ColumnGap;
             float newsTextWidth = newsWidth - CardPadding * 2.0f;
-            Image news = ScreenUIFactory.CreateCard(dialog.transform, "NewsCard",
+            Image news = ScreenUIFactory.CreateCard(dialog, "NewsCard",
                 new Vector2(right - newsWidth * 0.5f, cardY), new Vector2(newsWidth, cardHeight), UITheme.Card);
             newsItems = ScreenUIFactory.CreateScrollArea(news.transform, "NewsScroll", Vector2.zero,
                 new Vector2(newsTextWidth, textHeight));

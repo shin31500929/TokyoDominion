@@ -63,7 +63,6 @@ namespace TokyoDominion.UI
             Text tagline = ScreenUIFactory.CreateText(parent, "Tagline", "東京62自治体　領土拡大戦略シミュレーション",
                 new Vector2(MenuX + 14.0f, 262.0f), new Vector2(MenuWidth, 40.0f), 27, TextAnchor.MiddleLeft);
             tagline.color = new Color(1.0f, 1.0f, 1.0f, 0.72f);
-            tagline.raycastTarget = false;
             AddMenuItem(tagline.gameObject);
 
             SaveSummary save = SaveManager.ReadLatestSummary();
@@ -85,7 +84,6 @@ namespace TokyoDominion.UI
             messageText = ScreenUIFactory.CreateText(parent, "TitleMessage", string.Empty,
                 new Vector2(MenuX, top - 40.0f), new Vector2(MenuWidth, 80.0f), 28, TextAnchor.UpperLeft);
             messageText.color = EconomyFormat.LossColor;
-            messageText.raycastTarget = false;
         }
 
         /// <summary>Adds a menu entry below <paramref name="top"/> and moves it down past the entry.</summary>

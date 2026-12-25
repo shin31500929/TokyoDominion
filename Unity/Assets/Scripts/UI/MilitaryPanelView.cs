@@ -22,7 +22,6 @@ namespace TokyoDominion.UI
         private const string AllyMark = "<size=17>＋同盟</size>";
         private static readonly Color CardColor = UITheme.Card;
         private static readonly Color TargetRowColor = UITheme.SelectedCard;
-        private static readonly Color SubtleTextColor = UITheme.SubtleText;
         private static readonly Color MilitaryColor = UITheme.Military;
         private static readonly Color InvadeColor = UITheme.Danger;
         private static readonly Color MoveColor = UITheme.Neutral;
@@ -39,7 +38,6 @@ namespace TokyoDominion.UI
 
         private MilitarySystem military;
         private EconomySystem economy;
-        private MunicipalityManager municipalities;
         private Vector2 size;
         private Vector2 rowSize;
         private Text titleText;
@@ -75,9 +73,7 @@ namespace TokyoDominion.UI
 
         public static MilitaryPanelView Create(Transform parent, Vector2 position, Vector2 size)
         {
-            Image background = ScreenUIFactory.CreatePanel(parent, "MilitaryPanel", position, size);
-            // Taps must not reach what the panel covers.
-            background.raycastTarget = true;
+            Image background = ScreenUIFactory.CreateScreenPanel(parent, "MilitaryPanel", position, size);
             MilitaryPanelView view = background.gameObject.AddComponent<MilitaryPanelView>();
             view.size = size;
             view.Build();
@@ -88,12 +84,10 @@ namespace TokyoDominion.UI
         /// Shows the panel for <paramref name="selectedId"/>: the player's own territory becomes the
         /// base; an enemy municipality becomes the target, attacked from the best neighbouring territory.
         /// </summary>
-        public void Show(MilitarySystem militarySystem, EconomySystem economySystem,
-            MunicipalityManager municipalityManager, string selectedId)
+        public void Show(MilitarySystem militarySystem, EconomySystem economySystem, string selectedId)
         {
             military = militarySystem;
             economy = economySystem;
-            municipalities = municipalityManager;
             targetId = null;
             resultText.text = string.Empty;
 
@@ -173,11 +167,7 @@ namespace TokyoDominion.UI
             float top = size.y * 0.5f;
             float innerWidth = size.x - 40.0f;
 
-            ScreenUIFactory.CreateImage(transform, "MilitaryTitleAccent",
-                new Vector2(-innerWidth * 0.5f + 4.0f, top - 32.0f), new Vector2(8.0f, 38.0f), UITheme.Primary);
-            titleText = ScreenUIFactory.CreateText(transform, "MilitaryTitle", string.Empty,
-                new Vector2(10.0f, top - 32.0f), new Vector2(innerWidth - 20.0f, 44.0f), 32, TextAnchor.MiddleLeft,
-                true);
+            titleText = ScreenUIFactory.CreateScreenTitle(transform, "MilitaryTitle", size);
             summaryText = ScreenUIFactory.CreateText(transform, "MilitarySummary", string.Empty,
                 new Vector2(0.0f, top - 82.0f), new Vector2(innerWidth, 56.0f), 21, TextAnchor.MiddleLeft);
 
@@ -219,8 +209,7 @@ namespace TokyoDominion.UI
                 new Vector2(listX, (listTop + areaBottom) * 0.5f), new Vector2(listWidth, listTop - areaBottom),
                 rowSize, new Vector2(0.0f, 8.0f), 1);
 
-            resultText = ScreenUIFactory.CreateText(transform, "MilitaryResult", string.Empty,
-                new Vector2(0.0f, -top + 22.0f), new Vector2(innerWidth, 32.0f), 20, TextAnchor.MiddleLeft, true);
+            resultText = ScreenUIFactory.CreateScreenResult(transform, "MilitaryResult", size);
         }
 
         private void BuildActionCard(string title, Vector2 position, Vector2 cardSize,
@@ -256,7 +245,7 @@ namespace TokyoDominion.UI
             string playerId = military.PlayerFaction.Id;
             bulkRecruitButton.gameObject.SetActive(military.CountTerritories(playerId) > 1);
             string bulkBlocker = military.GetBulkRecruitBlocker(playerId);
-            SetActionButton(bulkRecruitButton, bulkBlocker,
+            ScreenUIFactory.SetAction(bulkRecruitButton, bulkBlocker,
                 $"一括編成\n<size=19>{military.GetBulkRecruitTargets(playerId).Count}か所</size>", MilitaryColor);
 
             int amount = MilitaryBalance.RecruitAmount(territory);
@@ -266,7 +255,7 @@ namespace TokyoDominion.UI
                 $"成功率 {RouletteBalance.RecruitChance * 100.0f:0}%\n" +
                 $"<size=18>{EconomyFormat.BoostHint(RouletteBalance.RecruitChance)}</size>\n" +
                 $"<size=18>上限は15〜64歳人口から</size>";
-            SetActionButton(recruitButton, military.GetRecruitBlocker(territory), "編成する", MilitaryColor);
+            ScreenUIFactory.SetAction(recruitButton, military.GetRecruitBlocker(territory), "編成する", MilitaryColor);
 
             float current = territory.Military;
             float gain = Mathf.Min(EconomyBalance.PolicyGain(MilitaryBalance.TrainingGain, current),
@@ -277,24 +266,12 @@ namespace TokyoDominion.UI
                 $"費用 {EconomyFormat.Money(military.GetTrainingCost(territory))}　" +
                 $"成功率 {RouletteBalance.TrainingChance * 100.0f:0}%\n" +
                 $"<size=18>{EconomyFormat.BoostHint(RouletteBalance.TrainingChance)}</size>";
-            SetActionButton(trainingButton, military.GetTrainingBlocker(territory), "訓練する", MilitaryColor);
-        }
-
-        private static void SetActionButton(Button button, string blocker, string label, Color color)
-        {
-            button.interactable = blocker == null;
-            ((Image)button.targetGraphic).color = blocker == null ? color : UITheme.MutedButton;
-            button.GetComponentInChildren<Text>().text = blocker ?? label;
+            ScreenUIFactory.SetAction(trainingButton, military.GetTrainingBlocker(territory), "訓練する", MilitaryColor);
         }
 
         private void RebuildRows(MunicipalityState territory)
         {
-            foreach (GameObject row in rows)
-            {
-                Destroy(row);
-            }
-
-            rows.Clear();
+            ScreenUIFactory.DestroyAll(rows);
             if (military.Adjacency == null)
             {
                 return;
@@ -365,15 +342,13 @@ namespace TokyoDominion.UI
             else
             {
                 float chance = military.EstimateWinChance(territory, neighbor);
-                Color chanceColor = chance >= 0.6f ? EconomyFormat.GainColor
-                    : chance >= 0.3f ? UITheme.Warning : EconomyFormat.LossColor;
                 string support = military.Diplomacy.GetAllySupport(neighbor.OwnerId, territory.OwnerId) > 0.0f ? AllyMark : string.Empty;
                 string help = military.Diplomacy.GetAllySupport(territory.OwnerId, neighbor.OwnerId) > 0.0f ? AllyMark : string.Empty;
                 string surprise = military.IsSurpriseAttack(territory.OwnerId, neighbor.OwnerId)
                     ? EconomyFormat.Colored("奇襲 ", UITheme.Notice)
                     : string.Empty;
                 info = $"守備 {military.GetDefendingTroops(neighbor, territory.OwnerId):N0}人{support}　{surprise}" +
-                       $"勝率 {EconomyFormat.Colored($"<b>{chance * 100.0f:0}%</b>", chanceColor)}\n" +
+                       $"勝率 {EconomyFormat.Colored($"<b>{EconomyFormat.Percent(chance)}</b>", EconomyFormat.GetChanceColor(chance))}\n" +
                        $"出撃 {military.GetAttackingTroops(territory):N0}人{help}";
                 blocker = military.GetInvasionBlocker(territory, neighbor);
                 buttonLabel = "侵攻";
@@ -385,7 +360,7 @@ namespace TokyoDominion.UI
                 new Vector2(textWidth, 52.0f), 20, TextAnchor.MiddleLeft);
             Button button = ScreenUIFactory.CreateButton(row.transform, buttonLabel,
                 new Vector2((width - buttonWidth) * 0.5f - 8.0f, 0.0f), new Vector2(buttonWidth, ButtonHeight), action, 25);
-            SetActionButton(button, blocker, buttonLabel, buttonColor);
+            ScreenUIFactory.SetAction(button, blocker, buttonLabel, buttonColor);
             return row;
         }
 
@@ -607,7 +582,7 @@ namespace TokyoDominion.UI
             {
                 Title = $"{territory.Name}　→　{target.Name}へ侵攻",
                 Description = "出陣するとイベントが起こり、敵に連合軍が加わることも。戦う前に資金の追加や撤退を選べます",
-                Outlook = $"今の勝率 <b>{Percent(before)}</b>\n{surprise}{DescribeAllies(territory, target)}連合軍が敵に加わる見込み <b>{Percent(coalition)}</b>\n" +
+                Outlook = $"今の勝率 <b>{EconomyFormat.Percent(before)}</b>\n{surprise}{DescribeAllies(territory, target)}連合軍が敵に加わる見込み <b>{EconomyFormat.Percent(coalition)}</b>\n" +
                           EconomyFormat.Colored(prize > 1
                               ? $"勝つと{defender.DisplayName}の{prize}領土をまるごと吸収"
                               : $"勝つと{target.Name}を獲得", UITheme.Notice),
@@ -657,7 +632,7 @@ namespace TokyoDominion.UI
                                         $"+{military.GetCoalitionSupport(partner.Id):N0}", EconomyFormat.LossColor)
                 : "連合軍の参戦はなし";
             return $"{plan.Event.Description}\n{effect}\n{coalition}\n" +
-                   $"勝率 {Percent(chanceBefore)} → <b>{Percent(military.EstimateWinChance(plan))}</b>";
+                   $"勝率 {EconomyFormat.Percent(chanceBefore)} → <b>{EconomyFormat.Percent(military.EstimateWinChance(plan))}</b>";
         }
 
         private void DecideInvasion(InvasionPlan plan, MunicipalityState territory, MunicipalityState target)
@@ -746,7 +721,7 @@ namespace TokyoDominion.UI
 
         private string DescribeCounter(BattleResult result)
         {
-            string chance = $"敵の反撃（確率{Percent(result.CounterRoll.Value.Chance)}）";
+            string chance = $"敵の反撃（確率{EconomyFormat.Percent(result.CounterRoll.Value.Chance)}）";
             if (!result.CounterRoll.Value.Success)
             {
                 return $"{chance}は食い止めた";
@@ -756,11 +731,6 @@ namespace TokyoDominion.UI
                 ? $"・{source.Name}を失った"
                 : string.Empty;
             return EconomyFormat.Colored($"{chance}を受けた\n兵 −{result.CounterLosses:N0}人{lost}", EconomyFormat.LossColor);
-        }
-
-        private static string Percent(float share)
-        {
-            return $"{share * 100.0f:0}%";
         }
 
         /// <summary>Returns null, for a roulette that could not be spun.</summary>

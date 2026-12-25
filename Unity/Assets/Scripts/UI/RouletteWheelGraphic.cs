@@ -43,13 +43,6 @@ namespace TokyoDominion.UI
             SetVerticesDirty();
         }
 
-        /// <summary>The direction of a position on the wheel, from the centre.</summary>
-        public static Vector2 GetDirection(float position)
-        {
-            float angle = position * Mathf.PI * 2.0f;
-            return new Vector2(Mathf.Sin(angle), Mathf.Cos(angle));
-        }
-
         protected override void OnPopulateMesh(VertexHelper vertices)
         {
             vertices.Clear();
@@ -77,15 +70,15 @@ namespace TokyoDominion.UI
             int steps = Mathf.Max(1, Mathf.CeilToInt((end - start) / ArcStep));
             for (int step = 0; step < steps; step++)
             {
-                Vector2 from = GetDirection(Mathf.Lerp(start, end, (float)step / steps));
-                Vector2 to = GetDirection(Mathf.Lerp(start, end, (float)(step + 1) / steps));
+                Vector2 from = EffectGraphic.GetDirection(Mathf.Lerp(start, end, (float)step / steps));
+                Vector2 to = EffectGraphic.GetDirection(Mathf.Lerp(start, end, (float)(step + 1) / steps));
                 AddQuad(vertices, from * inner, from * outer, to * outer, to * inner, ringColor);
             }
         }
 
         private void AddLine(VertexHelper vertices, float position, float inner, float outer)
         {
-            Vector2 direction = GetDirection(position);
+            Vector2 direction = EffectGraphic.GetDirection(position);
             Vector2 side = new Vector2(direction.y, -direction.x) * (LineWidth * 0.5f);
             AddQuad(vertices, direction * inner - side, direction * outer - side, direction * outer + side,
                 direction * inner + side, LineColor);

@@ -49,14 +49,12 @@ namespace TokyoDominion.UI
             Text labelText = ScreenUIFactory.CreateText(button.content, "Label", label,
                 new Vector2(0.0f, noteHeight * 0.5f + (hasNote ? 3.0f : 0.0f)), new Vector2(textWidth, 60.0f), primary ? 46 : 40,
                 TextAnchor.MiddleLeft, true);
-            labelText.raycastTarget = false;
             labelText.color = isEnabled ? Color.white : DisabledTextColor;
 
             if (hasNote)
             {
                 Text noteText = ScreenUIFactory.CreateText(button.content, "Note", note,
                     new Vector2(0.0f, -30.0f), new Vector2(textWidth, noteHeight), 27, TextAnchor.MiddleLeft);
-                noteText.raycastTarget = false;
                 noteText.color = isEnabled ? NoteColor : DisabledTextColor;
             }
 

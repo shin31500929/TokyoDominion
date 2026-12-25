@@ -29,7 +29,7 @@ namespace TokyoDominion.UI
         public static StatGuideDialogView Create(Transform parent, IReadOnlyList<StatTopic> topics)
         {
             GameObject root = ScreenUIFactory.CreateRectObject("StatGuideOverlay", parent, Vector2.zero,
-                new Vector2(3840.0f, 2160.0f));
+                ScreenUIFactory.OverlaySize);
             StatGuideDialogView view = root.AddComponent<StatGuideDialogView>();
             view.Build(topics);
             root.SetActive(false);
@@ -74,27 +74,10 @@ namespace TokyoDominion.UI
 
         private void Build(IReadOnlyList<StatTopic> topics)
         {
-            // The shade is beside the dialog, not around it: a tap inside the dialog must not close it.
-            Image shade = ScreenUIFactory.CreateImage(transform, "Shade", Vector2.zero, Vector2.zero, UITheme.Shade,
-                true);
-            ScreenUIFactory.Stretch(shade.rectTransform);
-            Button shadeButton = shade.gameObject.AddComponent<Button>();
-            shadeButton.transition = Selectable.Transition.None;
-            shadeButton.onClick.AddListener(Hide);
-
-            Image dialog = ScreenUIFactory.CreatePanel(transform, "StatGuideDialog", Vector2.zero,
-                new Vector2(DialogWidth, DialogHeight));
-            dialog.raycastTarget = true;
-            Transform dialogTransform = dialog.transform;
+            Transform dialogTransform = ScreenUIFactory.CreateClosableDialog(transform, "StatGuideDialog", "項目の説明",
+                new Vector2(DialogWidth, DialogHeight), Padding, 312.0f, Hide);
             float left = -DialogWidth * 0.5f + Padding;
             float right = DialogWidth * 0.5f - Padding;
-
-            ScreenUIFactory.CreateImage(dialogTransform, "TitleAccent", new Vector2(left + 4.0f, 312.0f),
-                new Vector2(8.0f, 44.0f), UITheme.Primary);
-            ScreenUIFactory.CreateText(dialogTransform, "Title", "項目の説明", new Vector2(left + 270.0f, 312.0f),
-                new Vector2(500.0f, 56.0f), 34, TextAnchor.MiddleLeft, true);
-            ScreenUIFactory.CreateButton(dialogTransform, "閉じる", new Vector2(right - 90.0f, 312.0f),
-                new Vector2(180.0f, 76.0f), Hide, 26);
 
             int rows = (topics.Count + ListColumns - 1) / ListColumns;
             float pitch = (ListTop - ListBottom + RowGap) / rows;

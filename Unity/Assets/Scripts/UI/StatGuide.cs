@@ -43,6 +43,9 @@ namespace TokyoDominion.UI
             StatTopic.Training, StatTopic.Diplomacy, StatTopic.Stability,
         };
 
+        /// <summary>The labels of the ratings, in the same order.</summary>
+        public static readonly string[] RatingLabels = Array.ConvertAll(Ratings, GetLabel);
+
         public static readonly StatTopic[] GameTopics =
         {
             StatTopic.Population, StatTopic.Treasury, StatTopic.Troops, StatTopic.Budget,
@@ -114,26 +117,26 @@ namespace TokyoDominion.UI
                     {
                         "政策、部隊編成、軍事訓練、調略の費用になる",
                         "ルーレットの前に追加で使うと、政策・部隊編成・訓練・外交の提案・調略は成功率が" +
-                        $"1段階ごとに+{Percent(RouletteBalance.BoostChance)}、侵攻は攻撃力が" +
-                        $"+{Percent(RouletteBalance.InvasionBoostStrength)}（{RouletteBalance.MaxBoost}段階まで）",
-                        $"兵の維持費を払えないと、全領土で兵の{Percent(MilitaryBalance.DesertionRate)}が離脱する",
+                        $"1段階ごとに+{EconomyFormat.Percent(RouletteBalance.BoostChance)}、侵攻は攻撃力が" +
+                        $"+{EconomyFormat.Percent(RouletteBalance.InvasionBoostStrength)}（{RouletteBalance.MaxBoost}段階まで）",
+                        $"兵の維持費を払えないと、全領土で兵の{EconomyFormat.Percent(MilitaryBalance.DesertionRate)}が離脱する",
                     };
                 case StatTopic.Troops:
                     return new List<string>
                     {
                         "多いほど侵攻の勝率が上がり、攻め込まれても守りやすくなる",
-                        $"侵攻では、その自治体の兵の{Percent(MilitaryBalance.AttackShare)}と、他の領土の兵の" +
-                        $"{Percent(MilitaryBalance.SupportShare)}が出撃する。守るときも他の領土から" +
-                        $"{Percent(MilitaryBalance.SupportShare)}が駆けつける",
+                        $"侵攻では、その自治体の兵の{EconomyFormat.Percent(MilitaryBalance.AttackShare)}と、他の領土の兵の" +
+                        $"{EconomyFormat.Percent(MilitaryBalance.SupportShare)}が出撃する。守るときも他の領土から" +
+                        $"{EconomyFormat.Percent(MilitaryBalance.SupportShare)}が駆けつける",
                         "同盟相手が敵に隣接していれば、攻めるときも守るときも同盟相手の戦闘力の" +
-                        $"{Percent(DiplomacyBalance.AllySupportShare)}が加わる",
+                        $"{EconomyFormat.Percent(DiplomacyBalance.AllySupportShare)}が加わる",
                         "勢力の戦力が大きいほど、同盟や不可侵条約の提案を受け入れてもらいやすい",
                         "多いほど毎ターンの維持費が増える",
                     };
                 case StatTopic.Budget:
                     return new List<string>
                     {
-                        $"毎ターン、予算の約{Percent(EconomyBalance.MonthlyIncomeRate)}が税収として資金に入る（安定、産業、ご当地の能力・政策で増減）",
+                        $"毎ターン、予算の約{EconomyFormat.Percent(EconomyBalance.MonthlyIncomeRate)}が税収として資金に入る（安定、産業、ご当地の能力・政策で増減）",
                         "政策や軍事の費用も予算に合わせて高くなる",
                     };
                 case StatTopic.Economy:
@@ -208,10 +211,10 @@ namespace TokyoDominion.UI
                     {
                         $"毎ターン、住みやすさが{EconomyBalance.SteadyLivingConditions:0}より高いと増え、低いと減る" +
                         $"（最大{EconomyBalance.MaxMonthlyPopulationGrowth * 100.0f:0.0}%）",
-                        $"住みやすさは、経済{Percent(EconomyBalance.LivingEconomyWeight)}・" +
-                        $"安定{Percent(EconomyBalance.LivingStabilityWeight)}・" +
-                        $"インフラ{Percent(EconomyBalance.LivingInfrastructureWeight)}・" +
-                        $"治安{Percent(EconomyBalance.LivingSecurityWeight)}の割合で決まる",
+                        $"住みやすさは、経済{EconomyFormat.Percent(EconomyBalance.LivingEconomyWeight)}・" +
+                        $"安定{EconomyFormat.Percent(EconomyBalance.LivingStabilityWeight)}・" +
+                        $"インフラ{EconomyFormat.Percent(EconomyBalance.LivingInfrastructureWeight)}・" +
+                        $"治安{EconomyFormat.Percent(EconomyBalance.LivingSecurityWeight)}の割合で決まる",
                         DescribePolicies(policy => policy.PopulationRate,
                             amount => $"+{amount * 100.0f:0.0}%") + "で増える",
                         "「ご当地」の政策が成功すると、移住者が増える",
@@ -219,23 +222,23 @@ namespace TokyoDominion.UI
                 case StatTopic.Treasury:
                     return new List<string>
                     {
-                        $"開始時は予算の{Percent(EconomyBalance.StartingTreasuryRate)}。毎ターン、全領土の税収で増え、兵の維持費で減る",
+                        $"開始時は予算の{EconomyFormat.Percent(EconomyBalance.StartingTreasuryRate)}。毎ターン、全領土の税収で増え、兵の維持費で減る",
                         "侵攻すると出撃費がかかる（区から出るときが最も高い）",
-                        $"他の勢力に勝つと、その資金の{Percent(MilitaryBalance.PlunderRate)}を奪える",
+                        $"他の勢力に勝つと、その資金の{EconomyFormat.Percent(MilitaryBalance.PlunderRate)}を奪える",
                         EventCause,
                     };
                 case StatTopic.Troops:
                     return new List<string>
                     {
-                        $"軍事の「部隊編成」で、上限の{Percent(MilitaryBalance.RecruitShare)}まで一度に増やせる。「一括編成」なら全領土をまとめて編成できる",
+                        $"軍事の「部隊編成」で、上限の{EconomyFormat.Percent(MilitaryBalance.RecruitShare)}まで一度に増やせる。「一括編成」なら全領土をまとめて編成できる",
                         "隣り合う自分の領土から移動できる",
-                        $"調略の「寝返り工作」が成功すると、相手の兵の最大{Percent(IntrigueBalance.DefectionShare)}が" +
+                        $"調略の「寝返り工作」が成功すると、相手の兵の最大{EconomyFormat.Percent(IntrigueBalance.DefectionShare)}が" +
                         "首都に加わる（上限を超えてもよい）。反対に、他の勢力に誘われて減ることもある",
                         EventCause,
                         "戦いで減る。攻めて敗れると、反撃を受けてさらに減ることがある",
                         $"領土が2つ以上あると、統治コストで毎ターン減る（1つ増えるごとに" +
-                        $"{Percent(MilitaryBalance.GoverningRate)}、最大{Percent(MilitaryBalance.MaxGoverningRate)}）",
-                        $"侵攻の失敗や維持費の不足で上限の{Percent(MilitaryBalance.CollapseTroopShare)}を下回ると" +
+                        $"{EconomyFormat.Percent(MilitaryBalance.GoverningRate)}、最大{EconomyFormat.Percent(MilitaryBalance.MaxGoverningRate)}）",
+                        $"侵攻の失敗や維持費の不足で上限の{EconomyFormat.Percent(MilitaryBalance.CollapseTroopShare)}を下回ると" +
                         "帝国崩壊。領土が独立し、元の自治体だけで再出発する",
                     };
                 case StatTopic.Budget:
@@ -269,7 +272,7 @@ namespace TokyoDominion.UI
 
         private static string LivingEffect(float weight)
         {
-            return $"住みやすさの{Percent(weight)}を占め、高いほど人口が増えやすく、低いと減りやすい";
+            return $"住みやすさの{EconomyFormat.Percent(weight)}を占め、高いほど人口が増えやすく、低いと減りやすい";
         }
 
         private static List<string> RatingCauses(PolicyStat stat, float conquestLoss)
@@ -278,7 +281,7 @@ namespace TokyoDominion.UI
             {
                 DescribePolicies(policy => GetAmount(policy, stat), amount => $"+{amount:0}") +
                 "で上がる。高いほど上がりにくい",
-                $"毎ターン、元の統計値との差の{Percent(EconomyBalance.MonthlyRatingDrift)}ずつ元の値へ戻る",
+                $"毎ターン、元の統計値との差の{EconomyFormat.Percent(EconomyBalance.MonthlyRatingDrift)}ずつ元の値へ戻る",
                 EventCause,
             };
             if (conquestLoss > 0.0f)
@@ -329,11 +332,6 @@ namespace TokyoDominion.UI
             }
 
             return builder.ToString();
-        }
-
-        private static string Percent(float share)
-        {
-            return $"{share * 100.0f:0}%";
         }
     }
 }
