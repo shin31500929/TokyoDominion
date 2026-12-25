@@ -573,6 +573,7 @@ namespace TokyoDominion.Military
 
             // The player has acted during the turn; now the others take theirs.
             Assist.SpinForOthers();
+            List<string> nearbyEvents = Events.ResolveForOthers(newTurn - 1);
             ai.TakeTurns(newTurn - 1);
             Diplomacy.ProcessTurnEnd(newTurn);
             Assist.OfferToPlayer();
@@ -584,6 +585,7 @@ namespace TokyoDominion.Military
             report.RecoveredTroops = RecoverTroops();
 
             report.News.AddRange(turnNews);
+            report.NearbyEvents.AddRange(nearbyEvents);
 
             recruitedThisTurn.Clear();
             trainedThisTurn.Clear();

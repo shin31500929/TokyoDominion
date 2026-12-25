@@ -19,5 +19,18 @@ namespace TokyoDominion.Events
 
         /// <summary>How much likelier an event of the season or of a certain place is than one that can always happen.</summary>
         public const int SpecialWeight = 3;
+
+        // ----- The other factions' answers: what each effect is worth, in points of a rating -----
+
+        /// <summary>For the whole annual budget, so 1% is worth 1.6 points.</summary>
+        public const float AiMoneyWeight = 160.0f;
+        public const float AiTroopWeight = 30.0f;
+        public const float AiPopulationWeight = 300.0f;
+        public const float AiTrustWeight = 0.05f;
+        public const float AiPactWeight = 3.0f;
+        public const float AiTrainingWeight = 1.3f;
+
+        /// <summary>The largest random bonus of an option.</summary>
+        public const float AiWhim = 1.5f;
     }
 }
