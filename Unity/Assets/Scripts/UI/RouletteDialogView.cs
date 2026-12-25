@@ -355,7 +355,6 @@ namespace TokyoDominion.UI
                 price.rectTransform.sizeDelta = new Vector2(optionWidth - 16.0f, 60.0f);
                 Text chance = ScreenUIFactory.CreateText(button.transform, "Chance", string.Empty, new Vector2(0.0f, 34.0f),
                     new Vector2(optionWidth - 16.0f, 40.0f), 32, TextAnchor.MiddleCenter, true);
-                chance.raycastTarget = false;
                 boostOptions.Add(new BoostOption { Button = button, Price = price, Chance = chance });
             }
 
@@ -569,7 +568,6 @@ namespace TokyoDominion.UI
             Text label = ScreenUIFactory.CreateText(wheel.transform, "WheelLabel", value,
                 RouletteWheelGraphic.GetDirection(position) * (WheelSize * 0.385f), new Vector2(width, 44.0f), fontSize,
                 TextAnchor.MiddleCenter, true);
-            label.raycastTarget = false;
             label.rectTransform.localEulerAngles = new Vector3(0.0f, 0.0f, -360.0f * position);
             wheelLabels.Add(label.gameObject);
         }
