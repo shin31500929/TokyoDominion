@@ -47,6 +47,8 @@ namespace TokyoDominion.UI
         private Text resultText;
         private Button leftButton;
         private Button rightButton;
+        private float proposalWidth;
+        private float cardWidth;
         private Button breakButton;
         private Button intrigueButton;
         private IntrigueCardView intrigueCard;
@@ -186,6 +188,8 @@ namespace TokyoDominion.UI
             // Two rows of buttons: the proposals, and below them the way out of a pact or the intrigues.
             const float gap = 10.0f;
             float buttonWidth = (width - gap) * 0.5f;
+            proposalWidth = buttonWidth;
+            cardWidth = width;
             float lowerY = -top + ButtonHeight * 0.5f + 14.0f;
             float upperY = lowerY + ButtonHeight + gap;
             leftButton = ScreenUIFactory.CreateButton(card, "同盟を提案",
@@ -213,6 +217,7 @@ namespace TokyoDominion.UI
             bool any = partner != null;
             leftButton.gameObject.SetActive(any);
             rightButton.gameObject.SetActive(any);
+            WidenLeftButton(false);
             if (!any)
             {
                 partnerText.text = "交渉できる勢力がありません";
@@ -248,10 +253,17 @@ namespace TokyoDominion.UI
             {
                 allianceText.text = DescribeEstimate(partner, PactKind.Alliance, pact);
                 nonAggressionText.text = DescribeEstimate(partner, PactKind.NonAggression, pact);
-                ScreenUIFactory.SetAction(leftButton, diplomacy.GetProposalBlocker(partner.Id, PactKind.Alliance),
-                    "同盟を提案", AllianceColor);
-                ScreenUIFactory.SetAction(rightButton, diplomacy.GetProposalBlocker(partner.Id, PactKind.NonAggression),
+                string allianceBlocker = diplomacy.GetProposalBlocker(partner.Id, PactKind.Alliance);
+                string nonAggressionBlocker = diplomacy.GetProposalBlocker(partner.Id, PactKind.NonAggression);
+                ScreenUIFactory.SetAction(leftButton, allianceBlocker, "同盟を提案", AllianceColor);
+                ScreenUIFactory.SetAction(rightButton, nonAggressionBlocker,
                     pact == PactKind.NonAggression ? "条約の延長を提案" : "不可侵条約を提案", NonAggressionColor);
+                if (allianceBlocker != null && allianceBlocker == nonAggressionBlocker)
+                {
+                    // The same reason stops both, so say it once.
+                    rightButton.gameObject.SetActive(false);
+                    WidenLeftButton(true);
+                }
             }
 
             breakButton.gameObject.SetActive(pact != PactKind.None);
@@ -269,6 +281,15 @@ namespace TokyoDominion.UI
                 ScreenUIFactory.SetAction(intrigueButton, blocker == null ? null : $"調略：{blocker}",
                     "調略を仕掛ける　<size=19>同盟を壊す・寝返り・かく乱</size>", UITheme.Local);
             }
+        }
+
+        /// <summary>Gives the left button the whole row, or puts it back beside the right one.</summary>
+        private void WidenLeftButton(bool wide)
+        {
+            var rect = (RectTransform)leftButton.transform;
+            float width = wide ? cardWidth : proposalWidth;
+            rect.sizeDelta = new Vector2(width, ButtonHeight);
+            rect.anchoredPosition = new Vector2((width - cardWidth) * 0.5f, rect.anchoredPosition.y);
         }
 
         /// <summary>The chance of acceptance and its reasons, the weightiest first.</summary>
