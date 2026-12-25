@@ -28,8 +28,6 @@ namespace TokyoDominion.UI
         private const float StatusWidth = 152.0f;
         private const float MenuWidth = 170.0f;
         private const float PanelWidth = 336.0f;
-        private const int MaxNews = 5;
-        private const int MaxNearbyEvents = 3;
         private const float ReferenceWidth = ScreenUIFactory.LayoutWidth;
         private const float ReferenceHeight = ScreenUIFactory.LayoutHeight;
 
@@ -47,9 +45,9 @@ namespace TokyoDominion.UI
         private GameObject detailPanel;
         private RectTransform detailItems;
         private float detailTextTop;
-        private GameObject reportPanel;
-        private RectTransform reportItems;
-        private Text reportText;
+        private Button reportButton;
+        private Text reportButtonText;
+        private TurnReportDialogView reportDialog;
         private GameObject systemOverlay;
         private Text systemNoteText;
         private SettingsDialogView settingsDialog;
@@ -93,7 +91,7 @@ namespace TokyoDominion.UI
             BuildPolicyPanel(canvas.transform);
             BuildMilitaryPanel(canvas.transform);
             BuildDiplomacyPanel(canvas.transform);
-            BuildReportPanel(canvas.transform);
+            reportDialog = TurnReportDialogView.Create(canvas.transform);
             BuildSystemOverlay(canvas.transform, gameManager);
             BuildRankingOverlay(canvas.transform);
             BuildResultOverlay(canvas.transform, gameManager);
@@ -107,6 +105,7 @@ namespace TokyoDominion.UI
 
             UpdateStatusBar(gameManager);
             RefreshOfferBadge(gameManager);
+            RefreshReportButton(gameManager, false);
             SelectMenu("マップ");
             SelectMunicipality(player.Id);
             // A loaded game may have been saved before the player spun.
@@ -156,15 +155,30 @@ namespace TokyoDominion.UI
                 x += StatusWidth;
             }
 
-            dateText = ScreenUIFactory.CreateText(barTransform, "TurnCaption", "ターン",
-                new Vector2(358.0f, 22.0f), new Vector2(200.0f, 28.0f), 19, TextAnchor.MiddleCenter);
-            dateText.color = SubtleTextColor;
-            turnText = ScreenUIFactory.CreateText(barTransform, "TurnValue", string.Empty,
-                new Vector2(358.0f, -14.0f), new Vector2(160.0f, 42.0f), 34, TextAnchor.MiddleCenter, true);
+            BuildReportButton(barTransform, new Vector2(355.0f, 1.0f), new Vector2(190.0f, 78.0f));
 
             Button advance = ScreenUIFactory.CreateButton(barTransform, "次のターン ≫", new Vector2(565.0f, 1.0f),
                 new Vector2(210.0f, 78.0f), AdvanceTurn, 27);
             ScreenUIFactory.SetButtonState(advance, true);
+        }
+
+        /// <summary>The date and turn, which open the turn's report on a tap.</summary>
+        private void BuildReportButton(Transform parent, Vector2 position, Vector2 size)
+        {
+            Image card = ScreenUIFactory.CreateCard(parent, "TurnReportButton", position, size, UITheme.Button);
+            card.raycastTarget = true;
+            reportButton = card.gameObject.AddComponent<Button>();
+            reportButton.targetGraphic = card;
+            ScreenUIFactory.SetTints(reportButton);
+            reportButton.onClick.AddListener(ShowTurnReport);
+
+            dateText = ScreenUIFactory.CreateText(card.transform, "TurnCaption", "ターン",
+                new Vector2(0.0f, 25.0f), new Vector2(size.x, 24.0f), 18, TextAnchor.MiddleCenter);
+            dateText.color = SubtleTextColor;
+            turnText = ScreenUIFactory.CreateText(card.transform, "TurnValue", string.Empty,
+                new Vector2(0.0f, 1.0f), new Vector2(size.x, 32.0f), 26, TextAnchor.MiddleCenter, true);
+            reportButtonText = ScreenUIFactory.CreateText(card.transform, "TurnReportLabel", string.Empty,
+                new Vector2(0.0f, -25.0f), new Vector2(size.x, 24.0f), 18, TextAnchor.MiddleCenter, true);
         }
 
         private void ExplainStat(StatTopic topic)
@@ -231,7 +245,6 @@ namespace TokyoDominion.UI
 
             mapView = TokyoMapView.Create(parent, position, size, gameManager.MapShapes, gameManager.Municipalities);
             mapView.MunicipalitySelected += ShowMunicipality;
-            mapView.MunicipalitySelected += _ => HideReport();
             mapView.RankingRequested += ShowRanking;
             mapView.ShowFactions(gameManager.Military, gameManager.Economy);
             mapView.FocusOn(player.Id);
@@ -302,53 +315,6 @@ namespace TokyoDominion.UI
 
             ScreenUIFactory.CreateButton(panelTransform, "自分の自治体へ", new Vector2(0.0f, -top + 50.0f),
                 new Vector2(innerWidth, 76.0f), ShowPlayerMunicipality, 25);
-        }
-
-        /// <summary>
-        /// The turn's report, over the details. Closing it, picking a municipality or opening a screen
-        /// brings back what is under it.
-        /// </summary>
-        private void BuildReportPanel(Transform parent)
-        {
-            float x = ReferenceWidth * 0.5f - Margin - PanelWidth * 0.5f;
-            Image panel = ScreenUIFactory.CreatePanel(parent, "ReportPanel", new Vector2(x, ContentCenterY),
-                new Vector2(PanelWidth, ContentHeight));
-            panel.raycastTarget = true;
-            reportPanel = panel.gameObject;
-            float top = ContentHeight * 0.5f;
-            float innerWidth = PanelWidth - 32.0f;
-            const float buttonArea = 98.0f;
-            float scrollHeight = ContentHeight - 16.0f - buttonArea;
-            reportItems = ScreenUIFactory.CreateScrollArea(panel.transform, "ReportScroll",
-                new Vector2(0.0f, top - 16.0f - scrollHeight * 0.5f), new Vector2(innerWidth, scrollHeight));
-            reportText = ScreenUIFactory.CreateText(reportItems, "ReportText", string.Empty, Vector2.zero,
-                new Vector2(innerWidth, 0.0f), 22, TextAnchor.UpperLeft);
-            reportText.lineSpacing = 1.25f;
-            reportText.raycastTarget = false;
-            ScreenUIFactory.CreateButton(panel.transform, "閉じる", new Vector2(0.0f, -top + 50.0f),
-                new Vector2(innerWidth, 76.0f), HideReport, 25);
-            reportPanel.SetActive(false);
-        }
-
-        private void ShowReport(string report)
-        {
-            reportText.text = report;
-            FitScrollText(reportItems, reportText, 0.0f, true);
-            reportPanel.SetActive(true);
-        }
-
-        private void HideReport()
-        {
-            reportPanel.SetActive(false);
-        }
-
-        /// <summary>Puts a text this far below the top of a scroll area, which then ends with it.</summary>
-        private static void FitScrollText(RectTransform items, Text text, float top, bool backToTop)
-        {
-            float height = text.preferredHeight;
-            text.rectTransform.sizeDelta = new Vector2(text.rectTransform.sizeDelta.x, height);
-            text.rectTransform.anchoredPosition = new Vector2(0.0f, -top - height * 0.5f);
-            ScreenUIFactory.SetScrollHeight(items, top + height + 12.0f, backToTop);
         }
 
         private void BuildSystemOverlay(Transform parent, GameManager gameManager)
@@ -589,7 +555,6 @@ namespace TokyoDominion.UI
         private void ShowMap()
         {
             SelectMenu("マップ");
-            HideReport();
             detailPanel.SetActive(true);
             policyPanel?.Hide();
             militaryPanel?.Hide();
@@ -614,7 +579,6 @@ namespace TokyoDominion.UI
             }
 
             SelectMenu(EconomyFormat.GetCategoryLabel(category));
-            HideReport();
             detailPanel.SetActive(false);
             militaryPanel?.Hide();
             diplomacyPanel?.Hide();
@@ -651,7 +615,6 @@ namespace TokyoDominion.UI
             }
 
             SelectMenu("軍事");
-            HideReport();
             detailPanel.SetActive(false);
             policyPanel?.Hide();
             diplomacyPanel?.Hide();
@@ -677,7 +640,6 @@ namespace TokyoDominion.UI
             }
 
             SelectMenu("外交");
-            HideReport();
             detailPanel.SetActive(false);
             policyPanel?.Hide();
             militaryPanel?.Hide();
@@ -812,7 +774,7 @@ namespace TokyoDominion.UI
             PlayInvasions(gameManager, gameManager.Military.TurnEndBattles, ranking, () =>
             {
                 RefreshAll(gameManager);
-                ShowTurnReport(gameManager.Economy.LastReport, gameManager.Military.Diplomacy.Offers.Count);
+                RefreshReportButton(gameManager, true);
                 CheckGameOver(gameManager);
                 ShowPendingRoulettes(gameManager);
                 ShowCollapse(gameManager.Military);
@@ -838,7 +800,6 @@ namespace TokyoDominion.UI
                 return;
             }
 
-            HideReport();
             var covering = new List<GameObject>();
             foreach (Component panel in new Component[] { policyPanel, militaryPanel, diplomacyPanel })
             {
@@ -864,94 +825,31 @@ namespace TokyoDominion.UI
             });
         }
 
-        private void ShowTurnReport(TurnReport report, int offerCount)
+        /// <summary>
+        /// Offers the last turn's report, if there is one. A new report with news about the player stands out
+        /// until it is opened.
+        /// </summary>
+        private void RefreshReportButton(GameManager gameManager, bool isNew)
         {
-            if (report == null)
-            {
-                return;
-            }
-
-            Color populationColor = report.PopulationChange >= 0 ? EconomyFormat.GainColor : EconomyFormat.LossColor;
-            var builder = new StringBuilder();
-            builder.Append($"<b>{EconomyBalance.FormatTurnDate(report.NewTurn)}になりました</b>\n");
-            builder.Append($"税収 {EconomyFormat.Colored(EconomyFormat.SignedMoney(report.Income), EconomyFormat.GainColor)}\n");
-            if (report.Upkeep > 0.0f)
-            {
-                builder.Append($"兵の維持 {EconomyFormat.Colored(EconomyFormat.SignedMoney(-report.Upkeep), EconomyFormat.LossColor)}\n");
-            }
-
-            if (report.GoverningLosses > 0)
-            {
-                builder.Append($"統治コスト {EconomyFormat.Colored(EconomyFormat.SignedPeople(-report.GoverningLosses), EconomyFormat.LossColor)}\n");
-            }
-
-            if (report.RecoveredTroops > 0)
-            {
-                builder.Append($"兵の回復 {EconomyFormat.Colored(EconomyFormat.SignedPeople(report.RecoveredTroops), EconomyFormat.GainColor)}\n");
-            }
-
-            builder.Append($"人口 {EconomyFormat.Colored(EconomyFormat.SignedPeople(report.PopulationChange), populationColor)}");
-            if (offerCount > 0)
-            {
-                builder.Append('\n').Append(EconomyFormat.Colored($"外交の提案が{offerCount}件届いています",
-                    UITheme.Notice));
-            }
-
-            AppendNews(builder, report.News);
-            AppendNearbyEvents(builder, report.NearbyEvents);
-            ShowReport(builder.ToString());
+            TurnReport report = gameManager.Economy?.LastReport;
+            bool standsOut = isNew && report != null && TurnReportDialogView.IsImportant(report,
+                gameManager.Military.Diplomacy.Offers.Count, gameManager.Military.PlayerFaction.DisplayName);
+            reportButton.interactable = report != null;
+            reportButtonText.text = report == null ? "報告なし" : standsOut ? "重要な報告あり" : "報告を見る";
+            reportButtonText.color = standsOut ? UITheme.Notice : report == null ? SubtleTextColor : Color.white;
         }
 
-        /// <summary>The turn's battles and pacts: those involving the player first, at most MaxNews.</summary>
-        private static void AppendNews(StringBuilder builder, List<string> news)
+        private void ShowTurnReport()
         {
-            if (news == null || news.Count == 0)
-            {
-                return;
-            }
-
             GameManager gameManager = GameManager.Instance;
-            string playerName = gameManager?.Military?.PlayerFaction.DisplayName;
-            var ordered = new List<string>();
-            foreach (string item in news)
-            {
-                if (playerName != null && item.Contains(playerName))
-                {
-                    ordered.Add(EconomyFormat.Colored(item, UITheme.Notice));
-                }
-            }
-
-            foreach (string item in news)
-            {
-                if (playerName == null || !item.Contains(playerName))
-                {
-                    ordered.Add(item);
-                }
-            }
-
-            builder.Append($"\n\n<size=20>ニュース（{news.Count}件）");
-            for (int index = 0; index < Mathf.Min(MaxNews, ordered.Count); index++)
-            {
-                builder.Append("\n・").Append(ordered[index]);
-            }
-
-            builder.Append("</size>");
-        }
-
-        private static void AppendNearbyEvents(StringBuilder builder, List<string> events)
-        {
-            if (events.Count == 0)
+            if (gameManager == null || gameManager.Economy?.LastReport == null)
             {
                 return;
             }
 
-            builder.Append("\n\n<size=20>隣の勢力の出来事");
-            for (int index = 0; index < Mathf.Min(MaxNearbyEvents, events.Count); index++)
-            {
-                builder.Append("\n・").Append(events[index]);
-            }
-
-            builder.Append("</size>");
+            reportDialog.Show(gameManager.Economy.LastReport, gameManager.Military.Diplomacy.Offers.Count,
+                gameManager.Military.PlayerFaction.DisplayName);
+            RefreshReportButton(gameManager, false);
         }
 
         private void ShowPlayerMunicipality()
@@ -1043,7 +941,7 @@ namespace TokyoDominion.UI
                 factTable.Hide();
                 ratingTable.Hide();
                 detailText.text = "地図の自治体をタップしてください";
-                FitScrollText(detailItems, detailText, 14.0f, true);
+                ScreenUIFactory.FitScrollText(detailItems, detailText, 14.0f, true);
                 return;
             }
 
@@ -1064,7 +962,7 @@ namespace TokyoDominion.UI
                 $"毎ターン税収 {EconomyFormat.Money(gameManager.Economy.GetMonthlyIncome(state))}\n" +
                 DescribeSeaRoute(gameManager, municipality.Id) +
                 DescribeNeighbors(gameManager, municipality.Id);
-            FitScrollText(detailItems, detailText, detailTextTop, isOther);
+            ScreenUIFactory.FitScrollText(detailItems, detailText, detailTextTop, isOther);
 
             if (policyPanel != null && gameManager.Economy.IsPlayerTerritory(state))
             {

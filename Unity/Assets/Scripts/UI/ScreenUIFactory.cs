@@ -296,6 +296,15 @@ namespace TokyoDominion.UI
             }
         }
 
+        /// <summary>Puts a text this far below the top of a scroll area, which then ends with it.</summary>
+        public static void FitScrollText(RectTransform items, Text text, float top, bool backToTop)
+        {
+            float height = text.preferredHeight;
+            text.rectTransform.sizeDelta = new Vector2(text.rectTransform.sizeDelta.x, height);
+            text.rectTransform.anchoredPosition = new Vector2(0.0f, -top - height * 0.5f);
+            SetScrollHeight(items, top + height + 12.0f, backToTop);
+        }
+
         public static Image CreateImage(Transform parent, string name, Vector2 position, Vector2 size, Color color,
             bool raycastTarget = false)
         {
