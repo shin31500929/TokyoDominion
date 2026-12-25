@@ -21,11 +21,12 @@ namespace TokyoDominion.Save
     [Serializable]
     public sealed class SaveGameData
     {
-        public const int CurrentVersion = 6;
+        public const int CurrentVersion = 7;
 
         /// <summary>
         /// The oldest version that still loads. Version 2 had no diplomacy, version 3 no assists,
-        /// version 4 no invasions waiting between the event and the battle, version 5 no local policies.
+        /// version 4 no invasions waiting between the event and the battle, version 5 no local policies,
+        /// version 6 no intrigues.
         /// </summary>
         public const int OldestVersion = 2;
 
@@ -55,6 +56,9 @@ namespace TokyoDominion.Save
         /// <summary>Proposals from other factions that the player has not answered yet.</summary>
         public List<PactOfferSaveData> pactOffers = new List<PactOfferSaveData>();
         public int proposalsUsedThisTurn;
+
+        /// <summary>Zero in saves from before version 7.</summary>
+        public int intriguesUsedThisTurn;
 
         /// <summary>True while the player has a special assist roulette to spin.</summary>
         public bool assistSpinPending;
@@ -96,6 +100,10 @@ namespace TokyoDominion.Save
         public int truceUntilTurn;
         public int guardUntilTurn;
         public float guardFactor;
+
+        /// <summary>Both zero in saves from before version 7, which means no intrigue.</summary>
+        public int disruptedUntilTurn;
+        public int waryUntilTurn;
     }
 
     /// <summary>A pact between two factions, or the memory of a refusal or a broken pact.</summary>
@@ -239,11 +247,14 @@ namespace TokyoDominion.Save
                     truceUntilTurn = faction.TruceUntilTurn,
                     guardUntilTurn = faction.GuardUntilTurn,
                     guardFactor = faction.GuardFactor,
+                    disruptedUntilTurn = faction.DisruptedUntilTurn,
+                    waryUntilTurn = faction.WaryUntilTurn,
                 });
             }
 
             DiplomacySystem diplomacy = military.Diplomacy;
             data.proposalsUsedThisTurn = diplomacy.ProposalsUsed;
+            data.intriguesUsedThisTurn = military.Intrigue.Used;
             data.assistSpinPending = military.Assist.IsPlayerSpinPending;
             InvasionPlan plan = military.PendingInvasion;
             if (plan != null)
@@ -388,6 +399,8 @@ namespace TokyoDominion.Save
                 faction.TruceUntilTurn = Math.Max(0, saved.truceUntilTurn);
                 faction.GuardUntilTurn = Math.Max(0, saved.guardUntilTurn);
                 faction.GuardFactor = Math.Max(1.0f, Finite(saved.guardFactor, 1.0f));
+                faction.DisruptedUntilTurn = Math.Max(0, saved.disruptedUntilTurn);
+                faction.WaryUntilTurn = Math.Max(0, saved.waryUntilTurn);
             }
 
             // A capital must be one of the faction's own territories; repair anything that is not.
@@ -413,6 +426,7 @@ namespace TokyoDominion.Save
 
             // Relations last, because destroyed factions have none.
             military.Diplomacy.BeginRestore(data.currentTurn, data.proposalsUsedThisTurn);
+            military.Intrigue.Restore(data.intriguesUsedThisTurn);
             military.Assist.IsPlayerSpinPending = data.assistSpinPending;
             PendingInvasionSaveData pending = data.pendingInvasion;
             if (pending != null && !string.IsNullOrEmpty(pending.sourceId))

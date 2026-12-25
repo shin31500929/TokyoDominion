@@ -528,6 +528,31 @@ namespace TokyoDominion.Diplomacy
             offers.RemoveAll(offer => offer.FromId == allyId);
         }
 
+        /// <summary>
+        /// Ends the alliance of two other factions because of the player's intrigue. Neither broke its word, so
+        /// no trust is lost. As after any broken pact, they do not talk for a while.
+        /// </summary>
+        internal void EstrangeAllies(string factionId, string allyId)
+        {
+            Relation relation = GetOrAddRelation(factionId, allyId);
+            relation.Pact = PactKind.None;
+            relation.ExpiresTurn = 0;
+            relation.BrokenTurn = CurrentTurn;
+            relation.TalksResumeTurn = CurrentTurn + DiplomacyBalance.BrokenPactCooldownTurns;
+            military.AddNews($"{NameOf(factionId)}と{NameOf(allyId)}の同盟が決裂");
+        }
+
+        /// <summary>
+        /// A faction refuses to talk to the player for a number of turns, and takes back its proposal.
+        /// </summary>
+        internal void SuspendTalks(string factionId, int turns)
+        {
+            Relation relation = GetOrAddRelation(Player.Id, factionId);
+            // Never shortens a refusal that lasts longer.
+            relation.TalksResumeTurn = Math.Max(relation.TalksResumeTurn, CurrentTurn + turns);
+            offers.RemoveAll(offer => offer.FromId == factionId);
+        }
+
         /// <summary>Drops everything that involves a destroyed faction.</summary>
         internal void RemoveFaction(string factionId)
         {

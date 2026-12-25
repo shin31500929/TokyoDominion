@@ -13,6 +13,7 @@ namespace TokyoDominion.UI
     /// <summary>
     /// The 外交 screen that covers the map and the details. The card on the right shows the chosen faction, how it
     /// would take a proposal and why, with buttons to propose, answer or break a pact. The list
+    /// or, without a pact, to open the intrigues (<see cref="IntrigueCardView"/>) in its place. The list
     /// on the left holds every faction: proposals received first, then partners, neighbours and the rest.
     /// </summary>
     public sealed class DiplomacyPanelView : MonoBehaviour
@@ -47,6 +48,8 @@ namespace TokyoDominion.UI
         private Button leftButton;
         private Button rightButton;
         private Button breakButton;
+        private Button intrigueButton;
+        private IntrigueCardView intrigueCard;
         private RectTransform rowArea;
         private string selectedId;
         private bool confirmingBreak;
@@ -79,6 +82,7 @@ namespace TokyoDominion.UI
             diplomacy = militarySystem.Diplomacy;
             confirmingBreak = false;
             resultText.text = string.Empty;
+            intrigueCard.Hide();
             if (factionId != null && factionId != military.PlayerFaction.Id)
             {
                 selectedId = factionId;
@@ -132,6 +136,11 @@ namespace TokyoDominion.UI
                 $"戦闘力の{DiplomacyBalance.AllySupportShare * 100.0f:0}%を貸し合います。不可侵条約は{DiplomacyBalance.NonAggressionTurns}か月。破棄すると信用が下がります。</size>";
 
             RefreshCard(selected);
+            if (intrigueCard.gameObject.activeSelf)
+            {
+                intrigueCard.Show(military, selectedId);
+            }
+
             RebuildRows(factions);
         }
 
@@ -161,6 +170,11 @@ namespace TokyoDominion.UI
             Image card = ScreenUIFactory.CreateCard(transform, "PartnerCard",
                 new Vector2((innerWidth - cardSize.x) * 0.5f, centerY), cardSize, CardColor);
             BuildCard(card.transform, cardSize);
+            intrigueCard = IntrigueCardView.Create(transform, new Vector2((innerWidth - cardSize.x) * 0.5f, centerY),
+                cardSize);
+            intrigueCard.Closed += intrigueCard.Hide;
+            intrigueCard.RouletteRequested += request => RouletteRequested?.Invoke(request);
+            intrigueCard.Finished += FinishIntrigue;
 
             resultText = ScreenUIFactory.CreateText(transform, "DiplomacyResult", string.Empty,
                 new Vector2(0.0f, -top + 22.0f), new Vector2(innerWidth, 32.0f), 20, TextAnchor.MiddleLeft, true);
@@ -176,7 +190,7 @@ namespace TokyoDominion.UI
                 new Vector2(0.0f, top - 78.0f), new Vector2(width, 52.0f), 20, TextAnchor.MiddleLeft);
             partnerInfoText.color = SubtleTextColor;
 
-            // Two rows of buttons: the proposals, and below them the way out of a pact.
+            // Two rows of buttons: the proposals, and below them the way out of a pact or the intrigues.
             const float gap = 10.0f;
             float buttonWidth = (width - gap) * 0.5f;
             float lowerY = -top + ButtonHeight * 0.5f + 14.0f;
@@ -187,6 +201,9 @@ namespace TokyoDominion.UI
                 new Vector2((buttonWidth + gap) * 0.5f, upperY), new Vector2(buttonWidth, ButtonHeight), PressRight, 24);
             breakButton = ScreenUIFactory.CreateButton(card, "破棄", new Vector2(0.0f, lowerY),
                 new Vector2(width, ButtonHeight), PressBreak, 24);
+            // In the same place, because only a faction without a pact can be plotted against.
+            intrigueButton = ScreenUIFactory.CreateButton(card, "調略", new Vector2(0.0f, lowerY),
+                new Vector2(width, ButtonHeight), OpenIntrigues, 24);
 
             float textTop = top - 112.0f;
             float textHeight = textTop - (upperY + ButtonHeight * 0.5f) - 8.0f;
@@ -210,6 +227,7 @@ namespace TokyoDominion.UI
                 allianceText.text = string.Empty;
                 nonAggressionText.text = string.Empty;
                 breakButton.gameObject.SetActive(false);
+                intrigueButton.gameObject.SetActive(false);
                 return;
             }
 
@@ -244,12 +262,19 @@ namespace TokyoDominion.UI
             }
 
             breakButton.gameObject.SetActive(pact != PactKind.None);
+            intrigueButton.gameObject.SetActive(pact == PactKind.None);
             if (pact != PactKind.None)
             {
                 string label = DiplomacySystem.GetPactLabel(pact);
                 SetButton(breakButton, null,
                     confirmingBreak ? $"本当に破棄（信用−{DiplomacySystem.GetBreakTrustLoss(pact):0}）" : $"{label}を破棄",
                     confirmingBreak ? BreakColor : UITheme.MutedButton);
+            }
+            else
+            {
+                string blocker = military.Intrigue.GetTargetBlocker(partner.Id);
+                SetButton(intrigueButton, blocker == null ? null : $"調略：{blocker}",
+                    "調略を仕掛ける　<size=19>同盟を壊す・寝返り・かく乱</size>", UITheme.Local);
             }
         }
 
@@ -268,15 +293,12 @@ namespace TokyoDominion.UI
             var factors = new List<AcceptanceFactor>(estimate.Factors);
             factors.Sort((a, b) => Mathf.Abs(b.Points).CompareTo(Mathf.Abs(a.Points)));
             var builder = new StringBuilder();
-            builder.Append($"<b>{label}</b>　見込み ").Append(ColoredChance(estimate.Chance))
+            builder.Append($"<b>{label}</b>　見込み ").Append(EconomyFormat.ColoredChance(estimate.Chance))
                 .Append($"\n<size=18>{EconomyFormat.BoostHint(estimate.Chance)}</size>\n<size=18>");
             for (int index = 0; index < Mathf.Min(4, factors.Count); index++)
             {
-                AcceptanceFactor factor = factors[index];
-                string points = (factor.Points > 0.0f ? "+" : "−") + $"{Mathf.Abs(factor.Points):0}";
-                builder.Append(index == 0 ? string.Empty : index % 2 == 0 ? "\n" : "　").Append(factor.Label).Append(' ').Append(
-                    EconomyFormat.Colored(points,
-                        factor.Points > 0.0f ? EconomyFormat.GainColor : EconomyFormat.LossColor));
+                builder.Append(index == 0 ? string.Empty : index % 2 == 0 ? "\n" : "　")
+                    .Append(EconomyFormat.Factor(factors[index]));
             }
 
             if (pact == PactKind.Alliance)
@@ -291,7 +313,7 @@ namespace TokyoDominion.UI
         private string DescribeUnion(Faction partner)
         {
             float chance = diplomacy.EstimateUnion(partner.Id).Chance;
-            return $"<b>統一ルーレット</b>　今の成功率 {ColoredChance(chance)}\n" +
+            return $"<b>統一ルーレット</b>　今の成功率 {EconomyFormat.ColoredChance(chance)}\n" +
                    "<size=18>同盟相手だけが残ると回ります\n成功すれば仲間に、失敗すれば敵になります</size>";
         }
 
@@ -300,13 +322,6 @@ namespace TokyoDominion.UI
         {
             return "敵に隣接なら合戦で " + EconomyFormat.Colored(
                 $"+{diplomacy.GetAllyContribution(partner.Id):N0}", EconomyFormat.GainColor);
-        }
-
-        private static string ColoredChance(float chance)
-        {
-            Color color = chance >= 0.6f ? EconomyFormat.GainColor
-                : chance >= 0.3f ? UITheme.Warning : EconomyFormat.LossColor;
-            return EconomyFormat.Colored($"{chance * 100.0f:0}%", color);
         }
 
         private string DescribeRelation(Faction partner)
@@ -530,6 +545,18 @@ namespace TokyoDominion.UI
             }
 
             ShowResult($"{SelectedName()}との{label}を破棄しました。信用が下がりました", EconomyFormat.LossColor);
+            AfterAction();
+        }
+
+        private void OpenIntrigues()
+        {
+            resultText.text = string.Empty;
+            intrigueCard.Show(military, selectedId);
+        }
+
+        private void FinishIntrigue(RouletteOutcome outcome)
+        {
+            ShowResult(outcome.Detail, outcome.Color);
             AfterAction();
         }
 

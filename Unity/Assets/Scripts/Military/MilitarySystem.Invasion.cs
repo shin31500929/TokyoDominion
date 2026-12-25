@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using TokyoDominion.Diplomacy;
 using TokyoDominion.Economy;
+using TokyoDominion.Intrigue;
 using TokyoDominion.Municipality;
 using TokyoDominion.Roulette;
 
@@ -115,7 +116,8 @@ namespace TokyoDominion.Military
 
             return total * (1.0f + GetAbility(target.OwnerId, LocalAbilityKind.Strength) +
                             GetAbility(target.OwnerId, LocalAbilityKind.Defense)) *
-                   (IsGuarded(owner) ? owner.GuardFactor : 1.0f);
+                   (IsGuarded(owner) ? owner.GuardFactor : 1.0f) *
+                   (IsDisrupted(owner) ? 1.0f - IntrigueBalance.DisruptDefenseLoss : 1.0f);
         }
 
         /// <summary>Defence against a certain attacker, with the help of the defender's allies.</summary>

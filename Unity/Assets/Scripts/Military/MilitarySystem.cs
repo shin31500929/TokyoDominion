@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using TokyoDominion.Diplomacy;
 using TokyoDominion.Economy;
+using TokyoDominion.Intrigue;
 using TokyoDominion.Municipality;
 using TokyoDominion.Roulette;
 
@@ -36,6 +37,7 @@ namespace TokyoDominion.Military
             this.adjacency = adjacency;
             Diplomacy = new DiplomacySystem(this, economy);
             Assist = new AssistSystem(this, economy);
+            Intrigue = new IntrigueSystem(this, economy);
             Reseed(seed);
 
             for (int index = 0; index < economy.AllStates.Count; index++)
@@ -60,6 +62,9 @@ namespace TokyoDominion.Military
 
         /// <summary>The special assist roulette.</summary>
         public AssistSystem Assist { get; }
+
+        /// <summary>The player's intrigues (調略) against other factions.</summary>
+        public IntrigueSystem Intrigue { get; }
         public IReadOnlyList<Faction> Factions => factions;
         public MunicipalityAdjacency Adjacency => adjacency;
 
@@ -254,6 +259,12 @@ namespace TokyoDominion.Military
         public bool IsGuarded(Faction faction)
         {
             return faction != null && faction.GuardUntilTurn > Diplomacy.CurrentTurn;
+        }
+
+        /// <summary>True while an intrigue weakens the faction's defence.</summary>
+        public bool IsDisrupted(Faction faction)
+        {
+            return faction != null && faction.DisruptedUntilTurn > Diplomacy.CurrentTurn;
         }
 
         /// <summary>The faction's money: what its capital holds.</summary>
@@ -539,6 +550,7 @@ namespace TokyoDominion.Military
             ai = new FactionAI(this, economy, random);
             Diplomacy.Reseed(random);
             Assist.Reseed(random);
+            Intrigue.Reseed(random);
             economy.Dice = random;
         }
 
@@ -568,6 +580,7 @@ namespace TokyoDominion.Military
             Assist.SpinForOthers();
             ai.TakeTurns(newTurn - 1);
             Diplomacy.ProcessTurnEnd(newTurn);
+            Intrigue.ProcessTurnEnd();
             Assist.OfferToPlayer();
 
             MunicipalitySnapshot reportBase = economy.Player.Id == before.Id ? before : new MunicipalitySnapshot(economy.Player);

@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Text;
 using TokyoDominion.Diplomacy;
 using TokyoDominion.Economy;
+using TokyoDominion.Intrigue;
 using TokyoDominion.Military;
 using TokyoDominion.Roulette;
 
@@ -111,8 +112,8 @@ namespace TokyoDominion.UI
                 case StatTopic.Treasury:
                     return new List<string>
                     {
-                        "政策、部隊編成、軍事訓練の費用になる",
-                        "ルーレットの前に追加で使うと、政策・部隊編成・訓練・外交の提案は成功率が" +
+                        "政策、部隊編成、軍事訓練、調略の費用になる",
+                        "ルーレットの前に追加で使うと、政策・部隊編成・訓練・外交の提案・調略は成功率が" +
                         $"1段階ごとに+{Percent(RouletteBalance.BoostChance)}、侵攻は攻撃力が" +
                         $"+{Percent(RouletteBalance.InvasionBoostStrength)}（{RouletteBalance.MaxBoost}段階まで）",
                         $"兵の維持費を払えないと、全領土で兵の{Percent(MilitaryBalance.DesertionRate)}が離脱する",
@@ -155,7 +156,11 @@ namespace TokyoDominion.UI
                 case StatTopic.Infrastructure:
                     return new List<string> { LivingEffect(EconomyBalance.LivingInfrastructureWeight) };
                 case StatTopic.Security:
-                    return new List<string> { LivingEffect(EconomyBalance.LivingSecurityWeight) };
+                    return new List<string>
+                    {
+                        LivingEffect(EconomyBalance.LivingSecurityWeight),
+                        "相手の首都の治安が低いほど、調略の「かく乱工作」が成功しやすい",
+                    };
                 case StatTopic.Training:
                     return new List<string>
                     {
@@ -170,6 +175,7 @@ namespace TokyoDominion.UI
                         $"受諾の見込みは、外交{DiplomacyBalance.DiplomacyMiddle:0}を基準に1上がるごとに" +
                         $"+{DiplomacyBalance.ProposerDiplomacyWeight:0.0}%（最大±{DiplomacyBalance.MaxDiplomacyBonus:0}%）",
                         "同盟相手だけが残ったときの「統一ルーレット」も、首都の外交が高いほど成功しやすい",
+                        "首都の外交が高いほど、外交画面の「調略」が成功しやすい",
                         "他の勢力は、首都の外交が低いほど条約を破りやすい",
                     };
                 case StatTopic.Stability:
@@ -178,6 +184,7 @@ namespace TokyoDominion.UI
                         $"高いほど毎ターンの税収が増える（0で{EconomyBalance.StabilityFactor(0.0f):0.0}倍、" +
                         $"100で{EconomyBalance.StabilityFactor(100.0f):0.0}倍）",
                         LivingEffect(EconomyBalance.LivingStabilityWeight),
+                        "相手の首都の安定が低いほど、調略の「寝返り工作」が成功しやすい",
                     };
                 case StatTopic.Difficulty:
                     return new List<string>
@@ -221,6 +228,8 @@ namespace TokyoDominion.UI
                     {
                         $"軍事の「部隊編成」で、上限の{Percent(MilitaryBalance.RecruitShare)}まで一度に増やせる。「一括編成」なら全領土をまとめて編成できる",
                         "隣り合う自分の領土から移動できる",
+                        $"調略の「寝返り工作」が成功すると、相手の兵の最大{Percent(IntrigueBalance.DefectionShare)}が" +
+                        "首都に加わる（上限を超えてもよい）",
                         "戦いで減る。攻めて敗れると、反撃を受けてさらに減ることがある",
                         $"領土が2つ以上あると、統治コストで毎ターン減る（1つ増えるごとに" +
                         $"{Percent(MilitaryBalance.GoverningRate)}、最大{Percent(MilitaryBalance.MaxGoverningRate)}）",
