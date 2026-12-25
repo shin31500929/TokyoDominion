@@ -125,6 +125,10 @@ namespace TokyoDominion.UI
             fitter.aspectMode = AspectRatioFitter.AspectMode.EnvelopeParent;
         }
 
+        /// <summary>
+        /// A text. Taps go through it: even an empty text would otherwise take the taps meant for a button
+        /// that lies under it.
+        /// </summary>
         public static Text CreateText(Transform parent, string name, string value, Vector2 position,
             Vector2 size, int fontSize, TextAnchor alignment, bool bold = false)
         {
@@ -139,6 +143,7 @@ namespace TokyoDominion.UI
             text.fontStyle = bold && !HasBundledFont(bold) ? FontStyle.Bold : FontStyle.Normal;
             text.horizontalOverflow = HorizontalWrapMode.Wrap;
             text.verticalOverflow = VerticalWrapMode.Overflow;
+            text.raycastTarget = false;
             return text;
         }
 
@@ -155,9 +160,8 @@ namespace TokyoDominion.UI
             SetTints(button);
             button.onClick.AddListener(onClick);
 
-            Text text = CreateText(buttonObject.transform, label + "Label", label, Vector2.zero,
+            CreateText(buttonObject.transform, label + "Label", label, Vector2.zero,
                 size, fontSize, TextAnchor.MiddleCenter, true);
-            text.raycastTarget = false;
             return button;
         }
 

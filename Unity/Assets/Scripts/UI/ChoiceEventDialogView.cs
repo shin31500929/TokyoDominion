@@ -134,7 +134,6 @@ namespace TokyoDominion.UI
             Text effects = ScreenUIFactory.CreateText(button.transform, "Effects", string.Empty,
                 new Vector2(0.0f, -19.0f), new Vector2(textWidth, 60.0f), 21, TextAnchor.MiddleLeft);
             effects.lineSpacing = 1.15f;
-            effects.raycastTarget = false;
             return new OptionCard { Button = button, Label = label, Effects = effects };
         }
 

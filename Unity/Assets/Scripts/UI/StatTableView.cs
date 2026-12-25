@@ -24,6 +24,11 @@ namespace TokyoDominion.UI
         private static readonly Color GaugeBackColor = new Color(1.0f, 1.0f, 1.0f, 0.10f);
         private static readonly Color MiddleColor = new Color(0.52f, 0.58f, 0.86f);
 
+        /// <summary>Sizes in a tile, which has its value and gauge below its label.</summary>
+        private const float TilePadding = 8.0f;
+        private const float TileValueWidth = 64.0f;
+
+        private string ratingFormat = "0";
         private Text[] captions;
         private Text[] values;
         private RectTransform[] gauges;
@@ -45,6 +50,23 @@ namespace TokyoDominion.UI
             return Create(parent, name, top, width, rowHeight, fontSize, 1, true, labels);
         }
 
+        /// <summary>One row of tiles, each with a rating from 0 to 100, to one decimal, and its gauge.</summary>
+        /// <param name="top">The middle of the row's top edge.</param>
+        public static StatTableView CreateRatingTiles(Transform parent, string name, Vector2 top, Vector2 size,
+            float gap, params string[] labels)
+        {
+            StatTableView table = CreateEmpty(parent, name, top, size, labels.Length);
+            table.ratingFormat = "0.0";
+            var tileSize = new Vector2((size.x - gap * (labels.Length - 1)) / labels.Length, size.y);
+            for (int index = 0; index < labels.Length; index++)
+            {
+                float x = -size.x * 0.5f + tileSize.x * 0.5f + index * (tileSize.x + gap);
+                table.BuildTile(index, labels[index], new Vector2(x, 0.0f), tileSize);
+            }
+
+            return table;
+        }
+
         /// <summary>Sets the values, in the order of the labels, and shows the table.</summary>
         public void ShowFacts(params string[] facts)
         {
@@ -62,7 +84,7 @@ namespace TokyoDominion.UI
             for (int index = 0; index < values.Length; index++)
             {
                 float rating = ratings[index];
-                values[index].text = $"{rating:0}";
+                values[index].text = rating.ToString(ratingFormat);
 
                 float width = gauges[index].sizeDelta.x;
                 float filled = width * Mathf.Clamp01(rating / MaxRating);
@@ -98,14 +120,7 @@ namespace TokyoDominion.UI
         {
             int rows = (labels.Length + columns - 1) / columns;
             float height = rows * rowHeight;
-            GameObject root = ScreenUIFactory.CreateRectObject(name, parent, top - new Vector2(0.0f, height * 0.5f),
-                new Vector2(width, height));
-            StatTableView table = root.AddComponent<StatTableView>();
-            table.captions = new Text[labels.Length];
-            table.values = new Text[labels.Length];
-            table.gauges = new RectTransform[labels.Length];
-            table.fills = new Image[labels.Length];
-
+            StatTableView table = CreateEmpty(parent, name, top, new Vector2(width, height), labels.Length);
             float cellWidth = (width - ColumnGap * (columns - 1)) / columns;
             for (int index = 0; index < labels.Length; index++)
             {
@@ -116,6 +131,44 @@ namespace TokyoDominion.UI
             }
 
             return table;
+        }
+
+        private static StatTableView CreateEmpty(Transform parent, string name, Vector2 top, Vector2 size, int count)
+        {
+            StatTableView table = ScreenUIFactory
+                .CreateRectObject(name, parent, top - new Vector2(0.0f, size.y * 0.5f), size)
+                .AddComponent<StatTableView>();
+            table.captions = new Text[count];
+            table.values = new Text[count];
+            table.gauges = new RectTransform[count];
+            table.fills = new Image[count];
+            return table;
+        }
+
+        private void BuildTile(int index, string label, Vector2 center, Vector2 size)
+        {
+            Transform card = ScreenUIFactory.CreateCard(transform, label + "Card", center, size, UITheme.Card).transform;
+            Transform tile = ScreenUIFactory.CreateRectObject(label + "Tile", card, Vector2.zero, size).transform;
+            float left = -size.x * 0.5f + TilePadding;
+            float right = size.x * 0.5f - TilePadding;
+            Text caption = ScreenUIFactory.CreateText(tile, "Label", label, new Vector2(0.0f, size.y * 0.24f),
+                new Vector2(right - left, 24.0f), 18, TextAnchor.MiddleLeft);
+            caption.color = UITheme.SubtleText;
+            captions[index] = caption;
+            float valueY = -size.y * 0.2f;
+            values[index] = ScreenUIFactory.CreateText(tile, "Value", string.Empty,
+                new Vector2(left + TileValueWidth * 0.5f, valueY), new Vector2(TileValueWidth, 28.0f), 24,
+                TextAnchor.MiddleLeft, true);
+            values[index].horizontalOverflow = HorizontalWrapMode.Overflow;
+            BuildGauge(index, tile, left + TileValueWidth + 6.0f, right, valueY);
+        }
+
+        private void BuildGauge(int index, Transform parent, float left, float right, float y)
+        {
+            Image back = ScreenUIFactory.CreateImage(parent, "Gauge", new Vector2((left + right) * 0.5f, y),
+                new Vector2(right - left, GaugeHeight), GaugeBackColor);
+            gauges[index] = back.rectTransform;
+            fills[index] = ScreenUIFactory.CreateImage(back.transform, "Fill", Vector2.zero, Vector2.zero, MiddleColor);
         }
 
         private void BuildCell(int index, string label, Vector2 center, Vector2 size, int fontSize, bool hasGauge)
@@ -132,13 +185,8 @@ namespace TokyoDominion.UI
 
             if (hasGauge)
             {
-                float left = -size.x * 0.5f + fontSize * RatingLabelWidth;
-                float right = size.x * 0.5f - fontSize * RatingValueWidth;
-                Image back = ScreenUIFactory.CreateImage(cell, "Gauge", new Vector2((left + right) * 0.5f, 0.0f),
-                    new Vector2(right - left, GaugeHeight), GaugeBackColor);
-                gauges[index] = back.rectTransform;
-                fills[index] = ScreenUIFactory.CreateImage(back.transform, "Fill", Vector2.zero, Vector2.zero,
-                    MiddleColor);
+                BuildGauge(index, cell, -size.x * 0.5f + fontSize * RatingLabelWidth,
+                    size.x * 0.5f - fontSize * RatingValueWidth, 0.0f);
             }
         }
     }

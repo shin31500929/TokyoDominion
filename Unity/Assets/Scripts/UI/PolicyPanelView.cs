@@ -11,7 +11,7 @@ namespace TokyoDominion.UI
     /// <summary>
     /// The 内政 / 経済 / ご当地 screen that covers the map and the details, for one of the player's territories: the money on
     /// hand, the territory's income and budget, and a card for each policy with its
-    /// predicted effect, cost and a button. ご当地 also shows the territory's local ability.
+    /// predicted effect, cost and a button. 内政 and 経済 show the territory's ratings above the cards. ご当地 also shows the territory's local ability.
     /// </summary>
     public sealed class PolicyPanelView : MonoBehaviour
     {
@@ -19,6 +19,7 @@ namespace TokyoDominion.UI
         private static readonly Color SubtleTextColor = UITheme.SubtleText;
 
         private const float HeaderHeight = 114.0f;
+        private const float RatingsHeight = 64.0f;
         private const float CardGap = 10.0f;
         private const float FooterHeight = 40.0f;
         private const float ButtonHeight = 80.0f;
@@ -32,6 +33,7 @@ namespace TokyoDominion.UI
         private RectTransform cardArea;
         private Text titleText;
         private Text summaryText;
+        private StatTableView ratingTiles;
         private Text resultText;
 
         public PolicyCategory Category { get; private set; }
@@ -41,6 +43,9 @@ namespace TokyoDominion.UI
 
         /// <summary>Raised when the player tries a policy, to open the roulette window.</summary>
         internal event Action<RouletteRequest> RouletteRequested;
+
+        /// <summary>Raised when the player taps a rating, to explain it.</summary>
+        internal event Action<StatTopic> ExplanationRequested;
 
         public static PolicyPanelView Create(Transform parent, Vector2 position, Vector2 size)
         {
@@ -96,7 +101,27 @@ namespace TokyoDominion.UI
                 $"年間予算 {EconomyFormat.Money(target.Revenue)}\n" +
                 $"<size=19>対象はマップで選んだ領土。{EconomyFormat.GetCategoryLabel(Category)}政策は" +
                 $"あと{economy.PoliciesLeft(Category)}回（勢力全体で毎ターン、分類ごとに1回）。成否はルーレットで決まります</size>";
+            RefreshRatings();
             RebuildCards();
+        }
+
+        /// <summary>Shows the target's ratings, except on ご当地, whose cards need the height.</summary>
+        private void RefreshRatings()
+        {
+            float used = HeaderHeight;
+            if (Category == PolicyCategory.Local)
+            {
+                ratingTiles.Hide();
+            }
+            else
+            {
+                ratingTiles.ShowRatings(target.Economy, target.Industry, target.Infrastructure, target.Security,
+                    target.Military, target.Diplomacy, target.Stability);
+                used += RatingsHeight + CardGap;
+            }
+
+            cardArea.anchoredPosition = new Vector2(0.0f, (FooterHeight - used) * 0.5f);
+            cardArea.sizeDelta = new Vector2(size.x - 40.0f, size.y - used - FooterHeight);
         }
 
         private void Build()
@@ -115,10 +140,14 @@ namespace TokyoDominion.UI
                 new Vector2(0.0f, -size.y * 0.5f + 22.0f), new Vector2(innerWidth, 32.0f), 20,
                 TextAnchor.MiddleLeft, true);
 
-            GameObject area = ScreenUIFactory.CreateRectObject("PolicyCards", transform,
-                new Vector2(0.0f, (FooterHeight - HeaderHeight) * 0.5f),
-                new Vector2(innerWidth, size.y - HeaderHeight - FooterHeight));
-            cardArea = area.GetComponent<RectTransform>();
+            ratingTiles = StatTableView.CreateRatingTiles(transform, "PolicyRatings",
+                new Vector2(0.0f, top - HeaderHeight), new Vector2(innerWidth, RatingsHeight), 6.0f,
+                Array.ConvertAll(StatGuide.Ratings, StatGuide.GetLabel));
+            ratingTiles.ExplainOnTap(topic => ExplanationRequested?.Invoke(topic), StatGuide.Ratings);
+
+            // RefreshRatings gives it its size.
+            cardArea = ScreenUIFactory.CreateRectObject("PolicyCards", transform, Vector2.zero, Vector2.zero)
+                .GetComponent<RectTransform>();
         }
 
         private void RebuildCards()
@@ -160,13 +189,13 @@ namespace TokyoDominion.UI
             float top = cardSize.y * 0.5f;
             float bottom = -cardSize.y * 0.5f;
 
-            ScreenUIFactory.CreateText(cardTransform, "Name", policy.Name, new Vector2(0.0f, top - 26.0f),
+            ScreenUIFactory.CreateText(cardTransform, "Name", policy.Name, new Vector2(0.0f, top - 24.0f),
                 new Vector2(innerWidth, 36.0f), 26, TextAnchor.MiddleLeft, true);
             Text description = ScreenUIFactory.CreateText(cardTransform, "Description", policy.Description,
-                new Vector2(0.0f, top - 70.0f), new Vector2(innerWidth, 46.0f), 18, TextAnchor.UpperLeft);
+                new Vector2(0.0f, top - 65.0f), new Vector2(innerWidth, 44.0f), 18, TextAnchor.UpperLeft);
             description.color = SubtleTextColor;
             ScreenUIFactory.CreateText(cardTransform, "Effects", DescribeEffects(policy, target),
-                new Vector2(0.0f, top - 120.0f), new Vector2(innerWidth, 50.0f), 20, TextAnchor.UpperLeft);
+                new Vector2(0.0f, top - 101.0f), new Vector2(innerWidth, 26.0f), 20, TextAnchor.UpperLeft);
 
             BuildCostAndButton(cardTransform, policy, new Vector2(0.0f, bottom + ButtonHeight * 0.5f + 12.0f), innerWidth);
             return card.gameObject;

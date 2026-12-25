@@ -242,6 +242,7 @@ namespace TokyoDominion.UI
             GetWideArea(out Vector2 position, out Vector2 size);
             policyPanel = PolicyPanelView.Create(parent, position, size);
             policyPanel.PolicyExecuted += OnPolicyExecuted;
+            policyPanel.ExplanationRequested += ExplainStat;
             policyPanel.Hide();
         }
 

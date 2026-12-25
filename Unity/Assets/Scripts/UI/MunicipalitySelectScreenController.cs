@@ -14,15 +14,16 @@ namespace TokyoDominion.UI
     {
         public const string SceneName = "MunicipalitySelectScene";
 
-        private static readonly Vector2 ListButtonSize = new Vector2(138.0f, 76.0f);
         private const float ListX = -290.0f;
         private const float ListWidth = 760.0f;
-        private const int ListColumns = 5;
+        private const float ListHeight = 404.0f;
+        private const float ListPadding = 10.0f;
+        private const float ListGap = 6.0f;
 
         private readonly Dictionary<string, Button> regionButtons = new Dictionary<string, Button>();
         private readonly Dictionary<string, Button> municipalityButtons = new Dictionary<string, Button>();
 
-        private RectTransform listContent;
+        private Transform listArea;
         private MunicipalityLocatorMap locatorMap;
         private Text nameText;
         private Text summaryText;
@@ -53,31 +54,33 @@ namespace TokyoDominion.UI
         {
             Canvas canvas = ScreenUIFactory.CreateCanvas("MunicipalitySelectCanvas");
             ScreenUIFactory.CreateBackdrop(canvas.transform, 1.0f);
-            ScreenUIFactory.CreateImage(canvas.transform, "SelectTitleAccent", new Vector2(-664.0f, 344.0f),
+            ScreenUIFactory.CreateImage(canvas.transform, "SelectTitleAccent", new Vector2(-664.0f, 332.0f),
                 new Vector2(8.0f, 42.0f), UITheme.Primary);
             ScreenUIFactory.CreateText(canvas.transform, "SelectTitle", "自治体を選択",
-                new Vector2(-276.0f, 344.0f), new Vector2(740.0f, 54.0f), 36,
+                new Vector2(-528.0f, 332.0f), new Vector2(240.0f, 54.0f), 36,
                 TextAnchor.MiddleLeft, true);
 
-            float tabX = ListX - 256.0f;
+            // Beside the title, which leaves the height for the list.
+            const float tabWidth = 164.0f;
+            const float tabPitch = tabWidth + 8.0f;
+            float tabX = ListX + ListWidth * 0.5f - tabWidth * 0.5f - tabPitch * (MunicipalityLabels.RegionOrder.Length - 1);
             foreach (string region in MunicipalityLabels.RegionOrder)
             {
                 string capturedRegion = region;
                 int count = municipalities.GetByRegion(region).Count;
                 string label = $"{MunicipalityLabels.GetRegionLabel(region)}（{count}）";
-                Button tab = ScreenUIFactory.CreateButton(canvas.transform, label, new Vector2(tabX, 270.0f),
-                    new Vector2(248.0f, 78.0f), () => ShowRegion(capturedRegion), 27);
+                Button tab = ScreenUIFactory.CreateButton(canvas.transform, label, new Vector2(tabX, 332.0f),
+                    new Vector2(tabWidth, 78.0f), () => ShowRegion(capturedRegion), 25);
                 regionButtons[region] = tab;
-                tabX += 256.0f;
+                tabX += tabPitch;
             }
 
-            listContent = ScreenUIFactory.CreateScrollGrid(canvas.transform, "MunicipalityList",
-                new Vector2(ListX, 60.0f), new Vector2(ListWidth, 324.0f), ListButtonSize,
-                new Vector2(8.0f, 8.0f), ListColumns);
+            listArea = ScreenUIFactory.CreateCard(canvas.transform, "MunicipalityList", new Vector2(ListX, 83.0f),
+                new Vector2(ListWidth, ListHeight), UITheme.Inset).transform;
             if (mapShapes != null && mapShapes.Count > 0)
             {
-                locatorMap = MunicipalityLocatorMap.Create(canvas.transform, new Vector2(ListX, -240.0f),
-                    new Vector2(ListWidth, 262.0f), mapShapes, municipalities);
+                locatorMap = MunicipalityLocatorMap.Create(canvas.transform, new Vector2(ListX, -249.0f),
+                    new Vector2(ListWidth, 246.0f), mapShapes, municipalities);
                 locatorMap.MunicipalityTapped += SelectFromMap;
             }
 
@@ -127,7 +130,7 @@ namespace TokyoDominion.UI
         private void ShowRegion(string region)
         {
             GameManager gameManager = GameManager.Instance;
-            if (gameManager == null || listContent == null)
+            if (gameManager == null || listArea == null)
             {
                 return;
             }
@@ -138,22 +141,35 @@ namespace TokyoDominion.UI
                 ScreenUIFactory.SetButtonState(entry.Value, entry.Key == region);
             }
 
-            for (int index = listContent.childCount - 1; index >= 0; index--)
+            foreach (Button button in municipalityButtons.Values)
             {
-                Destroy(listContent.GetChild(index).gameObject);
+                Destroy(button.gameObject);
             }
 
             municipalityButtons.Clear();
-            foreach (MunicipalityData municipality in gameManager.Municipalities.GetByRegion(region))
-            {
-                string municipalityId = municipality.Id;
-                Button button = ScreenUIFactory.CreateButton(listContent, municipality.Name, Vector2.zero,
-                    ListButtonSize, () => SelectMunicipality(municipalityId), 25);
-                municipalityButtons[municipalityId] = button;
-            }
-
-            listContent.anchoredPosition = Vector2.zero;
+            BuildList(gameManager.Municipalities.GetByRegion(region));
             RefreshMunicipalityButtons();
+        }
+
+        /// <summary>Fills the list's area with a button for each municipality, so that all are in view at once.</summary>
+        private void BuildList(IReadOnlyList<MunicipalityData> municipalities)
+        {
+            // The nine islands get larger buttons; 多摩, the longest list, fills five rows of six.
+            int columns = municipalities.Count <= 9 ? 3 : 6;
+            int rows = Mathf.Max(1, (municipalities.Count + columns - 1) / columns);
+            var area = new Vector2(ListWidth - ListPadding * 2.0f, ListHeight - ListPadding * 2.0f);
+            var buttonSize = new Vector2((area.x - ListGap * (columns - 1)) / columns,
+                (area.y - ListGap * (rows - 1)) / rows);
+            for (int index = 0; index < municipalities.Count; index++)
+            {
+                string municipalityId = municipalities[index].Id;
+                var position = new Vector2(
+                    -area.x * 0.5f + buttonSize.x * 0.5f + index % columns * (buttonSize.x + ListGap),
+                    area.y * 0.5f - buttonSize.y * 0.5f - index / columns * (buttonSize.y + ListGap));
+                municipalityButtons[municipalityId] = ScreenUIFactory.CreateButton(listArea,
+                    municipalities[index].Name, position, buttonSize, () => SelectMunicipality(municipalityId),
+                    columns == 3 ? 28 : 22);
+            }
         }
 
         /// <summary>Selects a municipality tapped on the map, opening the tab that lists it.</summary>
