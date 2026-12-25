@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
@@ -13,6 +14,9 @@ namespace TokyoDominion.UI
         /// </summary>
         public const float LayoutWidth = 1360.0f;
         public const float LayoutHeight = 765.0f;
+
+        /// <summary>The size of what has to cover the whole screen, whatever its aspect ratio.</summary>
+        public static readonly Vector2 OverlaySize = new Vector2(3840.0f, 2160.0f);
 
         private const string BackdropPath = "Title/Backdrop";
 
@@ -155,18 +159,25 @@ namespace TokyoDominion.UI
             image.Style = PlateStyle.Button;
             image.color = UITheme.Button;
 
-            Button button = buttonObject.AddComponent<Button>();
-            button.targetGraphic = image;
-            SetTints(button);
-            button.onClick.AddListener(onClick);
-
+            Button button = MakeButton(image, onClick);
             CreateText(buttonObject.transform, label + "Label", label, Vector2.zero,
                 size, fontSize, TextAnchor.MiddleCenter, true);
             return button;
         }
 
+        /// <summary>Makes a plate react to taps as a button.</summary>
+        public static Button MakeButton(Image plate, UnityEngine.Events.UnityAction onClick)
+        {
+            plate.raycastTarget = true;
+            Button button = plate.gameObject.AddComponent<Button>();
+            button.targetGraphic = plate;
+            SetTints(button);
+            button.onClick.AddListener(onClick);
+            return button;
+        }
+
         /// <summary>Makes a button brighten when pointed at, darken when pressed and fade when disabled.</summary>
-        public static void SetTints(Button button)
+        private static void SetTints(Button button)
         {
             const float rest = 1.0f / TintRange;
             ColorBlock colors = button.colors;
@@ -208,6 +219,35 @@ namespace TokyoDominion.UI
             image.color = highlighted ? UITheme.Primary : (muted ? UITheme.MutedButton : UITheme.Button);
         }
 
+        /// <summary>
+        /// Shows what a button does, in its colour, or why it cannot be pressed now.
+        /// </summary>
+        /// <param name="blocker">Why not, or null when it can be pressed.</param>
+        public static void SetAction(Button button, string blocker, string label, Color color)
+        {
+            button.interactable = blocker == null;
+            ((Image)button.targetGraphic).color = blocker == null ? color : UITheme.MutedButton;
+            button.GetComponentInChildren<Text>(true).text = blocker ?? label;
+        }
+
+        public static void AddOutline(Text text, Color color, float width)
+        {
+            Outline outline = text.gameObject.AddComponent<Outline>();
+            outline.effectColor = color;
+            outline.effectDistance = new Vector2(width, -width);
+        }
+
+        /// <summary>Removes what an earlier refresh made.</summary>
+        public static void DestroyAll(List<GameObject> objects)
+        {
+            foreach (GameObject item in objects)
+            {
+                Object.Destroy(item);
+            }
+
+            objects.Clear();
+        }
+
         public static RectTransform CreateScrollGrid(Transform parent, string name, Vector2 position,
             Vector2 size, Vector2 cellSize, Vector2 spacing, int columns)
         {
@@ -215,11 +255,7 @@ namespace TokyoDominion.UI
             PlateImage scrollBackground = scrollObject.AddComponent<PlateImage>();
             scrollBackground.Style = PlateStyle.Card;
             scrollBackground.color = UITheme.Inset;
-            ScrollRect scrollRect = scrollObject.AddComponent<ScrollRect>();
-            scrollRect.horizontal = false;
-            scrollRect.vertical = true;
-            scrollRect.movementType = ScrollRect.MovementType.Clamped;
-            scrollRect.scrollSensitivity = 30.0f;
+            ScrollRect scrollRect = AddVerticalScroll(scrollObject);
 
             GameObject viewportObject = CreateRectObject(name + "Viewport", scrollObject.transform,
                 Vector2.zero, Vector2.zero);
@@ -264,11 +300,7 @@ namespace TokyoDominion.UI
             // Invisible, but it lets a drag that starts between the items scroll too.
             Image area = CreateImage(parent, name, position, size, Color.clear, true);
             area.gameObject.AddComponent<RectMask2D>();
-            ScrollRect scrollRect = area.gameObject.AddComponent<ScrollRect>();
-            scrollRect.horizontal = false;
-            scrollRect.vertical = true;
-            scrollRect.movementType = ScrollRect.MovementType.Clamped;
-            scrollRect.scrollSensitivity = 30.0f;
+            ScrollRect scrollRect = AddVerticalScroll(area.gameObject);
 
             RectTransform content = CreateRectObject(name + "Content", area.transform, Vector2.zero, size)
                 .GetComponent<RectTransform>();
@@ -283,6 +315,16 @@ namespace TokyoDominion.UI
             origin.anchorMin = new Vector2(0.5f, 1.0f);
             origin.anchorMax = new Vector2(0.5f, 1.0f);
             return origin;
+        }
+
+        private static ScrollRect AddVerticalScroll(GameObject area)
+        {
+            ScrollRect scrollRect = area.AddComponent<ScrollRect>();
+            scrollRect.horizontal = false;
+            scrollRect.vertical = true;
+            scrollRect.movementType = ScrollRect.MovementType.Clamped;
+            scrollRect.scrollSensitivity = 30.0f;
+            return scrollRect;
         }
 
         /// <summary>Sets how much there is to scroll in an area made by <see cref="CreateScrollArea"/>.</summary>
@@ -318,6 +360,63 @@ namespace TokyoDominion.UI
         public static Image CreatePanel(Transform parent, string name, Vector2 position, Vector2 size)
         {
             return CreatePlate(parent, name, position, size, PlateStyle.Panel, UITheme.Panel);
+        }
+
+        /// <summary>A panel for a command screen. Taps do not reach what it covers.</summary>
+        public static Image CreateScreenPanel(Transform parent, string name, Vector2 position, Vector2 size)
+        {
+            Image panel = CreatePanel(parent, name, position, size);
+            panel.raycastTarget = true;
+            return panel;
+        }
+
+        /// <summary>The title at the top of a command screen, behind a red mark. Returns its text.</summary>
+        public static Text CreateScreenTitle(Transform panel, string name, Vector2 panelSize)
+        {
+            float innerWidth = panelSize.x - 40.0f;
+            float y = panelSize.y * 0.5f - 32.0f;
+            CreateImage(panel, name + "Accent", new Vector2(-innerWidth * 0.5f + 4.0f, y), new Vector2(8.0f, 38.0f),
+                UITheme.Primary);
+            return CreateText(panel, name, string.Empty, new Vector2(10.0f, y), new Vector2(innerWidth - 20.0f, 44.0f),
+                32, TextAnchor.MiddleLeft, true);
+        }
+
+        /// <summary>The line at the bottom of a command screen that tells how the last action went.</summary>
+        public static Text CreateScreenResult(Transform panel, string name, Vector2 panelSize)
+        {
+            return CreateText(panel, name, string.Empty, new Vector2(0.0f, -panelSize.y * 0.5f + 22.0f),
+                new Vector2(panelSize.x - 40.0f, 32.0f), 20, TextAnchor.MiddleLeft, true);
+        }
+
+        /// <summary>Darkens the whole screen behind a dialog and takes every tap meant for what is under it.</summary>
+        public static Image CreateOverlay(Transform parent, string name)
+        {
+            return CreateImage(parent, name, Vector2.zero, OverlaySize, UITheme.Shade, true);
+        }
+
+        /// <summary>
+        /// Builds a dialog with a title that closes with its button or a tap beside it. Returns the dialog.
+        /// </summary>
+        /// <param name="padding">From the dialog's sides to its content.</param>
+        /// <param name="headerY">The height of the title and the button.</param>
+        public static Transform CreateClosableDialog(Transform root, string name, string title, Vector2 size,
+            float padding, float headerY, UnityEngine.Events.UnityAction onClose)
+        {
+            // The shade is beside the dialog, not around it: a tap inside the dialog must not close it.
+            Image shade = CreateImage(root, "Shade", Vector2.zero, Vector2.zero, UITheme.Shade, true);
+            Stretch(shade.rectTransform);
+            Button shadeButton = shade.gameObject.AddComponent<Button>();
+            shadeButton.transition = Selectable.Transition.None;
+            shadeButton.onClick.AddListener(onClose);
+
+            Transform dialog = CreateScreenPanel(root, name, Vector2.zero, size).transform;
+            float left = -size.x * 0.5f + padding;
+            CreateImage(dialog, "TitleAccent", new Vector2(left + 4.0f, headerY), new Vector2(8.0f, 44.0f),
+                UITheme.Primary);
+            CreateText(dialog, "Title", title, new Vector2(left + 270.0f, headerY), new Vector2(500.0f, 56.0f), 34,
+                TextAnchor.MiddleLeft, true);
+            CreateButton(dialog, "閉じる", new Vector2(-left - 90.0f, headerY), new Vector2(180.0f, 76.0f), onClose, 26);
+            return dialog;
         }
 
         /// <summary>A surface for one item inside a panel.</summary>

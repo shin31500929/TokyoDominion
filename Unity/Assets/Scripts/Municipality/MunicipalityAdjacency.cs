@@ -13,17 +13,14 @@ namespace TokyoDominion.Municipality
         [SerializeField] private string a;
         [SerializeField] private string b;
         [SerializeField] private string kind;
+        /// <summary>Approximate length of the shared land boundary; 0 for sea links.</summary>
         [SerializeField] private int boundaryMeters;
         [SerializeField] private string route;
 
         public string A => a;
         public string B => b;
         public string Kind => kind;
-        public bool IsLand => kind == KindLand;
         public bool IsSea => kind == KindSea;
-
-        /// <summary>Approximate length of the shared land boundary; 0 for sea links.</summary>
-        public int BoundaryMeters => boundaryMeters;
 
         /// <summary>Operator and route name of a sea link; empty for land links.</summary>
         public string Route => route;
@@ -82,12 +79,8 @@ namespace TokyoDominion.Municipality
     [Serializable]
     internal sealed class AdjacencyCatalog
     {
-        [SerializeField] private string landSource;
-        [SerializeField] private string seaSource;
         [SerializeField] private List<AdjacencyLink> links;
 
-        public string LandSource => landSource;
-        public string SeaSource => seaSource;
         public List<AdjacencyLink> Links => links;
     }
 
@@ -99,14 +92,8 @@ namespace TokyoDominion.Municipality
     {
         private static readonly IReadOnlyList<AdjacencyLink> NoLinks = new List<AdjacencyLink>().AsReadOnly();
 
-        private readonly List<AdjacencyLink> links = new List<AdjacencyLink>();
         private readonly Dictionary<string, List<AdjacencyLink>> linksById =
             new Dictionary<string, List<AdjacencyLink>>(StringComparer.Ordinal);
-
-        public IReadOnlyList<AdjacencyLink> AllLinks => links.AsReadOnly();
-        public int Count => links.Count;
-        public string LandSource { get; private set; }
-        public string SeaSource { get; private set; }
 
         /// <summary>
         /// Loads links and checks them against the loaded municipalities: known ids, no
@@ -120,20 +107,8 @@ namespace TokyoDominion.Municipality
                 return false;
             }
 
-            if (string.IsNullOrWhiteSpace(json))
+            if (!JsonData.TryParse(json, "Adjacency", out AdjacencyCatalog catalog, out error))
             {
-                error = "Adjacency JSON is empty.";
-                return false;
-            }
-
-            AdjacencyCatalog catalog;
-            try
-            {
-                catalog = JsonUtility.FromJson<AdjacencyCatalog>(json);
-            }
-            catch (ArgumentException exception)
-            {
-                error = $"Adjacency JSON could not be parsed: {exception.Message}";
                 return false;
             }
 
@@ -188,16 +163,12 @@ namespace TokyoDominion.Municipality
                 return false;
             }
 
-            links.Clear();
-            links.AddRange(catalog.Links);
             linksById.Clear();
             foreach (KeyValuePair<string, List<AdjacencyLink>> entry in loadedById)
             {
                 linksById.Add(entry.Key, entry.Value);
             }
 
-            LandSource = catalog.LandSource;
-            SeaSource = catalog.SeaSource;
             error = null;
             return true;
         }

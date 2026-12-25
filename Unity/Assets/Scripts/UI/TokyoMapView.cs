@@ -140,8 +140,6 @@ namespace TokyoDominion.UI
         /// <summary>Raised when the player asks for the 勢力ランキング.</summary>
         public event Action RankingRequested;
 
-        public string SelectedId => selectedId;
-
         public static TokyoMapView Create(Transform parent, Vector2 position, Vector2 size,
             MunicipalityMapShapes mapShapes, MunicipalityManager municipalityManager)
         {
@@ -451,21 +449,16 @@ namespace TokyoDominion.UI
                     Text label = ScreenUIFactory.CreateText(labelLayer, shape.Id + "Label", municipality.Name,
                         (shape.LabelPoint - mainlandCenter) * pixelsPerKm, new Vector2(240.0f, 40.0f),
                         LabelFontSize, TextAnchor.MiddleCenter, true);
-                    label.raycastTarget = false;
                     label.horizontalOverflow = HorizontalWrapMode.Overflow;
-                    Outline outline = label.gameObject.AddComponent<Outline>();
-                    outline.effectColor = new Color(0.0f, 0.0f, 0.0f, 0.85f);
-                    outline.effectDistance = new Vector2(1.5f, -1.5f);
+                    var outlineColor = new Color(0.0f, 0.0f, 0.0f, 0.85f);
+                    ScreenUIFactory.AddOutline(label, outlineColor, 1.5f);
                     labels[shape.Id] = label;
 
                     Text strength = ScreenUIFactory.CreateText(labelLayer, shape.Id + "Strength", string.Empty,
                         (shape.LabelPoint - mainlandCenter) * pixelsPerKm, new Vector2(160.0f, 30.0f),
                         StrengthFontSize, TextAnchor.MiddleCenter, true);
-                    strength.raycastTarget = false;
                     strength.color = StrengthTextColor;
-                    Outline strengthOutline = strength.gameObject.AddComponent<Outline>();
-                    strengthOutline.effectColor = outline.effectColor;
-                    strengthOutline.effectDistance = outline.effectDistance;
+                    ScreenUIFactory.AddOutline(strength, outlineColor, 1.5f);
                     strengthLabels[shape.Id] = strength;
                 }
             }
@@ -529,9 +522,8 @@ namespace TokyoDominion.UI
             {
                 ScreenUIFactory.CreateImage(card.transform, label + "Swatch", new Vector2(-75.0f, y),
                     new Vector2(24.0f, 24.0f), color);
-                Text text = ScreenUIFactory.CreateText(card.transform, label + "Text", label,
+                ScreenUIFactory.CreateText(card.transform, label + "Text", label,
                     new Vector2(25.0f, y), new Vector2(150.0f, 34.0f), 20, TextAnchor.MiddleLeft);
-                text.raycastTarget = false;
                 y -= 36.0f;
             }
 
@@ -545,11 +537,10 @@ namespace TokyoDominion.UI
         private void BuildIslandStrip(Vector2 position, Vector2 size)
         {
             Image strip = ScreenUIFactory.CreatePanel(transform, "IslandStrip", position, size);
-            Text caption = ScreenUIFactory.CreateText(strip.transform, "IslandCaption",
+            ScreenUIFactory.CreateText(strip.transform, "IslandCaption",
                 "島部（縮尺は島ごと。港区の竹芝桟橋と航路で結ばれています）",
                 new Vector2(8.0f, (size.y - IslandCaptionHeight) * 0.5f - 2.0f), new Vector2(size.x - 44.0f, IslandCaptionHeight),
                 18, TextAnchor.MiddleLeft);
-            caption.raycastTarget = false;
 
             List<MunicipalityShape> islands = shapes.GetByArea(MunicipalityShape.AreaIslands);
             if (islands.Count == 0)
@@ -569,19 +560,14 @@ namespace TokyoDominion.UI
 
                 Image cell = ScreenUIFactory.CreateCard(strip.transform, municipalityId + "Cell",
                     new Vector2(x, cellY), new Vector2(cellWidth, cellHeight), IslandCellColor);
-                cell.raycastTarget = true;
                 GameObject cellObject = cell.gameObject;
-                Button button = cellObject.AddComponent<Button>();
-                button.targetGraphic = cell;
-                ScreenUIFactory.SetTints(button);
-                button.onClick.AddListener(() => Select(municipalityId));
+                ScreenUIFactory.MakeButton(cell, () => Select(municipalityId));
                 islandCells[municipalityId] = cell;
 
-                Text name = ScreenUIFactory.CreateText(cellObject.transform, municipalityId + "Name",
+                ScreenUIFactory.CreateText(cellObject.transform, municipalityId + "Name",
                     municipality != null ? municipality.Name : municipalityId,
                     new Vector2(0.0f, cellHeight * 0.5f - 18.0f), new Vector2(cellWidth, 30.0f), 18,
                     TextAnchor.MiddleCenter, true);
-                name.raycastTarget = false;
 
                 var shapeArea = new Vector2(cellWidth - 16.0f, cellHeight - 48.0f);
                 float scale = Mathf.Min(shapeArea.x / shape.Bounds.Width, shapeArea.y / shape.Bounds.Height);

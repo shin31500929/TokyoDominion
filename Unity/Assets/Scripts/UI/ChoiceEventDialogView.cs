@@ -49,8 +49,7 @@ namespace TokyoDominion.UI
 
         public static ChoiceEventDialogView Create(Transform parent)
         {
-            Image shade = ScreenUIFactory.CreateImage(parent, "ChoiceEventOverlay", Vector2.zero,
-                new Vector2(3840.0f, 2160.0f), UITheme.Shade, true);
+            Image shade = ScreenUIFactory.CreateOverlay(parent, "ChoiceEventOverlay");
             ChoiceEventDialogView view = shade.gameObject.AddComponent<ChoiceEventDialogView>();
             view.Build();
             shade.gameObject.SetActive(false);

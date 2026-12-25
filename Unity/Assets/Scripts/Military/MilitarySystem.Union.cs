@@ -1,4 +1,3 @@
-using System;
 using System.Collections.Generic;
 using TokyoDominion.Diplomacy;
 using TokyoDominion.Economy;
@@ -51,13 +50,7 @@ namespace TokyoDominion.Military
         /// <summary>Cost (億円) of the extra money for the union roulette. A plain spin is free.</summary>
         public float GetUnionCost(int boost)
         {
-            float revenue = 0.0f;
-            foreach (MunicipalityState territory in GetTerritories(PlayerFaction.Id))
-            {
-                revenue += territory.Revenue;
-            }
-
-            return RouletteBalance.UnionBoostCost(revenue, boost);
+            return RouletteBalance.UnionBoostCost(GetBudget(PlayerFaction.Id), boost);
         }
 
         /// <summary>Why the roulette cannot be spun for this ally with this much extra money, or null when it can.</summary>

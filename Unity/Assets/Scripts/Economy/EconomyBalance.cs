@@ -95,10 +95,18 @@ namespace TokyoDominion.Economy
                    EconomyFactor(state.Data.Economy);
         }
 
+        /// <summary>
+        /// A price in whole steps of 0.1 億円 (10 million yen), and at least one, so that the smallest
+        /// villages still pay something.
+        /// </summary>
+        public static float Price(float amount)
+        {
+            return Math.Max(0.1f, (float)Math.Round(amount, 1));
+        }
+
         public static float PolicyCost(PolicyDefinition policy, MunicipalityState state)
         {
-            // At least 0.1 億円 (10 million yen) so the smallest villages still pay something.
-            return Math.Max(0.1f, (float)Math.Round(state.Revenue * policy.CostRate, 1));
+            return Price(state.Revenue * policy.CostRate);
         }
 
         /// <summary>

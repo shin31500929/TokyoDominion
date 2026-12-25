@@ -296,9 +296,7 @@ namespace TokyoDominion.Military
             {
                 foreach (AdjacencyLink link in military.GetEnemyLinks(source))
                 {
-                    if (!economy.TryGetState(link.GetOther(source.Id), out MunicipalityState target) ||
-                        (!mayTargetPlayer && target.OwnerId == military.PlayerFaction.Id) ||
-                        military.Diplomacy.GetInvasionBlocker(faction.Id, target.OwnerId) != null)
+                    if (!TryGetTarget(source, link, mayTargetPlayer, out MunicipalityState target))
                     {
                         continue;
                     }
@@ -335,6 +333,15 @@ namespace TokyoDominion.Military
 
             military.Intrigue.CarryOut(faction.Id, targetId, kind, ChooseBoost(treasury, cost, reserve));
             return targetId == military.PlayerFaction.Id;
+        }
+
+        /// <summary>The municipality at the other end of a link, if its faction may be invaded or plotted against.</summary>
+        private bool TryGetTarget(MunicipalityState source, AdjacencyLink link, bool mayTargetPlayer,
+            out MunicipalityState target)
+        {
+            return economy.TryGetState(link.GetOther(source.Id), out target) &&
+                   (mayTargetPlayer || target.OwnerId != military.PlayerFaction.Id) &&
+                   military.Diplomacy.GetInvasionBlocker(source.OwnerId, target.OwnerId) == null;
         }
 
         /// <summary>
@@ -383,15 +390,15 @@ namespace TokyoDominion.Military
 
                 foreach (AdjacencyLink link in military.GetEnemyLinks(source))
                 {
-                    if (!economy.TryGetState(link.GetOther(source.Id), out MunicipalityState target) ||
-                        (!mayAttackPlayer && target.OwnerId == military.PlayerFaction.Id) ||
-                        military.Diplomacy.GetInvasionBlocker(source.OwnerId, target.OwnerId) != null)
+                    if (!TryGetTarget(source, link, mayAttackPlayer, out MunicipalityState target))
                     {
                         continue;
                     }
 
                     float ratio = GetAdvantage(source, target, link.IsSea);
-                    float score = Math.Min(ratio, MilitaryBalance.AiSafeAdvantage) * GetPrize(target.OwnerId);
+                    // The prize is all the target's faction, by the troops its territories can keep. A tiny
+                    // neighbour is therefore only attacked when there is nothing better.
+                    float score = Math.Min(ratio, MilitaryBalance.AiSafeAdvantage) * military.GetTroopCap(target.OwnerId);
                     if (ratio >= MilitaryBalance.AiAttackMargin && score > bestScore)
                     {
                         bestSource = source;
@@ -420,24 +427,9 @@ namespace TokyoDominion.Military
         /// <summary>A large faction seldom bothers with one far smaller than itself.</summary>
         private bool IsWorthTheEffort(string attackerId, string targetId)
         {
-            float share = (float)GetPrize(targetId) / Math.Max(1, GetPrize(attackerId));
+            float share = (float)military.GetTroopCap(targetId) / Math.Max(1, military.GetTroopCap(attackerId));
             return random.NextDouble() < Math.Max(MilitaryBalance.AiMinorTargetChance,
                 share / MilitaryBalance.AiWorthwhileShare);
-        }
-
-        /// <summary>
-        /// How much there is to win from a faction: all its territories, by the troops they can keep. A tiny
-        /// neighbour is therefore only attacked when there is nothing better.
-        /// </summary>
-        private int GetPrize(string factionId)
-        {
-            int cap = 0;
-            foreach (MunicipalityState territory in military.GetTerritories(factionId))
-            {
-                cap += MilitaryBalance.TroopCap(territory);
-            }
-
-            return cap;
         }
 
         private static float TroopShare(MunicipalityState territory)

@@ -39,7 +39,7 @@ namespace TokyoDominion.UI
         public PolicyCategory Category { get; private set; }
 
         /// <summary>Raised after a policy has been carried out, so the rest of the screen can refresh.</summary>
-        public event Action<PolicyResult> PolicyExecuted;
+        public event Action PolicyExecuted;
 
         /// <summary>Raised when the player tries a policy, to open the roulette window.</summary>
         internal event Action<RouletteRequest> RouletteRequested;
@@ -49,9 +49,7 @@ namespace TokyoDominion.UI
 
         public static PolicyPanelView Create(Transform parent, Vector2 position, Vector2 size)
         {
-            Image background = ScreenUIFactory.CreatePanel(parent, "PolicyPanel", position, size);
-            // Taps must not reach what the panel covers.
-            background.raycastTarget = true;
+            Image background = ScreenUIFactory.CreateScreenPanel(parent, "PolicyPanel", position, size);
             PolicyPanelView view = background.gameObject.AddComponent<PolicyPanelView>();
             view.size = size;
             view.Build();
@@ -129,20 +127,14 @@ namespace TokyoDominion.UI
             float top = size.y * 0.5f;
             float innerWidth = size.x - 40.0f;
 
-            ScreenUIFactory.CreateImage(transform, "PolicyTitleAccent",
-                new Vector2(-innerWidth * 0.5f + 4.0f, top - 32.0f), new Vector2(8.0f, 38.0f), UITheme.Primary);
-            titleText = ScreenUIFactory.CreateText(transform, "PolicyTitle", string.Empty,
-                new Vector2(10.0f, top - 32.0f), new Vector2(innerWidth - 20.0f, 44.0f), 32, TextAnchor.MiddleLeft,
-                true);
+            titleText = ScreenUIFactory.CreateScreenTitle(transform, "PolicyTitle", size);
             summaryText = ScreenUIFactory.CreateText(transform, "PolicySummary", string.Empty,
                 new Vector2(0.0f, top - 82.0f), new Vector2(innerWidth, 56.0f), 22, TextAnchor.MiddleLeft);
-            resultText = ScreenUIFactory.CreateText(transform, "PolicyResult", string.Empty,
-                new Vector2(0.0f, -size.y * 0.5f + 22.0f), new Vector2(innerWidth, 32.0f), 20,
-                TextAnchor.MiddleLeft, true);
+            resultText = ScreenUIFactory.CreateScreenResult(transform, "PolicyResult", size);
 
             ratingTiles = StatTableView.CreateRatingTiles(transform, "PolicyRatings",
                 new Vector2(0.0f, top - HeaderHeight), new Vector2(innerWidth, RatingsHeight), 6.0f,
-                Array.ConvertAll(StatGuide.Ratings, StatGuide.GetLabel));
+                StatGuide.RatingLabels);
             ratingTiles.ExplainOnTap(topic => ExplanationRequested?.Invoke(topic), StatGuide.Ratings);
 
             // RefreshRatings gives it its size.
@@ -152,12 +144,7 @@ namespace TokyoDominion.UI
 
         private void RebuildCards()
         {
-            foreach (GameObject card in cards)
-            {
-                Destroy(card);
-            }
-
-            cards.Clear();
+            ScreenUIFactory.DestroyAll(cards);
             if (Category == PolicyCategory.Local)
             {
                 BuildLocalCards();
@@ -275,7 +262,7 @@ namespace TokyoDominion.UI
                 new Vector2(innerWidth, 44.0f), 32, TextAnchor.MiddleLeft, true);
             Text effect = ScreenUIFactory.CreateText(cardTransform, "Effects",
                 $"{LocalFormat.DescribeAbility(specialty, target.Industry)}　・　" +
-                $"{target.Name}の税収 +{LocalFormat.Percent(LocalBalance.AbilityTax(target))}",
+                $"{target.Name}の税収 +{EconomyFormat.Percent(LocalBalance.AbilityTax(target))}",
                 new Vector2(0.0f, top - 110.0f), new Vector2(innerWidth, 36.0f), 25, TextAnchor.MiddleLeft, true);
             effect.color = works ? UITheme.Notice : SubtleTextColor;
             ScreenUIFactory.CreateText(cardTransform, "Industry", DescribeIndustry(target),
@@ -328,9 +315,9 @@ namespace TokyoDominion.UI
                 int newcomers = Mathf.RoundToInt(municipality.Population *
                                                  LocalBalance.PopulationRate(policy, municipality));
                 return $"{LocalBalance.PolicyTurns}か月間: 税収 " +
-                       EconomyFormat.Colored($"+{LocalFormat.Percent(LocalBalance.PolicyTax(municipality))}",
+                       EconomyFormat.Colored($"+{EconomyFormat.Percent(LocalBalance.PolicyTax(municipality))}",
                            EconomyFormat.GainColor) + "、この自治体の兵の戦闘力 " +
-                       EconomyFormat.Colored($"+{LocalFormat.Percent(LocalBalance.PolicyStrength(municipality))}",
+                       EconomyFormat.Colored($"+{EconomyFormat.Percent(LocalBalance.PolicyStrength(municipality))}",
                            EconomyFormat.GainColor) + "　すぐに: 人口 " +
                        EconomyFormat.Colored(EconomyFormat.SignedPeople(newcomers), EconomyFormat.GainColor);
             }
@@ -396,7 +383,7 @@ namespace TokyoDominion.UI
                     Refresh();
                     resultText.text = $"{municipality.Name}の「{policy.Name}」{(result.Roll.Success ? "が成功しました" : result.Roll.IsPartial ? "は小成功でした" : "は失敗しました")}　" +
                                       DescribeResult(result, municipality, "　");
-                    PolicyExecuted?.Invoke(result);
+                    PolicyExecuted?.Invoke();
                 },
             });
         }
@@ -418,8 +405,8 @@ namespace TokyoDominion.UI
             if (result.Policy.Category == PolicyCategory.Local && RouletteBalance.EffectShare(result.Roll) > 0.0f)
             {
                 parts.Add(EconomyFormat.Colored(
-                    $"{municipality.LocalPolicyTurnsLeft}か月間 税収 +{LocalFormat.Percent(LocalBalance.PolicyTax(municipality))}・" +
-                    $"戦闘力 +{LocalFormat.Percent(LocalBalance.PolicyStrength(municipality))}", EconomyFormat.GainColor));
+                    $"{municipality.LocalPolicyTurnsLeft}か月間 税収 +{EconomyFormat.Percent(LocalBalance.PolicyTax(municipality))}・" +
+                    $"戦闘力 +{EconomyFormat.Percent(LocalBalance.PolicyStrength(municipality))}", EconomyFormat.GainColor));
             }
 
             if (result.PopulationGain != 0)

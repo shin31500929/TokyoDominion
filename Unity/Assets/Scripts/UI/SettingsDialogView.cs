@@ -46,7 +46,7 @@ namespace TokyoDominion.UI
         public static SettingsDialogView Create(Transform parent)
         {
             GameObject root = ScreenUIFactory.CreateRectObject("SettingsOverlay", parent, Vector2.zero,
-                new Vector2(3840.0f, 2160.0f));
+                ScreenUIFactory.OverlaySize);
             SettingsDialogView view = root.AddComponent<SettingsDialogView>();
             view.Build();
             root.SetActive(false);
@@ -68,27 +68,10 @@ namespace TokyoDominion.UI
 
         private void Build()
         {
-            // The shade is beside the dialog, not around it: a tap inside the dialog must not close it.
-            Image shade = ScreenUIFactory.CreateImage(transform, "Shade", Vector2.zero, Vector2.zero, UITheme.Shade,
-                true);
-            ScreenUIFactory.Stretch(shade.rectTransform);
-            Button shadeButton = shade.gameObject.AddComponent<Button>();
-            shadeButton.transition = Selectable.Transition.None;
-            shadeButton.onClick.AddListener(Hide);
-
-            Image dialog = ScreenUIFactory.CreatePanel(transform, "SettingsDialog", Vector2.zero,
-                new Vector2(DialogWidth, DialogHeight));
-            dialog.raycastTarget = true;
-            Transform dialogTransform = dialog.transform;
+            Transform dialogTransform = ScreenUIFactory.CreateClosableDialog(transform, "SettingsDialog", "設定",
+                new Vector2(DialogWidth, DialogHeight), Padding, HeaderY, Hide);
             float left = -DialogWidth * 0.5f + Padding;
             float right = DialogWidth * 0.5f - Padding;
-
-            ScreenUIFactory.CreateImage(dialogTransform, "TitleAccent", new Vector2(left + 4.0f, HeaderY),
-                new Vector2(8.0f, 44.0f), UITheme.Primary);
-            ScreenUIFactory.CreateText(dialogTransform, "Title", "設定", new Vector2(left + 270.0f, HeaderY),
-                new Vector2(500.0f, 56.0f), 34, TextAnchor.MiddleLeft, true);
-            ScreenUIFactory.CreateButton(dialogTransform, "閉じる", new Vector2(right - 90.0f, HeaderY),
-                new Vector2(180.0f, 76.0f), Hide, 26);
 
             BuildVolume(CreateRow(dialogTransform, 0, "BGMの音量", string.Empty, out volumeNoteText));
 

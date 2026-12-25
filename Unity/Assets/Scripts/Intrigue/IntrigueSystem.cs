@@ -16,13 +16,11 @@ namespace TokyoDominion.Intrigue
     public sealed class IntrigueSystem
     {
         private readonly MilitarySystem military;
-        private readonly EconomySystem economy;
         private Random random;
 
-        internal IntrigueSystem(MilitarySystem military, EconomySystem economy)
+        internal IntrigueSystem(MilitarySystem military)
         {
             this.military = military;
-            this.economy = economy;
         }
 
         /// <summary>Intrigues the player has tried this turn.</summary>
@@ -98,14 +96,9 @@ namespace TokyoDominion.Intrigue
         /// <summary>Cost (億円) of an intrigue with extra money.</summary>
         public float GetCost(string plotterId, IntrigueKind kind, int boost = 0)
         {
-            float budget = 0.0f;
-            foreach (MunicipalityState territory in military.GetTerritories(plotterId))
-            {
-                budget += territory.Revenue;
-            }
-
+            float budget = military.GetBudget(plotterId);
             return RouletteBalance.BoostedCost(
-                Math.Max(0.1f, (float)Math.Round(budget * IntrigueBalance.CostRate(kind), 1)), boost);
+                EconomyBalance.Price(budget * IntrigueBalance.CostRate(kind)), boost);
         }
 
         /// <summary>The ally that an estrangement would take from a faction: its strongest. Null for none.</summary>
@@ -141,12 +134,7 @@ namespace TokyoDominion.Intrigue
 
         private float GetDefectionRate(string plotterId, string targetId)
         {
-            int cap = 0;
-            foreach (MunicipalityState territory in military.GetTerritories(plotterId))
-            {
-                cap += MilitaryBalance.TroopCap(territory);
-            }
-
+            int cap = military.GetTroopCap(plotterId);
             return Math.Min(IntrigueBalance.DefectionShare,
                 cap * IntrigueBalance.MaxDefectionCapShare / Math.Max(1, military.GetTotalTroops(targetId)));
         }

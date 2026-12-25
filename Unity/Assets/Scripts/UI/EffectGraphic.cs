@@ -102,30 +102,26 @@ namespace TokyoDominion.UI
 
         public void AddRing(Vector2 center, float radius, float width, Color ringColor, int sides = 32)
         {
-            float inner = Mathf.Max(0.0f, radius - width);
-            for (int index = 0; index < sides; index++)
-            {
-                Vector2 from = GetDirection((float)index / sides);
-                Vector2 to = GetDirection((index + 1.0f) / sides);
-                AddQuad(center + from * inner, center + from * radius, center + to * radius, center + to * inner,
-                    ringColor);
-            }
+            AddBand(center, Mathf.Max(0.0f, radius - width), radius, ringColor, ringColor, sides);
         }
 
         /// <summary>A ring of light, brightest at its radius and clear at both edges.</summary>
         public void AddGlowRing(Vector2 center, float radius, float width, Color ringColor, int sides = 40)
         {
             var clear = new Color(ringColor.r, ringColor.g, ringColor.b, 0.0f);
-            float inner = Mathf.Max(0.0f, radius - width);
-            float outer = radius + width;
+            AddBand(center, Mathf.Max(0.0f, radius - width), radius, clear, ringColor, sides);
+            AddBand(center, radius, radius + width, ringColor, clear, sides);
+        }
+
+        /// <summary>The area between two circles, shaded from the inner to the outer one.</summary>
+        public void AddBand(Vector2 center, float inner, float outer, Color innerColor, Color outerColor, int sides)
+        {
             for (int index = 0; index < sides; index++)
             {
                 Vector2 from = GetDirection((float)index / sides);
                 Vector2 to = GetDirection((index + 1.0f) / sides);
-                AddQuad(center + from * inner, center + from * radius, center + to * radius, center + to * inner,
-                    clear, ringColor, ringColor, clear);
-                AddQuad(center + from * radius, center + from * outer, center + to * outer, center + to * radius,
-                    ringColor, clear, clear, ringColor);
+                AddQuad(center + from * inner, center + from * outer, center + to * outer, center + to * inner,
+                    innerColor, outerColor, outerColor, innerColor);
             }
         }
 

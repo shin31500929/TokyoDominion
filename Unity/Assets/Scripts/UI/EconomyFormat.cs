@@ -91,8 +91,18 @@ namespace TokyoDominion.UI
         /// <summary>A chance (0-1) in green, yellow or red.</summary>
         public static string ColoredChance(float chance)
         {
-            Color color = chance >= 0.6f ? GainColor : chance >= 0.3f ? UITheme.Warning : LossColor;
-            return Colored($"{chance * 100.0f:0}%", color);
+            return Colored(Percent(chance), GetChanceColor(chance));
+        }
+
+        public static Color GetChanceColor(float chance)
+        {
+            return chance >= 0.6f ? GainColor : chance >= 0.3f ? UITheme.Warning : LossColor;
+        }
+
+        /// <summary>A share or a chance (0-1) as a whole percentage.</summary>
+        public static string Percent(float share)
+        {
+            return $"{share * 100.0f:0}%";
         }
 
         /// <summary>A reason for or against success with its points, e.g. "外交力 +12".</summary>

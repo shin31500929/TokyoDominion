@@ -45,10 +45,9 @@ namespace TokyoDominion.Roulette
 
     public sealed class AssistDefinition
     {
-        internal AssistDefinition(string id, AssistGrade grade, AssistKind kind, string name, string shortName,
+        internal AssistDefinition(AssistGrade grade, AssistKind kind, string name, string shortName,
             float amount, float averageShare = 0.0f, int turns = 0)
         {
-            Id = id;
             Grade = grade;
             Kind = kind;
             Name = name;
@@ -58,7 +57,6 @@ namespace TokyoDominion.Roulette
             Turns = turns;
         }
 
-        public string Id { get; }
         public AssistGrade Grade { get; }
         public AssistKind Kind { get; }
         public string Name { get; }
@@ -84,31 +82,31 @@ namespace TokyoDominion.Roulette
         public const int SlotCount = 12;
 
         public static readonly AssistDefinition Miss =
-            new AssistDefinition("miss", AssistGrade.Miss, AssistKind.None, "ハズレ", "ハズレ", 0.0f);
+            new AssistDefinition(AssistGrade.Miss, AssistKind.None, "ハズレ", "ハズレ", 0.0f);
 
         private static readonly AssistDefinition[] Large =
         {
-            new AssistDefinition("truce", AssistGrade.Large, AssistKind.Truce, "停戦の仲介", "停戦", 0.0f, 0.0f, 8),
-            new AssistDefinition("great_volunteers", AssistGrade.Large, AssistKind.Troops, "義勇兵の大集結", "義勇兵",
+            new AssistDefinition(AssistGrade.Large, AssistKind.Truce, "停戦の仲介", "停戦", 0.0f, 0.0f, 8),
+            new AssistDefinition(AssistGrade.Large, AssistKind.Troops, "義勇兵の大集結", "義勇兵",
                 0.60f, 0.25f),
-            new AssistDefinition("fortress", AssistGrade.Large, AssistKind.Guard, "鉄壁の守り", "鉄壁", 2.5f, 0.0f, 8),
-            new AssistDefinition("special_grant", AssistGrade.Large, AssistKind.Money, "都の特別交付金", "交付金", 0.12f),
+            new AssistDefinition(AssistGrade.Large, AssistKind.Guard, "鉄壁の守り", "鉄壁", 2.5f, 0.0f, 8),
+            new AssistDefinition(AssistGrade.Large, AssistKind.Money, "都の特別交付金", "交付金", 0.12f),
         };
 
         private static readonly AssistDefinition[] Medium =
         {
-            new AssistDefinition("reinforcements", AssistGrade.Medium, AssistKind.Troops, "応援部隊の到着", "応援部隊",
+            new AssistDefinition(AssistGrade.Medium, AssistKind.Troops, "応援部隊の到着", "応援部隊",
                 0.30f, 0.10f),
-            new AssistDefinition("guard", AssistGrade.Medium, AssistKind.Guard, "守りの強化", "守り強化", 1.4f, 0.0f, 4),
-            new AssistDefinition("subsidy", AssistGrade.Medium, AssistKind.Money, "補助金", "補助金", 0.06f),
-            new AssistDefinition("advisor", AssistGrade.Medium, AssistKind.Training, "軍事顧問の派遣", "軍事顧問", 6.0f),
+            new AssistDefinition(AssistGrade.Medium, AssistKind.Guard, "守りの強化", "守り強化", 1.4f, 0.0f, 4),
+            new AssistDefinition(AssistGrade.Medium, AssistKind.Money, "補助金", "補助金", 0.06f),
+            new AssistDefinition(AssistGrade.Medium, AssistKind.Training, "軍事顧問の派遣", "軍事顧問", 6.0f),
         };
 
         private static readonly AssistDefinition[] Small =
         {
-            new AssistDefinition("donation", AssistGrade.Small, AssistKind.Money, "住民の寄付", "寄付", 0.02f),
-            new AssistDefinition("volunteers", AssistGrade.Small, AssistKind.Troops, "志願兵", "志願兵", 0.10f, 0.03f),
-            new AssistDefinition("cheers", AssistGrade.Small, AssistKind.Stability, "住民の声援", "声援", 4.0f),
+            new AssistDefinition(AssistGrade.Small, AssistKind.Money, "住民の寄付", "寄付", 0.02f),
+            new AssistDefinition(AssistGrade.Small, AssistKind.Troops, "志願兵", "志願兵", 0.10f, 0.03f),
+            new AssistDefinition(AssistGrade.Small, AssistKind.Stability, "住民の声援", "声援", 4.0f),
         };
 
         /// <summary>Slots of each grade on a tier's wheel. The weaker the faction, the more strong assists.</summary>

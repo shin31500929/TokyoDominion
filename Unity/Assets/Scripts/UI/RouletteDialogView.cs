@@ -228,8 +228,7 @@ namespace TokyoDominion.UI
 
         public static RouletteDialogView Create(Transform parent)
         {
-            Image shade = ScreenUIFactory.CreateImage(parent, "RouletteOverlay", Vector2.zero,
-                new Vector2(3840.0f, 2160.0f), UITheme.Shade, true);
+            Image shade = ScreenUIFactory.CreateOverlay(parent, "RouletteOverlay");
             RouletteDialogView view = shade.gameObject.AddComponent<RouletteDialogView>();
             view.Build();
             shade.gameObject.SetActive(false);
@@ -566,7 +565,7 @@ namespace TokyoDominion.UI
         private void AddLabel(float position, string value, int fontSize, float width)
         {
             Text label = ScreenUIFactory.CreateText(wheel.transform, "WheelLabel", value,
-                RouletteWheelGraphic.GetDirection(position) * (WheelSize * 0.385f), new Vector2(width, 44.0f), fontSize,
+                EffectGraphic.GetDirection(position) * (WheelSize * 0.385f), new Vector2(width, 44.0f), fontSize,
                 TextAnchor.MiddleCenter, true);
             label.rectTransform.localEulerAngles = new Vector3(0.0f, 0.0f, -360.0f * position);
             wheelLabels.Add(label.gameObject);
@@ -574,12 +573,7 @@ namespace TokyoDominion.UI
 
         private void ClearLabels()
         {
-            foreach (GameObject label in wheelLabels)
-            {
-                Destroy(label);
-            }
-
-            wheelLabels.Clear();
+            ScreenUIFactory.DestroyAll(wheelLabels);
         }
 
         // ----- Spinning -----
